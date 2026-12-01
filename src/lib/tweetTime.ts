@@ -1,0 +1,129 @@
+/**
+ * Resolve a chart time from a pasted X/Twitter URL or free text.
+ * Uses the public snowflake layout — no X API / no billed calls.
+ *
+ * Snowflake: (id >> 22) + 1288834974657 → ms since Unix epoch
+ */
+
+const TW_EPOCH_MS = 1288834974657n;
+
+const STATUS_RE =
+  /(?:https?:\/\/)?(?:www\.)?(?:twitter\.com|x\.com)\/[^/\s]+\/status(?:es)?\/(\d{5,25})/i;
+const BARE_ID_RE = /^\s*(\d{15,25})\s*$/;
+const ISO_RE =
+  /\b(20\d{2}-\d{2}-\d{2}(?:[T\s]\d{2}:\d{2}(?::\d{2})?(?:\.\d+)?(?:Z|[+-]\d{2}:?\d{2})?)?)\b/;
+
+export type TweetPinParse = {
+  ok: boolean;
+  timeSec: number | null;
+  iso: string | null;
+  tweetId: string | null;
+  url: string | null;
+  snippet: string;
+  detail: string;
+};
+
+export function snowflakeToUnixSec(id: string | bigint): number {
+  const n = typeof id === "bigint" ? id : BigInt(id);
+  const ms = Number((n >> 22n) + TW_EPOCH_MS);
+  return Math.floor(ms / 1000);
+}
+
+export function parseTweetPaste(raw: string): TweetPinParse {
+  const text = raw.trim();
+  if (!text) {
+    return {
+      ok: false,
+      timeSec: null,
+      iso: null,
+      tweetId: null,
+      url: null,
+      snippet: "",
+      detail: "Paste an X/Twitter status URL (or tweet id).",
+    };
+  }
+
+  const status = text.match(STATUS_RE);
+  if (status) {
+    const tweetId = status[1];
+    const timeSec = snowflakeToUnixSec(tweetId);
+    return {
+      ok: true,
+      timeSec,
+      iso: new Date(timeSec * 1000).toISOString(),
+      tweetId,
+      url: status[0].startsWith("http") ? status[0] : `https://x.com/i/status/${tweetId}`,
+      snippet: clipSnippet(text),
+      detail: "Time from tweet snowflake id",
+    };
+  }
+
+  const bare = text.match(BARE_ID_RE);
+  if (bare) {
+    const tweetId = bare[1];
+    const timeSec = snowflakeToUnixSec(tweetId);
+    return {
+      ok: true,
+      timeSec,
+      iso: new Date(timeSec * 1000).toISOString(),
+      tweetId,
+      url: `https://x.com/i/status/${tweetId}`,
+      snippet: clipSnippet(text),
+      detail: "Time from tweet id",
+    };
+  }
+
+  const iso = text.match(ISO_RE);
+  if (iso) {
+    const ms = Date.parse(iso[1].includes("T") ? iso[1] : iso[1].replace(" ", "T") + "Z");
+    if (!Number.isNaN(ms)) {
+      const timeSec = Math.floor(ms / 1000);
+      return {
+        ok: true,
+        timeSec,
+        iso: new Date(ms).toISOString(),
+        tweetId: null,
+        url: null,
+        snippet: clipSnippet(text),
+        detail: "Time from date in paste",
+      };
+    }
+  }
+
+  return {
+    ok: false,
+    timeSec: null,
+    iso: null,
+    tweetId: null,
+    url: null,
+    snippet: clipSnippet(text),
+    detail: "No status URL / tweet id / ISO date found",
+  };
+}
+
+function clipSnippet(text: string) {
+  const cleaned = text
+    .replace(STATUS_RE, "")
+    .replace(/\s+/g, " ")
+    .trim();
+  if (!cleaned) return "Tweet pin";
+  return cleaned.length > 80 ? `${cleaned.slice(0, 77)}…` : cleaned;
+}
+
+/** Nearest bar time (or exact if bars empty). */
+export function snapUnixToBars(
+  bars: { time: number }[],
+  timeSec: number,
+): number {
+  if (!bars.length) return timeSec;
+  let best = bars[0].time;
+  let bestDt = Math.abs(best - timeSec);
+  for (const b of bars) {
+    const dt = Math.abs(b.time - timeSec);
+    if (dt < bestDt) {
+      best = b.time;
+      bestDt = dt;
+    }
+  }
+  return best;
+}
