@@ -5,12 +5,12 @@ and importable React package. **No SaaS, no accounts, no brokers.**
 
 ## Start here (in order)
 
-1. `ROADMAP.md` — zoomed-out horizons (H0–H9). There is always a next band.
-2. `HANDOFF.md` — what already works / how to run.
-3. `TODO.md` → `todos/00-NOW.md` → one leaf.
-4. `todos/FOREVER.md` + `bots/AGENT-LOOP.md` — how to loop without a babysitter.
-5. After each leaf: smoke → check box → commit → refill NOW if thin.
-6. If `bots/BUILD-NEXT.json` names work, that overrides NOW.
+1. `TODO.md` — **Rank 1→7** (strict). Do not skip ranks.
+2. `HANDOFF.md` — what works / how to run. `ROADMAP.md` — wide map only.
+3. `todos/00-NOW.md` → one leaf.
+4. `todos/FOREVER.md` + `bots/AGENT-LOOP.md` — unattended loop.
+5. Smoke → checkbox → commit → refill NOW from highest open rank.
+6. `bots/BUILD-NEXT.json` overrides NOW but still must not break anti-goals.
 
 ## Hard rules
 

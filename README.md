@@ -9,9 +9,9 @@ TradingView, Inc. Candles use [TradingView Lightweight Charts™](https://www.tr
 
 ## Agent / handoff (start here if you’re an AI)
 
-1. `ROADMAP.md` (zoomed-out H0–H9) → `AGENTS.md` → `HANDOFF.md`
-2. `TODO.md` → `todos/00-NOW.md` → deeper lanes (`todos/01`…`15`, fib/patterns, …)
-3. Forever loop: `todos/FOREVER.md` + `bots/AGENT-LOOP.md` + `bots/BUILD-NEXT.json`
+1. `TODO.md` (**Rank 1→7** priority) → `todos/00-NOW.md`
+2. `ROADMAP.md` / `AGENTS.md` / `HANDOFF.md` for context
+3. Loop: `todos/FOREVER.md` + `bots/AGENT-LOOP.md` — refill from highest open rank only
 
 Human: point another agent at this repo and walk away — it should refill work from the roadmap, not stop early.
 

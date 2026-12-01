@@ -1,30 +1,21 @@
-# Forever loop (for the next AI)
-
-You are not babysat. The human pointed you here so you keep shipping.
+# Forever loop
 
 ## Each cycle
 
-1. `bots/BUILD-NEXT.json` has items? → do `next: true` first.
-2. Else first unchecked line in `00-NOW.md`.
-3. Implement **one leaf** in a named module.
-4. `npm run smoke:logic` && `npm run smoke:tools` (and `smoke:ui` if UI touched).
-5. Check the box. Commit with author **ihelpmaybe** (GitHub noreply) — never invent a local nickname.
-6. If `00-NOW` has &lt;3 open leaves → pull more from the lowest open lane in `TODO.md` / `ROADMAP.md`.
+1. `bots/BUILD-NEXT.json` has `next: true`? → that first (still must not violate anti-goals).
+2. Else first unchecked leaf in `00-NOW.md`.
+3. Ship one leaf → smoke → check box → commit as **ihelpmaybe**.
+4. If `00-NOW` &lt; 3 open → refill from **highest open rank** in `TODO.md` (not random deep lanes).
 
 ## Cadence
 
-- Findings `open` → wake ~10–30s, fix, re-smoke.
-- Queue clean → **long heartbeat** 3–10 min, then promote new NOW leaves from the roadmap.
-- Do **not** exit because P0 looks green. Climb horizons.
-
-## Stop conditions (only)
-
-- Human says stop / pause / freeze roadmap
-- Repo is read-only / no push permission and local disk full
-- Irreversible risk without a logged gate (then halt and write `bots/BLOCKED.md`)
+- Open findings → 10–30s wake, fix, re-smoke
+- Clean + NOW has work → keep going
+- Clean + NOW empty after refill → long heartbeat 3–10 min, refill again from next rank
+- Human `stop` → halt
 
 ## Refuse
 
-- Re-adding BotFleet (or any smoker UI) into the desk
-- TradingView cloud / broker / account work
-- Burning a session on “architecture rewrite” when a leaf exists
+- Skipping to Rank 5–7 for fun
+- Re-adding BotFleet to the desk
+- Declaring done while Rank 2 is unchecked

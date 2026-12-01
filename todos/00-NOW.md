@@ -1,15 +1,15 @@
-# NOW — single next slice
+# NOW — from highest open rank only
 
-Keep ≤5 active. When &lt;3 remain, refill from `TODO.md` / `ROADMAP.md` (see `FOREVER.md`).
+≤5 leaves. Source: `TODO.md` ranks. See `FOREVER.md`.
 
-## Active
+## Active (Rank 1 → 2)
 
-- [ ] **Delete desk bot stubs** — remove `src/components/BotFleet.tsx` + `src/bots/inPageSmoke.ts` from the tree (already unwired) — `04-bots.md`
-- [ ] **Promote 5 draw stubs → live:** Ray, Extended Line, Horizontal Ray, Parallel Channel, Fib Retracement — `02-tools.md`
-- [ ] **BarFeed interface + fixture** — `06-data.md`
-- [ ] **examples/minimal/** importing `lena-view` — `05-package.md`
-- [ ] **Eval golden** (RSI + trend assertions) — `08-docs-eval.md`
+- [ ] **1.1** Delete stubs `src/components/BotFleet.tsx` + `src/bots/inPageSmoke.ts` — `04-bots.md`
+- [ ] **1.2** Chart zoom/scale smoke stays green; fix any open chart leaf in `01-chart.md`
+- [ ] **2.1** `BarFeed` interface + `fixtures/ohlc/` mock — `06-data.md`
+- [ ] **2.2** `examples/minimal/` Vite app importing `lena-view` — `05-package.md`
+- [ ] **2.3** Live draws: Ray, Extended Line, Horizontal Line, Horizontal Ray, Fib Retracement — `02-tools.md` (P0 set only)
 
-## Refill order when Active empties
+## Do not pull into NOW yet
 
-P0 leftovers → `02-tools` / `02-tools-fib-patterns` → `03` → `06`/`09` → P3 lanes → `ROADMAP` H7+
+Rank 5 fib/Elliott, replay, Pulse — until Rank 2–3 are moving.

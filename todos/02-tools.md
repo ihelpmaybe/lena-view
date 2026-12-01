@@ -9,19 +9,22 @@ Owner paths: `src/components/LeftToolbar.tsx`, `src/chart/DrawingLayer.tsx`, `sr
 - [x] Tweet paste → vertical/time pin (snowflake, no X API)
 - [x] Placing tool: chart pointer-events don’t steal pan while idle
 
-## Promote stub → live (P1)
+## P0 set (Rank 2.3 — do these before deep catalog)
 
-### Lines
 - [ ] Ray
 - [ ] Extended Line
 - [ ] Horizontal Line
 - [ ] Horizontal Ray
+- [ ] Fib Retracement
+
+## Promote stub → live (Rank 4.3 — after P0 set)
+
+### Lines
 - [ ] Vertical Line
 - [ ] Cross Line
 - [ ] Parallel Channel
 
 ### Fib / measure
-- [ ] Fib Retracement
 - [ ] Fib Extension
 - [ ] Date/Price Range
 - [ ] Anchored VWAP (or explicit “indicator path” only)

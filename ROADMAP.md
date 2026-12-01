@@ -1,42 +1,38 @@
 # Lena View — zoomed-out roadmap
 
-This is the **wide** map. Agents drain leaves under `todos/`; humans only
-re-prioritize horizons. There is always more work — refill `todos/00-NOW.md`
-from the next open horizon when the active slice empties.
+Priority truth is **`TODO.md` (Rank 1→7)**. This file is the wide map only.
 
 ```
-ROADMAP (this file)
-  └─ TODO.md          ← priority board (P0→P3)
-       └─ todos/*.md  ← lane checklists (leaves)
-            └─ bots/BUILD-NEXT.json  ← forced NEXT from smokers
+ROADMAP (horizons)
+  └─ TODO.md          ← ranked board (follow this)
+       └─ todos/*.md  ← leaves
+            └─ bots/BUILD-NEXT.json  ← smoker override
 ```
 
-## Horizons (do not “finish the product”)
+## Horizons ↔ ranks
 
-| Horizon | Intent | Primary lanes |
-|---------|--------|----------------|
-| **H0** Ship desk that doesn’t lie | Chart correct, bots CLI, no fake UI | `00` `01` `04` |
-| **H1** Drawing parity | Stub → live for catalog lines/fib/shapes | `02` |
-| **H2** Study depth | Full oscillator/volume pack + settings | `03` |
-| **H3** Real data | Pluggable feeds, multi-symbol, streaming | `06` `09` |
-| **H4** Package & embed | Examples, types, size budget, changelog | `05` |
-| **H5** Desk chrome | Widescreen density, a11y, keyboard | `07` |
-| **H6** Replay / alerts / measure | Time travel, alert engine, profiles | `10` `11` |
-| **H7** Perf & scale | 50k+ bars, workers, virtualized panes | `12` |
-| **H8** Harden & release | Eval goldens, CI, docs, versioning | `08` `13` |
-| **H9** Optional satellites | Pulse/DEX adapter, community recipes | `14` `15` |
+| Horizon | Maps to rank | Intent |
+|---------|--------------|--------|
+| H0 | Rank 1 | Desk doesn’t lie; bots CLI |
+| H1a | Rank 2.3 | Common draw tools only |
+| H1b | Rank 5.1 | Deep fib/pattern catalog |
+| H2 | Rank 3.1 | Indicator pack |
+| H3 | Rank 2.1 + 4.1 | BarFeed + multi-symbol |
+| H4 | Rank 2.2 + 6.3 | Package + recipes |
+| H5 | Rank 4.2 | UX polish |
+| H6 | Rank 5.2–5.3 | Measure / replay / alerts |
+| H7 | Rank 6.1 | Performance |
+| H8 | Rank 3.2 + 6.2 | Eval + release harden |
+| H9 | Rank 7 | Optional Pulse/DEX |
 
 ## Forever-loop rule
 
-An unattended agent **does not stop** because “it looks done.”
+1. Follow **TODO.md ranks** — never jump Rank 5 while Rank 2 is empty.
+2. Empty `00-NOW` → refill ≤5 leaves from the highest open rank.
+3. Stop only on human `stop` / `pause` / `freeze roadmap`.
 
-1. Empty `BUILD-NEXT` + empty `00-NOW` → promote ≤5 leaves from the lowest open horizon.
-2. All checkboxes in a lane checked → mark that lane’s line in `TODO.md`, open the next horizon’s lane file, mint a new `00-NOW`.
-3. Only stop on human: `stop` / `pause` / `freeze roadmap`.
+## Anti-goals
 
-## Anti-goals (never climb these)
-
-- TradingView cloud clone, accounts, social feed, broker routing
-- Paid data as a hard dependency
-- Bots mounted inside the product desk UI
-- Homemade WebGL chart engine (keep Lightweight Charts)
+- TradingView cloud / brokers / accounts
+- Bots in the product UI
+- Homemade WebGL engine (keep Lightweight Charts)
