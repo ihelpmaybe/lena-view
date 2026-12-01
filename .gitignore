@@ -1,0 +1,13 @@
+node_modules/
+dist/
+*.local
+.DS_Store
+Thumbs.db
+.vite/
+playwright-report/
+test-results/
+*.log
+.env
+.env.*
+bots/queue.json
+public/lena-bots.json
