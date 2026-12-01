@@ -8,7 +8,7 @@ and importable React package. **No SaaS, no accounts, no brokers.**
 1. `TODO.md` — **Rank 1→7** (strict). Do not skip ranks.
 2. `HANDOFF.md` — what works / how to run. `ROADMAP.md` — wide map only.
 3. `todos/00-NOW.md` → one leaf.
-4. `todos/FOREVER.md` + `bots/AGENT-LOOP.md` — unattended loop.
+4. `bots/AGENT-LOOP.md` — unattended loop (`todos/FOREVER.md` is a pointer).
 5. Smoke → checkbox → commit → refill NOW from highest open rank.
 6. `bots/BUILD-NEXT.json` overrides NOW but still must not break anti-goals.
 

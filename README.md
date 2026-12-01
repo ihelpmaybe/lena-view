@@ -1,35 +1,29 @@
 # Lena View
 
-**Open chart front-end you can import into your own app.** Local tools + data.
-MIT. No accounts, no broker backend, no “platform” tax.
+Local chart front-end you can import. MIT. No accounts, no brokers, no SaaS tax.
 
-Not affiliated with TradingView, Inc. TradingView® is a trademark of
-TradingView, Inc. Candles use [TradingView Lightweight Charts™](https://www.tradingview.com/lightweight-charts/)
-(Apache-2.0) — attribution stays on the canvas. See `NOTICE`.
+Not affiliated with TradingView, Inc. Candles use
+[TradingView Lightweight Charts™](https://www.tradingview.com/lightweight-charts/)
+(Apache-2.0). See `NOTICE` + `TRADEMARKS.md`.
 
-## Agent / handoff (start here if you’re an AI)
+## Quick start (desk)
 
-1. `TODO.md` (**Rank 1→7** priority) → `todos/00-NOW.md`
-2. `ROADMAP.md` / `AGENTS.md` / `HANDOFF.md` for context
-3. Loop: `todos/FOREVER.md` + `bots/AGENT-LOOP.md` — refill from highest open rank only
+```bash
+npm install
+npm run dev          # http://127.0.0.1:5190/
+npm run build:lib    # dist/lib for consumers
+```
 
-Human: point another agent at this repo and walk away — it should refill work from the roadmap, not stop early.
+Demo bars are synthetic until you plug a feed.
 
-## Why
-
-Charting shouldn’t mean renting someone else’s SaaS. Grab the modules, wire your
-feed, ship.
-
-## Install (into another project)
-
-From this folder (or your copy):
+## Install into another app
 
 ```bash
 npm install /path/to/lena-view
-# or: npm pack  →  npm install ./lena-view-0.1.0.tgz
+# or: npm pack && npm install ./lena-view-0.1.0.tgz
 ```
 
-Peer deps: `react`, `react-dom` (≥18). `lightweight-charts` comes with the package.
+Peers: `react`, `react-dom` (≥18). `lightweight-charts` is bundled.
 
 ```ts
 import { useState } from "react";
@@ -67,38 +61,27 @@ export function MyChart() {
       onPctScale={setPct}
       onInvertScale={setInvert}
       onAutoScale={setAuto}
-      // optional: tweak grid / price / date axis on top of LENA_CHART_DEFAULTS
       chartOptions={{ layout: { textColor: "#aaa" } }}
     />
   );
 }
 ```
 
-### Entry points
-
 | Import | What you get |
 |--------|----------------|
 | `lena-view` | Chart + desk modules + helpers |
-| `lena-view/chart` | Engine only (`LenaChart`, drawings, `LENA_CHART_DEFAULTS`, coords) |
-| `lena-view/components` | Desk chrome (`LegendOhlc`, toolbars, panels) |
-| `lena-view/styles.css` | Dark desk styles |
+| `lena-view/chart` | Engine only |
+| `lena-view/components` | Desk chrome |
+| `lena-view/styles.css` | Dark styles |
 
-Scale **Auto / Log / % / Invert** live in the bottom-right **⚙** menu (`PriceScaleDock`).
+Scale **Auto / Log / % / Invert** → bottom-right **⚙** (`PriceScaleDock`).
 
-## Run the full desk (this repo)
+## Dev bots (CLI only)
 
-```bash
-npm install
-npm run dev          # http://127.0.0.1:5190/
-npm run build:lib    # dist/lib for consumers
-```
-
-## Bots (CLI only — not in the desk UI)
-
-Smokers/builder are **dev scripts**, not product chrome. Do not mount them in the app.
+Not part of the desk UI. Do not mount a bot panel in the app.
 
 ```bash
-npm run smoke:server   # http://127.0.0.1:5191/
+npm run smoke:server   # :5191
 npm run smoke:logic
 npm run smoke:ui
 npm run smoke:tools
@@ -106,12 +89,23 @@ npm run bots:build     # → bots/BUILD-NEXT.json
 npm run bots:loop
 ```
 
-## License
+## Docs map
+
+| Doc | Role |
+|-----|------|
+| [`TODO.md`](./TODO.md) | **Rank 1→7** work order |
+| [`todos/00-NOW.md`](./todos/00-NOW.md) | Current ≤5 leaves |
+| [`AGENTS.md`](./AGENTS.md) | Rules for coding agents |
+| [`HANDOFF.md`](./HANDOFF.md) | What ships today / how to run |
+| [`ROADMAP.md`](./ROADMAP.md) | Long horizons |
+| [`docs/INDEX.md`](./docs/INDEX.md) | Full doc index |
+| [`SECURITY.md`](./SECURITY.md) | Local-only / no telemetry |
+| [`CONTRIBUTING.md`](./CONTRIBUTING.md) | How to contribute |
+
+AI handoff: open `TODO.md`, then `AGENTS.md`. Loop rules: `bots/AGENT-LOOP.md`.
+
+## License / scope
 
 - Lena View: **MIT**
-- Lightweight Charts: **Apache-2.0** (upstream)
-
-## Scope
-
-Personal / OSS. Demo series is synthetic until you plug a feed. Not a clone of
-TradingView’s cloud, social, or broker stack.
+- Lightweight Charts: **Apache-2.0**
+- Not a TradingView cloud / social / broker clone

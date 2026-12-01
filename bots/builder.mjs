@@ -45,12 +45,6 @@ function promoteBuildNext(open) {
     JSON.stringify({ updated: new Date().toISOString(), items: brief }, null, 2),
     "utf8",
   );
-  // Keep old path as alias so prior agent habits still work
-  fs.writeFileSync(
-    path.join(ROOT, "bots", "FIX-NEXT.json"),
-    JSON.stringify({ updated: new Date().toISOString(), items: brief, aliasOf: "BUILD-NEXT.json" }, null, 2),
-    "utf8",
-  );
   return brief;
 }
 
@@ -110,13 +104,6 @@ async function main() {
     status: open.length ? "work" : "pass",
     lastRun: new Date().toISOString(),
     built,
-    open: open.length,
-  };
-  // Compat mirror for old UI keys
-  q.bots.fixer = {
-    status: q.bots.builder.status,
-    lastRun: q.bots.builder.lastRun,
-    fixed: built,
     open: open.length,
   };
   writeQueue(q);

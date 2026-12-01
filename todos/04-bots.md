@@ -10,10 +10,10 @@ Owner paths: `bots/*` only. **Never** mount bots in the chart desk UI.
 - [x] Builder auto-close for RSI catalog source check
 - [x] Playwright Chromium optional
 - [x] **Removed BotFleet panel from the product app**
+- [x] Removed stub files from the tree (CLI bots only)
 
 ## Next
 
-- [ ] Delete leftover stub `src/components/BotFleet.tsx` from the tree
 - [ ] `/run` wait-until-idle so parallel spawns don’t race
 - [ ] Fix race: smokerTools/builder `lastRun` sometimes stale after parallel `/run`
 - [ ] Queue hygiene: archive `done` items older than N days into `bots/queue-archive/`

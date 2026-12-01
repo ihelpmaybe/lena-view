@@ -1,48 +1,38 @@
 # Handoff — Lena View 0.1.0
 
-**Job for the next agent:** drain `ROADMAP.md` → `TODO.md` → `todos/*` forever
-(see `todos/FOREVER.md`). Commit often. Refill `00-NOW` when thin. Keep BUILD-NEXT
-honest.
+**Next agent:** follow `TODO.md` Rank 1→7. Active leaves: `todos/00-NOW.md`.  
+Cadence: `bots/AGENT-LOOP.md`. Smoker override: `bots/BUILD-NEXT.json`.
 
 ## Run
 
 ```bash
 npm install
-npm run dev            # desk http://127.0.0.1:5190/
-npm run smoke:server   # bots  http://127.0.0.1:5191/
-# optional continuous: npm run bots:loop
+npm run dev            # http://127.0.0.1:5190/
+npm run smoke:server   # http://127.0.0.1:5191/  (CLI bots only)
 ```
 
-Bots are **CLI / :5191 only** — never a right-rail panel in the desk.
+## Shipped
 
-## What’s already shipped
+- Desk: Vite/React, LW Charts 5, dark UI
+- Package exports: `lena-view`, `./chart`, `./components`, `./styles.css`
+- Draw rail + ~100-name catalog (many stubs)
+- Tweet paste → time pin (snowflake, no X API)
+- Indicators modal (opens on Add); legend hide/remove/period
+- Price scale ⚙ Auto / Log / % / Invert
+- CLI smokers + builder (`/run` on :5191)
+- **No bot panel in the desk** (watchlist default)
 
-- Vite/React desk on :5190; LW Charts 5 candlesticks
-- Importable package entries: `lena-view`, `lena-view/chart`, `lena-view/components`, styles
-- Draw rail + catalog (~100 TV tool names mapped stub/live)
-- Tweet paste → chart line at snowflake time (no X API)
-- Indicator modal (opens on **Add** catalog); legend remove/hide/period
-- Price scale ⚙ (Auto / Log / % / Invert) bottom-right
-- Logo menu: Chart / About / Symbol
-- CLI bots: smokerLogic, smokerUi, smokerTools, builder + smoke-server `/run`
-- RSI catalog visibility fix (modal defaults to catalog tab)
-- Bot fleet UI **removed** from the product desk (watchlist is default right tab)
+## Gaps (ranked in TODO.md)
 
-## Known gaps (see todos/)
+- Real `BarFeed` + example app (Rank 2)
+- Common draw tools still stubby (Rank 2.3)
+- Deep fib/patterns, replay, Pulse = later ranks
 
-- Many catalog tools are **stubs** — need real draw implementations
-- UI smoker needs Chromium *or* in-page crawl; Playwright optional
-- Real market data feed not wired (synthetic bars)
-- Package consumer docs / examples thin
-- Horizontal scroll / tool polish still listed under tools lane
+## Bots
 
-## Bot contract
-
-| Bot | Script | Job |
-|-----|--------|-----|
-| smokerLogic | `bots/smoke-logic.mjs` | Math + module presence |
-| smokerUi | `bots/smoke-ui.mjs` | Desk interactions (Playwright optional) |
-| smokerTools | `bots/smoke-tools.mjs` | Tweet pin · catalog · pkg |
-| builder | `bots/builder.mjs` | Auto-close safe checks → `bots/BUILD-NEXT.json` |
-
-Next agent: if `BUILD-NEXT.json` has items, **that is NEXT**, then resume `TODO.md`.
+| Bot | Script |
+|-----|--------|
+| smokerLogic | `bots/smoke-logic.mjs` |
+| smokerUi | `bots/smoke-ui.mjs` |
+| smokerTools | `bots/smoke-tools.mjs` |
+| builder | `bots/builder.mjs` → `BUILD-NEXT.json` |

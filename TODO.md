@@ -1,7 +1,7 @@
 # Lena View — priority board (strict order)
 
 Agents: work **top → bottom**. Do not skip ahead for novelty.  
-Zoom: `ROADMAP.md` · loop: `todos/FOREVER.md` · next slice: `todos/00-NOW.md`.
+Zoom: `ROADMAP.md` · loop: `bots/AGENT-LOOP.md` · next slice: `todos/00-NOW.md`.
 
 Refill `00-NOW` only from the **highest unchecked rank** below.
 
