@@ -58,7 +58,6 @@ export type { DeskState, ActiveIndicator as DeskActiveIndicator } from "./hooks/
 export {
   AboutModal,
   BottomDock,
-  BotFleet,
   ChartCanvas,
   HeaderBar,
   IndicatorLegend,

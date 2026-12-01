@@ -11,8 +11,8 @@ import { ROOT, readQueue, writeQueue } from "./queue-lib.mjs";
 const BOT = "builder";
 
 const AUTO = {
-  "file-BotFleet.tsx": () =>
-    fs.existsSync(path.join(ROOT, "src/components/BotFleet.tsx")),
+  "file-smoke-server.mjs": () =>
+    fs.existsSync(path.join(ROOT, "bots/smoke-server.mjs")),
   "file-tweetTime": () => fs.existsSync(path.join(ROOT, "src/lib/tweetTime.ts")),
   "file-tvToolsCatalog": () =>
     fs.existsSync(path.join(ROOT, "src/data/tvToolsCatalog.ts")),

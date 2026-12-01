@@ -11,8 +11,8 @@ import { ROOT, readQueue, writeQueue } from "./queue-lib.mjs";
 const BOT = "fixer";
 
 const AUTO = {
-  "file-BotFleet.tsx": () =>
-    fs.existsSync(path.join(ROOT, "src/components/BotFleet.tsx")),
+  "file-smoke-server.mjs": () =>
+    fs.existsSync(path.join(ROOT, "bots/smoke-server.mjs")),
   "playwright-chromium": () => true, // optional; in-page smoker is default
 };
 

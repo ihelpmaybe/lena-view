@@ -155,7 +155,7 @@ async function main() {
     "src/chart/index.ts",
     "src/index.ts",
     "src/components/ChartCanvas.tsx",
-    "src/components/BotFleet.tsx",
+    "bots/smoke-server.mjs",
   ]) {
     results.push(assert(fs.existsSync(path.join(ROOT, rel)), `file-${path.basename(rel)}`, rel, "high"));
   }

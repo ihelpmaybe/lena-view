@@ -1,7 +1,8 @@
 # Handoff — Lena View 0.1.0
 
-**Job for the next agent:** drain `TODO.md` / `todos/*` without a human watching.
-Commit often. Keep BUILD-NEXT empty when clean.
+**Job for the next agent:** drain `ROADMAP.md` → `TODO.md` → `todos/*` forever
+(see `todos/FOREVER.md`). Commit often. Refill `00-NOW` when thin. Keep BUILD-NEXT
+honest.
 
 ## Run
 
@@ -12,7 +13,7 @@ npm run smoke:server   # bots  http://127.0.0.1:5191/
 # optional continuous: npm run bots:loop
 ```
 
-Desk right rail → **Bots** → Run now / Build now (hits `/run`).
+Bots are **CLI / :5191 only** — never a right-rail panel in the desk.
 
 ## What’s already shipped
 
@@ -23,8 +24,9 @@ Desk right rail → **Bots** → Run now / Build now (hits `/run`).
 - Indicator modal (opens on **Add** catalog); legend remove/hide/period
 - Price scale ⚙ (Auto / Log / % / Invert) bottom-right
 - Logo menu: Chart / About / Symbol
-- Bot fleet: smokerLogic, smokerUi, smokerTools, builder + smoke-server `/run`
+- CLI bots: smokerLogic, smokerUi, smokerTools, builder + smoke-server `/run`
 - RSI catalog visibility fix (modal defaults to catalog tab)
+- Bot fleet UI **removed** from the product desk (watchlist is default right tab)
 
 ## Known gaps (see todos/)
 
@@ -39,7 +41,7 @@ Desk right rail → **Bots** → Run now / Build now (hits `/run`).
 | Bot | Script | Job |
 |-----|--------|-----|
 | smokerLogic | `bots/smoke-logic.mjs` | Math + module presence |
-| smokerUi | `bots/smoke-ui.mjs` + `src/bots/inPageSmoke.ts` | Desk interactions |
+| smokerUi | `bots/smoke-ui.mjs` | Desk interactions (Playwright optional) |
 | smokerTools | `bots/smoke-tools.mjs` | Tweet pin · catalog · pkg |
 | builder | `bots/builder.mjs` | Auto-close safe checks → `bots/BUILD-NEXT.json` |
 

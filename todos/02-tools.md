@@ -40,6 +40,7 @@ Owner paths: `src/components/LeftToolbar.tsx`, `src/chart/DrawingLayer.tsx`, `sr
 
 ## Nested backlog (leave for later agents)
 
-- [ ] Remaining catalog stubs: stay listed in `tvToolsCatalog.ts` with `status: "stub"` until promoted
+- [ ] Drain `todos/02-tools-fib-patterns.md` (fib/gann/patterns/measure stubs one-by-one)
+- [ ] Remaining catalog stubs stay `status: "stub"` in `tvToolsCatalog.ts` until promoted
 - [ ] Per-tool smoke leaf in `smoke-tools.mjs` when promoted
 - [ ] Kill leftover H-scroll in tool flyouts if it returns

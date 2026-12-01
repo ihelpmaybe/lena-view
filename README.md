@@ -9,11 +9,11 @@ TradingView, Inc. Candles use [TradingView Lightweight Charts™](https://www.tr
 
 ## Agent / handoff (start here if you’re an AI)
 
-1. `AGENTS.md` → `HANDOFF.md` → `TODO.md` → `todos/00-NOW.md`
-2. Nested lanes: `todos/01-*.md` … `todos/08-*.md` (todos upon todos)
-3. Bots: `bots/BUILD-NEXT.json` + `bots/AGENT-LOOP.md`
+1. `ROADMAP.md` (zoomed-out H0–H9) → `AGENTS.md` → `HANDOFF.md`
+2. `TODO.md` → `todos/00-NOW.md` → deeper lanes (`todos/01`…`15`, fib/patterns, …)
+3. Forever loop: `todos/FOREVER.md` + `bots/AGENT-LOOP.md` + `bots/BUILD-NEXT.json`
 
-Human: point another agent at this repo and walk away.
+Human: point another agent at this repo and walk away — it should refill work from the roadmap, not stop early.
 
 ## Why
 
@@ -93,16 +93,18 @@ npm run dev          # http://127.0.0.1:5190/
 npm run build:lib    # dist/lib for consumers
 ```
 
-## Bot fleet (3 smokers + 1 builder)
+## Bots (CLI only — not in the desk UI)
 
-Right rail → **Bots**:
+Smokers/builder are **dev scripts**, not product chrome. Do not mount them in the app.
 
-1. **Smoker Logic** — `npm run smoke:logic`
-2. **Smoker UI** — Crawl now (in-page) or `npm run smoke:ui`
-3. **Smoker Tools** — `npm run smoke:tools` (tweet pin · catalog · package)
-4. **Builder** — `npm run bots:build` → `bots/BUILD-NEXT.json`
-
-Loop: `npm run bots:loop` (smoke-server on :5191).
+```bash
+npm run smoke:server   # http://127.0.0.1:5191/
+npm run smoke:logic
+npm run smoke:ui
+npm run smoke:tools
+npm run bots:build     # → bots/BUILD-NEXT.json
+npm run bots:loop
+```
 
 ## License
 

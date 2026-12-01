@@ -18,8 +18,7 @@ export type RightTab =
   | "alerts"
   | "hotlist"
   | "ideas"
-  | "objecttree"
-  | "bots";
+  | "objecttree";
 
 export type BottomTab = "notes" | "replay" | "data";
 
@@ -49,7 +48,7 @@ export function useDeskState() {
   const [hideDrawings, setHideDrawings] = useState(false);
   const [favorite, setFavorite] = useState(true);
   const [rightOpen, setRightOpen] = useState(true);
-  const [rightTab, setRightTab] = useState<RightTab>("bots");
+  const [rightTab, setRightTab] = useState<RightTab>("watchlist");
   const [bottomOpen, setBottomOpen] = useState(false);
   const [bottomTab, setBottomTab] = useState<BottomTab>("data");
   const [bottomHeight, setBottomHeight] = useState(180);

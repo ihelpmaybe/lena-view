@@ -1,5 +1,4 @@
 import type { DeskState, RightTab } from "../hooks/useDeskState";
-import { BotFleet } from "./BotFleet";
 import {
   AlertsPanel,
   CalendarPanel,
@@ -12,7 +11,6 @@ import {
 } from "./panels";
 
 const TABS: { id: RightTab; label: string }[] = [
-  { id: "bots", label: "Bots" },
   { id: "watchlist", label: "Watchlist" },
   { id: "details", label: "Details" },
   { id: "news", label: "News" },
@@ -83,7 +81,6 @@ export function RightSidebar({ desk }: Props) {
       </div>
 
       <div className="right-body">
-        {desk.rightTab === "bots" && <BotFleet />}
         {desk.rightTab === "watchlist" && <WatchlistPanel desk={desk} />}
         {desk.rightTab === "details" && <DetailsPanel desk={desk} />}
         {desk.rightTab === "news" && <NewsPanel />}

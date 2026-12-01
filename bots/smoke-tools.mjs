@@ -86,7 +86,7 @@ function main() {
     "src/chart/chartDefaults.ts",
     "src/components/TweetPasteModal.tsx",
     "src/components/ToolsCatalogModal.tsx",
-    "src/components/BotFleet.tsx",
+    "bots/smoke-server.mjs",
   ];
   for (const rel of mustExist) {
     check(fs.existsSync(path.join(ROOT, rel)), `file-${path.basename(rel)}`, rel);

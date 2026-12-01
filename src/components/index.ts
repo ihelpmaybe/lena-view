@@ -1,7 +1,6 @@
 /** Desk chrome modules — compose with LenaChart or use alone. */
 export { AboutModal } from "./AboutModal";
 export { BottomDock } from "./BottomDock";
-export { BotFleet } from "./BotFleet";
 export { ChartCanvas } from "./ChartCanvas";
 export { HeaderBar } from "./HeaderBar";
 export { IndicatorLegend } from "./IndicatorLegend";
