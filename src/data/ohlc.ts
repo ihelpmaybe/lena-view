@@ -1,4 +1,5 @@
 import type { UTCTimestamp } from "lightweight-charts";
+import { intervalToSeconds } from "./intervals";
 
 export type Bar = {
   time: UTCTimestamp;
@@ -80,28 +81,5 @@ export function toHeikinAshi(bars: Bar[]): Bar[] {
   return out;
 }
 
-export function intervalToSeconds(id: string): number {
-  const map: Record<string, number> = {
-    "1s": 1,
-    "5s": 5,
-    "15s": 15,
-    "30s": 30,
-    "1m": 60,
-    "3m": 180,
-    "5m": 300,
-    "15m": 900,
-    "30m": 1800,
-    "45m": 2700,
-    "1H": 3600,
-    "2H": 7200,
-    "3H": 10800,
-    "4H": 14400,
-    "1D": 86400,
-    "1W": 604800,
-    "1M": 2592000,
-    "3M": 7776000,
-    "6M": 15552000,
-    "12M": 31536000,
-  };
-  return map[id] ?? 3600;
-}
+export { intervalToSeconds, INTERVAL_SECONDS, listKnownIntervals } from "./intervals";
+export type { KnownInterval } from "./intervals";

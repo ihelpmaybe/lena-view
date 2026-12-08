@@ -1,6 +1,6 @@
 # Drawing tools
 
-Owner paths: `src/components/LeftToolbar.tsx`, `src/chart/DrawingLayer.tsx`, `src/lib/drawings.ts`, `src/data/tvToolsCatalog.ts`, `src/data/tools.ts`
+Owner paths: `src/components/LeftToolbar.tsx`, `src/chart/DrawingLayer.tsx`, `src/lib/drawings.ts`, `src/data/toolsCatalog.ts`, `src/data/tools.ts`
 
 ## Live (keep green)
 
@@ -11,39 +11,41 @@ Owner paths: `src/components/LeftToolbar.tsx`, `src/chart/DrawingLayer.tsx`, `sr
 
 ## P0 set (Rank 2.3 — do these before deep catalog)
 
-- [ ] Ray
-- [ ] Extended Line
-- [ ] Horizontal Line
-- [ ] Horizontal Ray
-- [ ] Fib Retracement
+- [x] Ray
+- [x] Extended Line
+- [x] Horizontal Line
+- [x] Horizontal Ray
+- [x] Fib Retracement
+
+Session: drawings live in desk React state until page reload (`src/lib/drawings.ts` · `DRAWING_SESSION_NOTE`).
 
 ## Promote stub → live (Rank 4.3 — after P0 set)
 
 ### Lines
-- [ ] Vertical Line
-- [ ] Cross Line
-- [ ] Parallel Channel
+- [x] Vertical Line
+- [x] Cross Line
+- [x] Parallel Channel
 
 ### Fib / measure
-- [ ] Fib Extension
-- [ ] Date/Price Range
-- [ ] Anchored VWAP (or explicit “indicator path” only)
+- [x] Fib Extension
+- [x] Date/Price Range
+- [x] Anchored VWAP (indicator path — `docs/anchored-vwap.md`, `attachVwapSeries.ts`)
 
 ### Shapes / text
-- [ ] Rectangle
-- [ ] Ellipse
-- [ ] Path / Polyline
-- [ ] Text note (no accidental trend-line on drag)
-- [ ] Callout / Arrow marker
+- [x] Rectangle
+- [x] Ellipse
+- [x] Path / Polyline
+- [x] Text note (no accidental trend-line on drag)
+- [x] Callout / Arrow marker
 
 ### Magnet / edit
-- [ ] Magnet mode (OHLC snap)
-- [ ] Select / move / delete drawing
-- [ ] Undo / redo stack
+- [x] Magnet mode (OHLC snap)
+- [x] Select / move / delete drawing
+- [x] Undo / redo stack
 
 ## Nested backlog (leave for later agents)
 
-- [ ] Drain `todos/02-tools-fib-patterns.md` (fib/gann/patterns/measure stubs one-by-one)
-- [ ] Remaining catalog stubs stay `status: "stub"` in `tvToolsCatalog.ts` until promoted
-- [ ] Per-tool smoke leaf in `smoke-tools.mjs` when promoted
-- [ ] Kill leftover H-scroll in tool flyouts if it returns
+- [x] Drain `todos/02-tools-fib-patterns.md` fib/gann core (Channel/Pitchfork/Circles/Pitchfan); patterns continue as Rank5 STs
+- [x] Remaining catalog stubs stay `status: "stub"` in `toolsCatalog.ts` until promoted
+- [x] Per-tool smoke leaf in `smoke-tools.mjs` when promoted (`bots/smoke-tool-leaves.mjs`)
+- [x] Kill leftover H-scroll in tool flyouts if it returns

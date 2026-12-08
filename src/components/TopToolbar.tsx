@@ -1,5 +1,6 @@
 import { useEffect, useRef } from "react";
 import type { DeskState } from "../hooks/useDeskState";
+import { downloadChartStagePng } from "../lib/chartSnapshot";
 import {
   IconCamera,
   IconCandle,
@@ -19,6 +20,7 @@ type Props = { desk: DeskState };
 export function TopToolbar({ desk }: Props) {
   const intervalRef = useRef<HTMLDivElement | null>(null);
   const styleRef = useRef<HTMLDivElement | null>(null);
+  const layoutRef = useRef<HTMLDivElement | null>(null);
 
   useEffect(() => {
     const onDown = (e: MouseEvent) => {
@@ -29,13 +31,16 @@ export function TopToolbar({ desk }: Props) {
       if (desk.showStyleMenu && !styleRef.current?.contains(t)) {
         desk.setShowStyleMenu(false);
       }
+      if (desk.showLayoutMenu && !layoutRef.current?.contains(t)) {
+        desk.setShowLayoutMenu(false);
+      }
     };
     document.addEventListener("mousedown", onDown);
     return () => document.removeEventListener("mousedown", onDown);
   }, [desk]);
 
   return (
-    <div className="tv-topbar">
+    <div className="lena-topbar">
       <div className="tb-group">
         <button
           type="button"
@@ -155,14 +160,9 @@ export function TopToolbar({ desk }: Props) {
 
         <button
           type="button"
-          className={`tb-btn${desk.compare.length ? " active" : ""}`}
-          title="Compare or Add Symbol"
-          onClick={() => {
-            const next = desk.compare.includes("ETHUSD")
-              ? desk.compare.filter((x) => x !== "ETHUSD")
-              : [...desk.compare, "ETHUSD"];
-            desk.setCompare(next);
-          }}
+          className={`tb-btn${desk.compare.length || desk.showComparePicker ? " active" : ""}`}
+          title="Compare or add symbol"
+          onClick={() => desk.setShowComparePicker(true)}
         >
           <IconCompare />
         </button>
@@ -171,6 +171,22 @@ export function TopToolbar({ desk }: Props) {
       <div className="tb-group grow" />
 
       <div className="tb-group">
+        <button
+          type="button"
+          className={`tb-btn${desk.mtfOverlay ? " active" : ""}`}
+          title="Multi-timeframe overlay (higher TF aggregate)"
+          onClick={() => desk.setMtfOverlay((v) => !v)}
+        >
+          MTF
+        </button>
+        <button
+          type="button"
+          className={`tb-btn${desk.showGoToDate ? " active" : ""}`}
+          title="Go to date / bar"
+          onClick={() => desk.setShowGoToDate(true)}
+        >
+          Go to…
+        </button>
         <button
           type="button"
           className="tb-btn"
@@ -202,12 +218,60 @@ export function TopToolbar({ desk }: Props) {
         </button>
       </div>
 
-      <div className="tb-group">
-        <button type="button" className="tb-btn" title="Manage layouts">
-          <IconLayout />
-          <span className="caret">▾</span>
-        </button>
-        <button type="button" className="tb-btn" title="Take a snapshot">
+      <div className="tb-group" ref={layoutRef}>
+        <div className="tb-menu-wrap">
+          <button
+            type="button"
+            className={`tb-btn${desk.showLayoutMenu || desk.chartLayout !== "single" ? " active" : ""}`}
+            title="Chart layout"
+            onClick={() => {
+              desk.setShowIntervalMenu(false);
+              desk.setShowStyleMenu(false);
+              desk.setShowLayoutMenu((v) => !v);
+            }}
+          >
+            <IconLayout />
+            <span className="caret">▾</span>
+          </button>
+          {desk.showLayoutMenu && (
+            <div className="menu layout-menu">
+              <button
+                type="button"
+                className={`menu-item${desk.chartLayout === "single" ? " active" : ""}`}
+                onClick={() => desk.setChartLayout("single")}
+              >
+                Single chart
+              </button>
+              <button
+                type="button"
+                className={`menu-item${desk.chartLayout === "dual" ? " active" : ""}`}
+                onClick={() => desk.setChartLayout("dual")}
+              >
+                Dual pane (same interval · crosshair sync)
+              </button>
+              <button
+                type="button"
+                className={`menu-item${desk.chartLayout === "quad" ? " active" : ""}`}
+                onClick={() => desk.setChartLayout("quad")}
+              >
+                4-pane grid (2×2 · crosshair sync)
+              </button>
+              <p className="menu-hint" style={{ margin: "4px 12px 8px", fontSize: 11, opacity: 0.65 }}>
+                Same interval on every pane — pick symbols per tile.
+              </p>
+            </div>
+          )}
+        </div>
+        <button
+          type="button"
+          className="tb-btn"
+          title="Export chart PNG"
+          onClick={() => {
+            const stage = document.querySelector<HTMLElement>("[data-lena-stage]");
+            const name = `${desk.symbol.symbol}-${desk.interval}.png`.replace(/[^\w.-]+/g, "_");
+            void downloadChartStagePng(stage, name);
+          }}
+        >
           <IconCamera />
         </button>
         <button

@@ -1,5 +1,5 @@
 import { useMemo, useState } from "react";
-import { catalogStats, TV_TOOLS_CATALOG } from "../data/tvToolsCatalog";
+import { catalogStats, LENA_TOOLS_CATALOG } from "../data/toolsCatalog";
 import type { DrawToolId } from "../data/tools";
 
 type Props = {
@@ -12,7 +12,7 @@ export function ToolsCatalogModal({ onClose, onPickTool }: Props) {
   const stats = catalogStats();
   const groups = useMemo(() => {
     const s = q.trim().toLowerCase();
-    const filtered = TV_TOOLS_CATALOG.filter(
+    const filtered = LENA_TOOLS_CATALOG.filter(
       (e) =>
         !s ||
         e.name.toLowerCase().includes(s) ||
@@ -54,9 +54,9 @@ export function ToolsCatalogModal({ onClose, onPickTool }: Props) {
         </div>
         <div className="modal-body" style={{ padding: 8 }}>
           <p className="catalog-blurb">
-            Names match the public TradingView drawings list. Lena View is MIT +
-            Lightweight Charts — not their Charting Library. Click a{" "}
-            <strong>wire</strong>/<strong>map</strong> row to arm the tool.
+            Common drawing tools for local charts. Lena View is MIT + Apache-2.0
+            Lightweight Charts. Click a <strong>wire</strong>/<strong>map</strong>{" "}
+            row to arm the tool.
           </p>
           {groups.map(([group, items]) => (
             <div key={group}>

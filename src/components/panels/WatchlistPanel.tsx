@@ -1,30 +1,46 @@
 import type { DeskState } from "../../hooks/useDeskState";
+import { useWatchlistQuotes } from "../../hooks/useWatchlistQuotes";
+import { setCompareDragData } from "../../lib/compareDrag";
 import { fmtPrice } from "../../lib/format";
+import { symbolColor } from "../../lib/symbolColor";
 
 type Props = { desk: DeskState };
 
 export function WatchlistPanel({ desk }: Props) {
+  const rows = useWatchlistQuotes(desk);
+
   return (
     <>
       <div className="watch-head">
         <span>Symbol</span>
         <span>Last / Chg%</span>
       </div>
-      <div className="watch-grid">
-        {desk.watchlist.map((w) => {
+      <p className="watch-drag-hint">Drag a row onto the chart to compare</p>
+      <div className="watch-grid peer-layout">
+        {rows.map((w) => {
           const up = w.changePct >= 0;
           return (
             <div
               key={w.symbol}
               className={`watch-row${desk.symbol.symbol === w.symbol ? " active" : ""}`}
+              draggable
+              onDragStart={(e) => {
+                setCompareDragData(e.dataTransfer, w.symbol);
+              }}
               onClick={() => desk.pickSymbol(w)}
               onKeyDown={(e) => {
                 if (e.key === "Enter") desk.pickSymbol(w);
               }}
               role="button"
               tabIndex={0}
+              title="Click to chart · drag to compare"
             >
               <div className="watch-sym">
+                <span
+                  className="watch-swatch"
+                  style={{ background: symbolColor(w.symbol) }}
+                  aria-hidden
+                />
                 {w.symbol}
                 <span>
                   {w.exchange} · {w.name}

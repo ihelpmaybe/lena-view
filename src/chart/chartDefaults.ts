@@ -4,6 +4,7 @@ import {
   type ChartOptions,
   type DeepPartial,
 } from "lightweight-charts";
+import { LENA_THEME_TOKENS } from "../styles/themeTokens";
 
 /**
  * Shared LW Charts chrome — grid, price scale, time/date axis, crosshair.
@@ -13,38 +14,43 @@ import {
 export const LENA_CHART_DEFAULTS: DeepPartial<ChartOptions> = {
   autoSize: true,
   layout: {
-    background: { type: ColorType.Solid, color: "#000000" },
-    textColor: "#787b86",
+    background: { type: ColorType.Solid, color: LENA_THEME_TOKENS.bg },
+    textColor: LENA_THEME_TOKENS.inkMuted,
     fontSize: 11,
     fontFamily:
       '-apple-system, BlinkMacSystemFont, "Trebuchet MS", Roboto, Ubuntu, sans-serif',
     attributionLogo: true,
+    panes: {
+      enableResize: true,
+      separatorColor: LENA_THEME_TOKENS.line,
+      separatorHoverColor: LENA_THEME_TOKENS.crosshair,
+    },
   },
   grid: {
-    vertLines: { color: "rgba(42,46,57,0.65)" },
-    horzLines: { color: "rgba(42,46,57,0.65)" },
+    vertLines: { color: LENA_THEME_TOKENS.chartGrid },
+    horzLines: { color: LENA_THEME_TOKENS.chartGrid },
   },
   crosshair: {
     mode: CrosshairMode.Normal,
     vertLine: {
-      color: "rgba(178,181,190,0.45)",
+      color: LENA_THEME_TOKENS.crosshair,
       width: 1,
       style: 3,
-      labelBackgroundColor: "#7c4dff",
+      labelBackgroundColor: LENA_THEME_TOKENS.accent,
     },
     horzLine: {
-      color: "rgba(178,181,190,0.45)",
+      color: LENA_THEME_TOKENS.crosshair,
       width: 1,
       style: 3,
-      labelBackgroundColor: "#7c4dff",
+      labelBackgroundColor: LENA_THEME_TOKENS.accent,
     },
   },
   rightPriceScale: {
-    borderColor: "#2a2e39",
+    borderColor: LENA_THEME_TOKENS.line,
     scaleMargins: { top: 0.05, bottom: 0.08 },
   },
   timeScale: {
-    borderColor: "#2a2e39",
+    borderColor: LENA_THEME_TOKENS.line,
     timeVisible: true,
     secondsVisible: false,
     rightOffset: 8,

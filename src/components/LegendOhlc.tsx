@@ -9,8 +9,12 @@ type Props = {
 /** OHLC + change readout meant to sit beside the symbol legend label. */
 export function LegendOhlc({ ohlc, className }: Props) {
   const chgUp = ohlc.chg >= 0;
+  const chip = className === "chip";
   return (
-    <span className={className ? `legend-ohlc ${className}` : "legend-ohlc"} title="OHLC">
+    <span
+      className={chip ? "legend-ohlc legend-ohlc-chip" : className ? `legend-ohlc ${className}` : "legend-ohlc"}
+      title="Crosshair OHLC readout"
+    >
       <span>
         O <b>{fmtPrice(ohlc.o)}</b>
       </span>

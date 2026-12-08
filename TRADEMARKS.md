@@ -19,6 +19,9 @@ forks of this software in a way that suggests official connection.
 - Copying TradingView marketing logos, proprietary Charting Library files, or
   trademarked wordmarks into this repo.
 - Domain names or social handles that impersonate TradingView.
+- Scraping TradingView.com screener, chart, or data-feed endpoints.
+- Internal class / CSS names that look like product marks (`tv-*`, `pine-*`).
+  Use `lena-*` / plain descriptive names.
 
 Charting UIs share common patterns (intervals, drawings, watchlists). Lena View
 implements its own shell. Keep branding clearly **Lena View**.

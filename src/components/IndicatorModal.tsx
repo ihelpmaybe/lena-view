@@ -1,12 +1,37 @@
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
+import type { Bar } from "../data/ohlc";
 import { INDICATORS } from "../data/markets";
 import type { DeskState } from "../hooks/useDeskState";
-import { canTunePeriod } from "../lib/indicatorMeta";
+import { exportIndicatorsCsv } from "../lib/indicatorExport";
+import { INDICATOR_PRESETS } from "../lib/indicatorPresets";
+import { IndicatorParamFields } from "./IndicatorParamFields";
 
-type Props = { desk: DeskState };
+type Props = { desk: DeskState; bars: Bar[] };
 type Tab = "catalog" | "active";
 
-export function IndicatorModal({ desk }: Props) {
+export function IndicatorModal({ desk, bars }: Props) {
+  const close = () => desk.setShowIndicatorMenu(false);
+
+  const downloadCsv = () => {
+    const text = exportIndicatorsCsv(bars, desk.indicators);
+    if (!text.trim()) return;
+    const blob = new Blob([text], { type: "text/csv;charset=utf-8" });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = `lena-indicators-${desk.symbol.symbol}.csv`;
+    a.click();
+    URL.revokeObjectURL(url);
+  };
+
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape") desk.setShowIndicatorMenu(false);
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [desk]);
+
   // Always land on Add so catalog items (RSI, …) are visible; Active is one click away.
   const [tab, setTab] = useState<Tab>("catalog");
   const [q, setQ] = useState("");
@@ -19,7 +44,7 @@ export function IndicatorModal({ desk }: Props) {
   }, [q]);
 
   return (
-    <div className="backdrop" onClick={() => desk.setShowIndicatorMenu(false)}>
+    <div className="backdrop" onClick={close}>
       <div
         className="modal ind-modal"
         role="dialog"
@@ -28,7 +53,7 @@ export function IndicatorModal({ desk }: Props) {
       >
         <div className="modal-head">
           <span>Indicators</span>
-          <button type="button" className="hdr-btn" onClick={() => desk.setShowIndicatorMenu(false)}>
+          <button type="button" className="hdr-btn" onClick={close}>
             ✕
           </button>
         </div>
@@ -52,6 +77,25 @@ export function IndicatorModal({ desk }: Props) {
 
         {tab === "catalog" && (
           <>
+            <div className="ind-presets">
+              <div className="menu-section">Presets</div>
+              <div className="ind-presets-grid">
+                {INDICATOR_PRESETS.map((preset) => (
+                  <button
+                    key={preset.id}
+                    type="button"
+                    className="ind-preset-card"
+                    onClick={() => {
+                      desk.applyIndicatorPreset(preset.names);
+                      setTab("active");
+                    }}
+                  >
+                    <strong>{preset.label}</strong>
+                    <span>{preset.blurb}</span>
+                  </button>
+                ))}
+              </div>
+            </div>
             <div className="modal-search">
               <input
                 autoFocus
@@ -88,6 +132,13 @@ export function IndicatorModal({ desk }: Props) {
             {!desk.indicators.length && (
               <div className="tree-empty">No indicators on this chart. Use Add.</div>
             )}
+            {!!desk.indicators.length && (
+              <div className="ind-active-actions" style={{ marginBottom: 8 }}>
+                <button type="button" className="hdr-btn" onClick={downloadCsv}>
+                  Export CSV
+                </button>
+              </div>
+            )}
             <div className="ind-active-grid">
               {desk.indicators.map((ind) => {
                 const hidden = ind.visible === false;
@@ -97,37 +148,7 @@ export function IndicatorModal({ desk }: Props) {
                       <strong>{ind.name}</strong>
                       <span className="ind-active-pane">{ind.pane}</span>
                     </div>
-                    {canTunePeriod(ind.name) && (
-                      <label className="legend-field">
-                        <span>Period</span>
-                        <input
-                          type="number"
-                          min={1}
-                          max={500}
-                          value={ind.period ?? 14}
-                          onChange={(e) => {
-                            const n = Math.max(1, Math.min(500, Number(e.target.value) || 1));
-                            desk.updateIndicator(ind.id, { period: n });
-                          }}
-                        />
-                      </label>
-                    )}
-                    {/bollinger/i.test(ind.name) && (
-                      <label className="legend-field">
-                        <span>StdDev</span>
-                        <input
-                          type="number"
-                          min={0.5}
-                          max={5}
-                          step={0.1}
-                          value={ind.stdDev ?? 2}
-                          onChange={(e) => {
-                            const n = Math.max(0.5, Math.min(5, Number(e.target.value) || 2));
-                            desk.updateIndicator(ind.id, { stdDev: n });
-                          }}
-                        />
-                      </label>
-                    )}
+                    <IndicatorParamFields ind={ind} onUpdate={desk.updateIndicator} />
                     <div className="ind-active-actions">
                       <button
                         type="button"

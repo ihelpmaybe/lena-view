@@ -1,0 +1,28 @@
+---
+id: ST-a4688e4f82
+sev: P3
+rank: 4
+lane: 08-indicators.md
+hours: 1-4
+source: todos/08-indicators.md
+priority: defer-until-burn-order
+phase: M0-deep
+---
+
+# JOB
+Supertrend overlay flip markers
+
+# DONE WHEN
+- Observable ship in paths owned by `todos/08-indicators.md`
+- `npm run typecheck` / relevant smoke green when code touched
+- Catalog `wire` or honest already-true park
+
+# TOUCH
+- Prefer existing modules — no homemade chart engine
+- Lightweight Charts only for series; drawings stay SVG overlays
+
+# BANS
+- No TradingView cloud / accounts / brokers
+- No homemade chart engine
+- No Cursor Origin / secrets in commits
+- One starter per turn — move this file to `starters/_done/`

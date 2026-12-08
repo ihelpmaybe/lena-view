@@ -6,7 +6,18 @@
 import fs from "node:fs";
 import path from "node:path";
 import { spawnSync } from "node:child_process";
-import { ROOT, readQueue, writeQueue } from "./queue-lib.mjs";
+import {
+  ROOT,
+  exitIfBlockingHighs,
+  highFindingPolicy,
+  readQueue,
+  writeQueue,
+} from "./queue-lib.mjs";
+import {
+  maybeWakeBuildNext,
+  readBuildNextSnapshot,
+  snapshotFromItems,
+} from "./wake-lib.mjs";
 
 const BOT = "builder";
 
@@ -14,9 +25,8 @@ const AUTO = {
   "file-smoke-server.mjs": () =>
     fs.existsSync(path.join(ROOT, "bots/smoke-server.mjs")),
   "file-tweetTime": () => fs.existsSync(path.join(ROOT, "src/lib/tweetTime.ts")),
-  "file-tvToolsCatalog": () =>
-    fs.existsSync(path.join(ROOT, "src/data/tvToolsCatalog.ts")),
-  "playwright-chromium": () => true,
+  "file-toolsCatalog": () =>
+    fs.existsSync(path.join(ROOT, "src/data/toolsCatalog.ts")),
   // RSI lives in catalog; modal opens on Add (catalog) so the button is visible.
   "indicator-rsi-btn": () => {
     const markets = fs.readFileSync(path.join(ROOT, "src/data/markets.ts"), "utf8");
@@ -33,6 +43,7 @@ const AUTO = {
 };
 
 function promoteBuildNext(open) {
+  const before = readBuildNextSnapshot();
   const brief = open.slice(0, 8).map((i, idx) => ({
     id: i.id,
     next: idx === 0,
@@ -45,6 +56,7 @@ function promoteBuildNext(open) {
     JSON.stringify({ updated: new Date().toISOString(), items: brief }, null, 2),
     "utf8",
   );
+  maybeWakeBuildNext(before, snapshotFromItems(brief), "builder");
   return brief;
 }
 
@@ -98,18 +110,28 @@ async function main() {
   }
 
   const open = q.items.filter((i) => i.status === "open");
+  const { blocking: blockingHigh } = highFindingPolicy(q, { scope: "global" });
   promoteBuildNext(open);
 
+  const policyCode = exitIfBlockingHighs(q, {
+    scope: "global",
+    label: "builder",
+  });
+  const fail = open.length || policyCode;
+
   q.bots.builder = {
-    status: open.length ? "work" : "pass",
+    status: blockingHigh.length ? "fail" : open.length ? "work" : "pass",
     lastRun: new Date().toISOString(),
     built,
     open: open.length,
+    blockingHigh: blockingHigh.length,
   };
   writeQueue(q);
 
-  console.log(`Builder: built/auto=${built} open=${open.length} → bots/BUILD-NEXT.json`);
-  process.exit(open.length ? 1 : 0);
+  console.log(
+    `Builder: built/auto=${built} open=${open.length} blockingHigh=${blockingHigh.length} → bots/BUILD-NEXT.json`,
+  );
+  process.exit(fail ? 1 : 0);
 }
 
 main();

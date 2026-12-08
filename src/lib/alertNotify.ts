@@ -1,0 +1,71 @@
+/** Browser-only alert feedback — tab notification + optional sound file + beep fallback. */
+
+import { resolveAlertSoundUrl } from "./alertSoundPrefs";
+
+let audioCtx: AudioContext | null = null;
+let alertSound: HTMLAudioElement | null = null;
+let alertSoundSrc: string | null = null;
+
+function playAlertSoundFile(): void {
+  if (typeof window === "undefined") return;
+  try {
+    const url = resolveAlertSoundUrl();
+    if (!alertSound || alertSoundSrc !== url) {
+      alertSoundSrc = url;
+      alertSound = new Audio(url);
+    }
+    alertSound.volume = 0.35;
+    void alertSound.play().catch(() => beep());
+  } catch {
+    beep();
+  }
+}
+
+/** Play current sound prefs once (settings preview). */
+export function previewAlertSound(): void {
+  playAlertSoundFile();
+}
+
+export function resetAlertSoundElement(): void {
+  alertSound = null;
+  alertSoundSrc = null;
+}
+
+function beep() {
+  if (typeof window === "undefined") return;
+  try {
+    audioCtx ??= new AudioContext();
+    const ctx = audioCtx;
+    const osc = ctx.createOscillator();
+    const gain = ctx.createGain();
+    osc.type = "sine";
+    osc.frequency.value = 880;
+    gain.gain.value = 0.08;
+    osc.connect(gain);
+    gain.connect(ctx.destination);
+    osc.start();
+    osc.stop(ctx.currentTime + 0.12);
+  } catch {
+    /* autoplay policy or no audio */
+  }
+}
+
+export function notifyLocalAlert(title: string, body: string): void {
+  if (typeof window === "undefined") return;
+  playAlertSoundFile();
+  if (typeof Notification !== "undefined" && Notification.permission === "granted") {
+    try {
+      new Notification(title, { body, tag: "lena-view-alert" });
+      return;
+    } catch {
+      /* */
+    }
+  }
+}
+
+export function requestAlertNotificationPermission(): void {
+  if (typeof Notification === "undefined") return;
+  if (Notification.permission === "default") {
+    void Notification.requestPermission();
+  }
+}

@@ -11,9 +11,9 @@ const GROUP_FLYOUT: Record<string, DrawToolId[]> = {
   cursor: ["cursor", "cross", "dot"],
   trend: ["trend", "ray", "info", "extended", "trendAngle", "horz", "horzRay", "vert", "crossLine"],
   horz: ["horz", "horzRay", "vert", "crossLine"],
-  fibRetrace: ["fibRetrace", "fibExt", "fibChannel", "fibSpeed", "fibTimezone"],
-  pitchfork: ["pitchfork", "schiff", "modifiedSchiff", "insidePitchfork", "gannBox", "gannFan", "gannSquare"],
-  parallel: ["parallel", "regres", "disjoint"],
+  fibRetrace: ["fibRetrace", "fibExt", "fibChannel", "fibCircles", "fibSpeed", "fibTimezone", "fibTrendTime"],
+  pitchfork: ["pitchfork", "pitchfan", "schiff", "modifiedSchiff", "insidePitchfork", "gannBox", "gannFan", "gannSquare"],
+  parallel: ["parallel", "regres", "disjoint", "flatTop"],
   rect: ["rect", "rotatedRect", "ellipse", "triangle", "polyline", "path", "arc", "curve", "doubleCurve"],
   text: ["text", "anchoredText", "note", "signpost", "callout", "priceNote"],
   tweetPin: ["tweetPin"],
@@ -32,8 +32,20 @@ const GROUP_FLYOUT: Record<string, DrawToolId[]> = {
     "barsPattern",
     "ghostFeed",
     "projection",
+    "abcdPattern",
+    "xabcdPattern",
+    "cypherPattern",
+    "threeDrives",
+    "headShoulders",
+    "elliottImpulse",
+    "elliottCorrection",
+    "elliottTriangle",
+    "elliottDoubleCombo",
+    "elliottTripleCombo",
+    "timeCycles",
+    "cyclicLines",
   ],
-  measure: ["measure"],
+  measure: ["measure", "fixedRangeVp", "anchoredVp"],
   zoom: ["zoom"],
 };
 
@@ -53,9 +65,12 @@ const LABELS: Record<string, string> = {
   fibRetrace: "Fib Retracement",
   fibExt: "Fib Extension",
   fibChannel: "Fib Channel",
+  fibCircles: "Fib Circles",
   fibSpeed: "Fib Speed Fan",
   fibTimezone: "Fib Time Zone",
+  fibTrendTime: "Trend Fib Time",
   pitchfork: "Pitchfork",
+  pitchfan: "Pitchfan",
   schiff: "Schiff Pitchfork",
   modifiedSchiff: "Modified Schiff",
   insidePitchfork: "Inside Pitchfork",
@@ -65,6 +80,7 @@ const LABELS: Record<string, string> = {
   parallel: "Parallel Channel",
   regres: "Regression Trend",
   disjoint: "Disjoint Channel",
+  flatTop: "Flat Top/Bottom",
   rect: "Rectangle",
   rotatedRect: "Rotated Rectangle",
   ellipse: "Ellipse",
@@ -94,7 +110,21 @@ const LABELS: Record<string, string> = {
   barsPattern: "Bars Pattern",
   ghostFeed: "Ghost Feed",
   projection: "Projection",
+  abcdPattern: "ABCD Pattern",
+  xabcdPattern: "XABCD Pattern",
+  cypherPattern: "Cypher Pattern",
+  threeDrives: "Three Drives",
+  headShoulders: "Head and Shoulders",
+  elliottImpulse: "Elliott Impulse (12345)",
+  elliottCorrection: "Elliott Correction (ABC)",
+  elliottTriangle: "Elliott Triangle (ABCDE)",
+  elliottDoubleCombo: "Elliott Double Combo (WXY)",
+  elliottTripleCombo: "Elliott Triple Combo (WXYXZ)",
+  timeCycles: "Time Cycles",
+  cyclicLines: "Cyclic Lines",
   measure: "Measure",
+  fixedRangeVp: "Fixed Range VP",
+  anchoredVp: "Anchored VP",
   zoom: "Zoom In",
   tweetPin: "Tweet pin",
   magnetWeak: "Magnet",
@@ -172,6 +202,24 @@ export function LeftToolbar({ desk }: Props) {
 
   return (
     <aside className="left-rail" aria-label="Drawing tools" ref={rootRef}>
+      <div className="rail-favorites" aria-label="Favorite tools">
+        {desk.toolFavorites.map((id) => (
+          <button
+            key={id}
+            type="button"
+            className={`rail-btn rail-fav${desk.tool === id ? " active" : ""}`}
+            title={`${tipFor(id)} (favorite)`}
+            onClick={() => pick(id)}
+            onContextMenu={(e) => {
+              e.preventDefault();
+              desk.toggleFavoriteTool(id);
+            }}
+          >
+            <ToolIcon id={id} />
+          </button>
+        ))}
+      </div>
+      <div className="rail-sep" />
       {LEFT_RAIL_PRIMARY.map((id) => {
         const items = GROUP_FLYOUT[id] ?? [];
         return (

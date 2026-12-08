@@ -1,10 +1,12 @@
 # Lena View
 
+**Optional:** Pulse / Ethereum RPC and live HTTP feeds — desk boots offline without them.
+
 Local chart front-end you can import. MIT. No accounts, no brokers, no SaaS tax.
 
-Not affiliated with TradingView, Inc. Candles use
-[TradingView Lightweight Charts™](https://www.tradingview.com/lightweight-charts/)
-(Apache-2.0). See `NOTICE` + `TRADEMARKS.md`.
+> **Not affiliated with TradingView, Inc.** Rendering uses
+> [TradingView Lightweight Charts™](https://www.tradingview.com/lightweight-charts/) (Apache-2.0).
+> This project is not a TradingView cloud, social, or brokerage product. See `NOTICE` + `TRADEMARKS.md`.
 
 ## Quick start (desk)
 
@@ -12,9 +14,19 @@ Not affiliated with TradingView, Inc. Candles use
 npm install
 npm run dev          # http://127.0.0.1:5190/
 npm run build:lib    # dist/lib for consumers
+npm run typecheck    # tsc --noEmit
 ```
 
 Demo bars are synthetic until you plug a feed.
+
+![Lena View desk — dark theme (illustrative)](public/screenshots/desk-dark.svg)
+
+Static dark asset lives under `public/screenshots/` (see that folder’s README to refresh from a live capture).
+
+**Minimal embed host** (chart only, no desk chrome): `npm run install:minimal` once, then
+`npm run dev:minimal` → http://127.0.0.1:5192/ (see `examples/minimal/`). **Pulse / chain RPC is optional** — cold boot never requires it.
+
+Security posture: local-only, no telemetry, no broker rails — see [`SECURITY.md`](./SECURITY.md).
 
 ## Install into another app
 
@@ -23,7 +35,12 @@ npm install /path/to/lena-view
 # or: npm pack && npm install ./lena-view-0.1.0.tgz
 ```
 
-Peers: `react`, `react-dom` (≥18). `lightweight-charts` is bundled.
+Automated tarball proof (no registry): `npm run pack:proof` — see [`docs/pack-publish-dry-run.md`](./docs/pack-publish-dry-run.md).
+
+Peers: `react`, `react-dom` (≥18). Install `lightweight-charts` in the host app (same major as `lena-view`).
+
+**One-liner:** `import { LenaChart } from "lena-view/chart"; import { generateBars } from "lena-view/data"; import "lena-view/styles.css";` then
+`<LenaChart bars={yourBars} symbol="…" interval="1H" chartStyle="candles" indicators={[]} logScale={false} pctScale={false} invertScale={false} autoScale={true} tool="cursor" drawings={[]} />`.
 
 ```ts
 import { useState } from "react";
@@ -67,10 +84,23 @@ export function MyChart() {
 }
 ```
 
+## Package exports (after `npm run build:lib`)
+
+| Subpath | JS (import) | Types (`.d.ts`) |
+|---------|-------------|-----------------|
+| `lena-view` | `dist/lib/index.js` | `dist/lib/index.d.ts` |
+| `lena-view/chart` | `dist/lib/chart.js` | `dist/lib/chart/index.d.ts` |
+| `lena-view/data` | `dist/lib/data.js` | `dist/lib/data/index.d.ts` |
+| `lena-view/components` | `dist/lib/components.js` | `dist/lib/components/index.d.ts` |
+| `lena-view/styles.css` | `src/styles/lena.css` | — (CSS only) |
+
+Consumers resolve types from `dist/lib` only — not from `src/`. Run `build:lib` before `npm pack` / path install.
+
 | Import | What you get |
 |--------|----------------|
 | `lena-view` | Chart + desk modules + helpers |
 | `lena-view/chart` | Engine only |
+| `lena-view/data` | Bars / intervals (no desk) |
 | `lena-view/components` | Desk chrome |
 | `lena-view/styles.css` | Dark styles |
 
@@ -82,9 +112,11 @@ Not part of the desk UI. Do not mount a bot panel in the app.
 
 ```bash
 npm run smoke:server   # :5191
+npm run typecheck
 npm run smoke:logic
 npm run smoke:ui
 npm run smoke:tools
+npm run eval:golden    # RSI/MACD golden gate (`--break` must fail)
 npm run bots:build     # → bots/BUILD-NEXT.json
 npm run bots:loop
 ```
@@ -99,8 +131,13 @@ npm run bots:loop
 | [`HANDOFF.md`](./HANDOFF.md) | What ships today / how to run |
 | [`ROADMAP.md`](./ROADMAP.md) | Long horizons |
 | [`docs/INDEX.md`](./docs/INDEX.md) | Full doc index |
-| [`SECURITY.md`](./SECURITY.md) | Local-only / no telemetry |
+| [`docs/recipe-dark-host.md`](./docs/recipe-dark-host.md) | Dark host / zero white flash |
+| [`SECURITY.md`](./SECURITY.md) | Local-only / no telemetry / no brokers |
 | [`CONTRIBUTING.md`](./CONTRIBUTING.md) | How to contribute |
+| [`docs/release-checklist.md`](./docs/release-checklist.md) | Pre-tag quality gate |
+| [`docs/rpc-polite-usage.md`](./docs/rpc-polite-usage.md) | Optional chain RPC — no hammer |
+| [`docs/v0.1.0-tag.md`](./docs/v0.1.0-tag.md) | When to cut `v0.1.0` (doc only) |
+| [`bots/PERF.md`](./bots/PERF.md) | Scroll FPS baselines + perf knobs |
 
 AI handoff: open `TODO.md`, then `AGENTS.md`. Loop rules: `bots/AGENT-LOOP.md`.
 

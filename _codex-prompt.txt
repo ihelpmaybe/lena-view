@@ -1,0 +1,19 @@
+You are Codex on Lena View only. WORKDIR C:\Users\user\Desktop\windows-clone\lena-view
+READ BURN-ORDER.md then AGENTS.md then starters/README.md.
+
+TOKEN WINDOW (AFK — operator press-go only):
+- Burn the whole usage window. No diminishing-returns STOP. No asking the operator.
+- Do not re-verify already-true tickets. Gap once, move to starters/_already_true/ (create if needed), then next.
+
+PICKER (one starter per round):
+1) Lowest `burn_order` among starters/open/INFRA-*.md
+2) If no INFRA burn_order left: lowest `rank` then oldest among starters/open/ST-*.md. Ignore `priority: defer-until-burn-order` once INFRA is cleared — that zoo (~145) is the AFK runway.
+3) STOP only if operator placed a stop flag OR open/ is empty of shippable starters
+
+QUALITY:
+- One starter per turn. Smallest real slice. No rubber-stamp _done/.
+- npm run typecheck green when code touched. One-sentence proof.
+- Update project-progress/work/reports/lena-view.md Done/Next after each ship.
+- No TradingView SaaS / accounts / brokers. No homemade chart engine. No Origin.
+
+START NOW on the next PICKER ticket.
