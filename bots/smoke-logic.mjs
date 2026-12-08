@@ -6,6 +6,8 @@ import fs from "node:fs";
 import path from "node:path";
 import {
   ROOT,
+  exitIfBlockingHighs,
+  exitIfKnownFailFixture,
   markPass,
   readQueue,
   upsertFinding,
@@ -115,6 +117,7 @@ function assert(cond, check, detail, severity = "high") {
 }
 
 async function main() {
+  exitIfKnownFailFixture(BOT);
   const q = readQueue();
   q.bots.smokerLogic = {
     status: "running",
@@ -188,8 +191,9 @@ async function main() {
     ok,
   };
   writeQueue(q);
+  const policyCode = exitIfBlockingHighs(q, { bot: BOT, label: "smokerLogic" });
   console.log(`smokerLogic: ${ok} ok, ${found} findings`);
-  process.exit(found ? 1 : 0);
+  process.exit(found || policyCode ? 1 : 0);
 }
 
 main().catch((e) => {

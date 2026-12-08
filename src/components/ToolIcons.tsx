@@ -98,7 +98,16 @@ export function ToolIcon({ id, size = 18 }: { id: string; size?: number }) {
           <path d="M4 16h12M4 13h10M4 10h8M4 7h6" {...stroke} />
         </Svg>
       );
+    case "fibCircles":
+      return (
+        <Svg size={size}>
+          <circle cx="12" cy="12" r="3" {...stroke} />
+          <circle cx="12" cy="12" r="6" {...stroke} />
+          <circle cx="12" cy="12" r="9" {...stroke} />
+        </Svg>
+      );
     case "pitchfork":
+    case "pitchfan":
     case "schiff":
     case "modifiedSchiff":
     case "insidePitchfork":
@@ -257,6 +266,18 @@ export function ToolIcon({ id, size = 18 }: { id: string; size?: number }) {
       );
     case "polyline":
     case "path":
+    case "abcdPattern":
+    case "xabcdPattern":
+    case "cypherPattern":
+    case "threeDrives":
+    case "headShoulders":
+    case "elliottImpulse":
+    case "elliottCorrection":
+    case "elliottTriangle":
+    case "elliottDoubleCombo":
+    case "elliottTripleCombo":
+    case "timeCycles":
+    case "cyclicLines":
     case "arc":
     case "curve":
     case "doubleCurve":
@@ -283,7 +304,7 @@ export function ToolIcon({ id, size = 18 }: { id: string; size?: number }) {
   }
 }
 
-export function TvLogoMark({ size = 28 }: { size?: number }) {
+export function LenaLogoMark({ size = 28 }: { size?: number }) {
   return (
     <svg width={size} height={size} viewBox="0 0 32 32" aria-hidden>
       <defs>

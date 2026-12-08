@@ -10,24 +10,30 @@
   ],
   "main": "./dist/lib/index.js",
   "module": "./dist/lib/index.js",
-  "types": "./src/index.ts",
+  "types": "./dist/lib/index.d.ts",
   "exports": {
     ".": {
-      "types": "./src/index.ts",
+      "types": "./dist/lib/index.d.ts",
       "import": "./dist/lib/index.js",
       "default": "./dist/lib/index.js"
     },
     "./chart": {
-      "types": "./src/chart/index.ts",
+      "types": "./dist/lib/chart/index.d.ts",
       "import": "./dist/lib/chart.js",
       "default": "./dist/lib/chart.js"
     },
+    "./data": {
+      "types": "./dist/lib/data/index.d.ts",
+      "import": "./dist/lib/data.js",
+      "default": "./dist/lib/data.js"
+    },
     "./components": {
-      "types": "./src/components/index.ts",
+      "types": "./dist/lib/components/index.d.ts",
       "import": "./dist/lib/components.js",
       "default": "./dist/lib/components.js"
     },
-    "./styles.css": "./src/styles/tv.css",
+    "./styles.css": "./src/styles/lena.css",
+    "./tokens.css": "./src/styles/lena-tokens.css",
     "./package.json": "./package.json"
   },
   "files": [
@@ -40,16 +46,33 @@
   ],
   "scripts": {
     "dev": "vite",
+    "typecheck": "tsc --noEmit",
     "build": "tsc --noEmit && vite build",
     "build:lib": "tsc --noEmit && vite build --config vite.lib.config.ts",
     "prepack": "npm run build:lib",
     "preview": "vite preview",
+    "dev:minimal": "npm run build:lib && npm run dev --prefix examples/minimal",
+    "install:minimal": "npm install --prefix examples/minimal",
+    "smoke:compare": "node src/chart/compareSeriesSmoke.mjs",
+    "smoke:drawings": "node --experimental-strip-types src/lib/drawingsSmoke.mjs",
     "smoke:logic": "node bots/smoke-logic.mjs",
+    "smoke:fixtures": "node --experimental-strip-types bots/smoke-fixtures.mjs",
+    "smoke:http-cache": "node --experimental-strip-types src/feeds/httpCachePolicySmoke.mjs",
+    "smoke:recorded-http": "node --experimental-strip-types bots/smoke-recorded-http.mjs",
+    "smoke:http-recorded": "node --experimental-strip-types src/feeds/recordedHttpFeedSmoke.mjs",
+    "smoke:indicator-worker": "node --experimental-strip-types src/lib/indicatorCalcBridgeSmoke.mjs",
     "smoke:ui": "node bots/smoke-ui.mjs",
     "smoke:tools": "node bots/smoke-tools.mjs",
+    "smoke:object-tree": "node bots/smoke-object-tree-legend.mjs",
+    "smoke:indicator-export": "node --experimental-strip-types bots/smoke-indicator-export.mjs",
     "smoke:server": "node bots/smoke-server.mjs",
+    "smoke:verify": "node bots/verify-smokers.mjs",
+    "eval:golden": "node bots/eval-golden.mjs",
+    "measure:import-size": "node scripts/measure-import-size.mjs",
+    "pack:proof": "node scripts/pack-install-proof.mjs",
     "bots:build": "node bots/builder.mjs",
     "bots:fix": "node bots/builder.mjs",
+    "bots:archive-queue": "node bots/queue-archive.mjs",
     "bots:loop": "powershell -NoProfile -ExecutionPolicy Bypass -File bots/loop.ps1"
   },
   "peerDependencies": {
@@ -60,6 +83,7 @@
     "lightweight-charts": "5.0.9"
   },
   "devDependencies": {
+    "@types/node": "22.12.0",
     "@types/react": "19.3.0",
     "@types/react-dom": "19.3.0",
     "@vitejs/plugin-react": "6.3.0",
@@ -67,7 +91,8 @@
     "react": "19.3.1",
     "react-dom": "19.3.1",
     "typescript": "5.9.3",
-    "vite": "8.4.0"
+    "vite": "8.4.0",
+    "vite-plugin-dts": "5.1.2"
   },
   "keywords": [
     "charts",

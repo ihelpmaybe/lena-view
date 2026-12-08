@@ -1,3 +1,4 @@
+export { AlertLogPanel } from "./AlertLogPanel";
 export { AlertsPanel } from "./AlertsPanel";
 export { CalendarPanel } from "./CalendarPanel";
 export { DetailsPanel } from "./DetailsPanel";

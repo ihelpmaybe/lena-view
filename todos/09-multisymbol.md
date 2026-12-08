@@ -1,8 +1,9 @@
 # Multi-symbol / compare
 
-- [ ] Compare symbol picker (overlay series)
-- [ ] Normalize % compare mode (ties to scale %)
-- [ ] Dual-pane same interval different symbols
-- [ ] Watchlist drag → chart compare
-- [ ] Color assignment stable per symbol
-- [ ] Smoke: add compare → legend shows both
+- [x] Compare symbol picker (overlay series)
+- [x] Normalize % compare mode (ties to scale %)
+- [x] Dual-pane same interval different symbols
+- [x] 4-pane 2×2 grid (same interval · linked crosshair)
+- [x] Watchlist drag → chart compare
+- [x] Color assignment stable per symbol
+- [x] Smoke: add compare → legend shows both

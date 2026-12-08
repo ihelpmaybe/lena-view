@@ -8,14 +8,14 @@ Owner paths: `src/data/ohlc.ts`, `src/hooks/useSeriesBars.ts`
 
 ## Next
 
-- [ ] `BarFeed` interface: `{ symbol, interval, from?, to? } → Promise<Bar[]>`
-- [ ] Fixture JSON under `fixtures/ohlc/` + unit smoke
-- [ ] Adapter stub: HTTP JSON (`/api/bars?...`) documented, not required online
-- [ ] Interval remap table (1m/5m/1H/1D) in one module
-- [ ] Symbol search uses feed metadata when present
+- [x] `BarFeed` interface: `{ symbol, interval, from?, to? } → Promise<Bar[]>`
+- [x] Fixture JSON under `fixtures/ohlc/` + unit smoke
+- [x] Adapter stub: HTTP JSON (`/api/bars?...`) documented, not required online
+- [x] Interval remap table — `src/data/intervals` + feeds re-export
+- [x] Symbol search uses feed metadata when present
 
 ## Nested
 
-- [ ] PulseChain / DEX candle adapter (optional, separate package later)
-- [ ] Streaming ticks → bucket into bars
-- [ ] Cache + ETag policy
+- [x] PulseChain / DEX candle adapter (optional, separate package later) — documented in `docs/dex-candle-adapter.md`; not in core package
+- [x] Streaming ticks → bucket into bars (`src/feeds/tickBucket.ts`)
+- [x] Cache + ETag policy (`src/feeds/httpCachePolicy.ts`, `docs/barfeed-http-cache.md`)

@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { IconSearch } from "./Icons";
-import { TvLogoMark } from "./ToolIcons";
+import { LenaLogoMark } from "./ToolIcons";
 
 type Props = {
   layoutName: string;
@@ -22,22 +22,22 @@ export function HeaderBar({ layoutName, onSearch, onAbout }: Props) {
   }, [open]);
 
   return (
-    <header className="tv-header">
-      <div className="tv-logo-wrap" ref={rootRef}>
+    <header className="lena-header">
+      <div className="lena-logo-wrap" ref={rootRef}>
         <button
           type="button"
-          className={`tv-logo${open ? " open" : ""}`}
+          className={`lena-logo${open ? " open" : ""}`}
           title="Lena View menu"
           aria-haspopup="menu"
           aria-expanded={open}
           onClick={() => setOpen((v) => !v)}
         >
-          <TvLogoMark size={26} />
+          <LenaLogoMark size={26} />
           <span>Lena View</span>
-          <span className="tv-logo-caret">▾</span>
+          <span className="lena-logo-caret">▾</span>
         </button>
         {open && (
-          <div className="tv-logo-menu" role="menu">
+          <div className="lena-logo-menu" role="menu">
             <button
               type="button"
               role="menuitem"
@@ -74,7 +74,7 @@ export function HeaderBar({ layoutName, onSearch, onAbout }: Props) {
         )}
       </div>
 
-      <div className="tv-header-actions">
+      <div className="lena-header-actions">
         <button type="button" className="hdr-btn ghost" title={layoutName}>
           {layoutName}
         </button>

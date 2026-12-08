@@ -21,6 +21,8 @@ export type IntervalId =
   | "2H"
   | "3H"
   | "4H"
+  | "6H"
+  | "8H"
   | "1D"
   | "1W"
   | "1M"
@@ -61,6 +63,8 @@ export const INTERVALS: { id: IntervalId; label: string; pin?: boolean }[] = [
   { id: "2H", label: "2h" },
   { id: "3H", label: "3h" },
   { id: "4H", label: "4H", pin: true },
+  { id: "6H", label: "6h" },
+  { id: "8H", label: "8h" },
   { id: "1D", label: "1D", pin: true },
   { id: "1W", label: "1W", pin: true },
   { id: "1M", label: "1M", pin: true },
@@ -91,9 +95,22 @@ export const CHART_STYLES: { id: ChartStyleId; label: string }[] = [
 export const INDICATORS = [
   { group: "Moving Average", items: ["Moving Average", "MA with EMA Cross", "MA Cross", "SMA", "EMA", "WMA", "Hull MA", "VWMA", "LSMA"] },
   { group: "Trend", items: ["Ichimoku Cloud", "Supertrend", "Parabolic SAR", "ADX", "Aroon", "Linear Regression"] },
-  { group: "Oscillators", items: ["RSI", "Stochastic", "Stochastic RSI", "MACD", "CCI", "Momentum", "Williams %R", "Awesome Oscillator", "Fisher Transform"] },
+  { group: "Oscillators", items: ["RSI", "Stochastic", "Stochastic RSI", "MACD", "CCI", "Momentum", "Williams %R", "Awesome Oscillator", "Fisher Transform", "Ultimate Oscillator"] },
   { group: "Volatility", items: ["Bollinger Bands", "ATR", "Keltner Channels", "Donchian Channels", "Standard Deviation", "Historical Volatility"] },
-  { group: "Volume", items: ["Volume", "VWAP", "OBV", "Chaikin Money Flow", "Money Flow Index", "Accumulation/Distribution", "Volume Profile Visible Range", "Volume Profile Fixed Range"] },
+  {
+    group: "Volume",
+    items: [
+      "Volume",
+      "VWAP",
+      "Anchored VWAP",
+      "OBV",
+      "Chaikin Money Flow",
+      "Money Flow Index",
+      "Accumulation/Distribution",
+      "Volume Profile Visible Range",
+      "Volume Profile Fixed Range",
+    ],
+  },
   { group: "Levels", items: ["Pivot Points Standard", "Pivot Points Fibonacci", "Previous Day High/Low", "Session Volume Profile"] },
 ];
 

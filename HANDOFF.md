@@ -28,6 +28,22 @@ npm run smoke:server   # http://127.0.0.1:5191/  (CLI bots only)
 - Common draw tools still stubby (Rank 2.3)
 - Deep fib/patterns, replay, Pulse = later ranks
 
+## Versioning (semver)
+
+`package.json` → `"version"` is the only release number strangers see (`npm pack`, path installs, tags).
+
+| Bump | When |
+|------|------|
+| **PATCH** (`0.1.0` → `0.1.1`) | Bug fixes, docs-only in package tree, internal refactors with **no** change to documented exports or public component props. |
+| **MINOR** (`0.1.x` → `0.2.0`) | Backward-compatible features: new exports, new optional props, new subpaths. While **< 1.0.0**, treat breaking API changes as MINOR too and call them out in the changelog entry (semver allows pre-1.0 breakage). |
+| **MAJOR** (`0.x.y` → `1.0.0` or `1.x` → `2.0.0`) | First stable `1.0.0`, or after `1.0.0` any breaking change to `exports`, TypeScript public types, or documented prop contracts. Peer dep floor bumps (e.g. React major) count as MAJOR when they force hosts to upgrade. |
+
+**When to bump:** only when cutting a release consumers install — not on every merged leaf. Day-to-day desk work can stay at `0.1.0` until a publish/pack pass.
+
+**Same release:** bump `version`, refresh this file’s title line, add a `CHANGELOG.md` section (Keep a Changelog — see `todos/05-package.md`), then follow [`docs/release-checklist.md`](./docs/release-checklist.md).
+
+**Do not bump** for starters that only touch bots, docs outside the package contract, or AFK queue hygiene.
+
 ## Bots
 
 | Bot | Script |

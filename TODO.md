@@ -1,9 +1,10 @@
 # Lena View — priority board (strict order)
 
-Agents: work **top → bottom**. Do not skip ahead for novelty.  
-Zoom: `ROADMAP.md` · loop: `bots/AGENT-LOOP.md` · next slice: `todos/00-NOW.md`.
+> **Agents:** pick work from `starters/open/` (lowest `rank` first). Do **not** invent from this table.  
+> Mint: `powershell -NoProfile -File scripts/mint-starters.ps1`  
+> Zoom: `ROADMAP.md` · loop: `bots/AGENT-LOOP.md` · optional shortlist: `todos/00-NOW.md`.
 
-Refill `00-NOW` only from the **highest unchecked rank** below.
+Warehouse ranks below — humans edit leaves under `todos/`; starters are what agents consume.
 
 ---
 

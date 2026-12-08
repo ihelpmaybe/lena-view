@@ -1,43 +1,54 @@
 # Deep lane — Fib / Gann / Patterns / Measure stubs
 
-Promote one stub → live per cycle. After live: set `status: "live"` in `tvToolsCatalog.ts` + one smoke leaf.
+Promote one stub → live per cycle. After live: set `status: "wire"` in `toolsCatalog.ts` + one smoke leaf.
+
+**Progress 2026-12-08 (Rank5 patterns batch):** **ABCD**, **Cypher**, **Three Drives**, **Head and Shoulders** — fixed-click `polyline` overlays via `lena-pattern:*` text + `patternTools` labels; H&S dashed neckline; catalog `wire` for all four. Proof: `npm run typecheck` + `npm run smoke:tools` + `node src/lib/drawingsSmoke.mjs`.
+
+**Progress 2026-12-08 (Rank5 Elliott / cycles):** **Elliott Impulse**, **Correction**, **Triangle**, **Double Combo**, **Triple Combo**, **Time Cycles** — same `patternTools` + `lena-pattern:*` polyline flow; Time Cycles repeats vertical lines from a two-click period; catalog `wire` for all six. Proof: `npm run typecheck` + `npm run smoke:tools` + `node src/lib/drawingsSmoke.mjs`.
+
+**Progress 2026-12-08 (Rank5 fib extras + measure/shapes):** **Highlighter** (freehand drag → `highlight` path stroke), **Fib Wedge**, **Fib Spiral**, **Fib Speed Resistance Arcs** (`fibSpeedArcs`), **Sine Line**, **Cyclic Lines**, **Sector** — `drawings.ts` geometry + `DrawingLayer` overlays + catalog `wire`; highlighter pointer stroke in `LenaChart`. Proof: `npm run typecheck` + `npm run smoke:tools` + `npm run smoke:drawings`.
 
 ## Fib / Gann
 
-- [ ] Fib Circles
-- [ ] Fib Spiral
-- [ ] Fib Speed Resistance Arcs
-- [ ] Fib Wedge
-- [ ] Pitchfan
-- [ ] Fib Retracement (if not done in `02-tools.md`)
-- [ ] Fib Extension
-- [ ] Fib Channel
-- [ ] Gann Box / Fan / Square (as separate leaves when catalog lists them)
+- [x] Fib Circles
+- [x] Fib Spiral
+- [x] Fib Speed Resistance Arcs
+- [x] Fib Wedge
+- [x] Pitchfan
+- [x] Fib Retracement (wired `fibRetrace`)
+- [x] Fib Extension — three-click `fibExt`
+- [x] Fib Channel
+- [x] Andrews Pitchfork (catalog + overlay; Schiff variants still map)
+- [x] Gann Box / Fan / Square (as separate leaves when catalog lists them)
 
 ## Patterns
 
-- [ ] XABCD Pattern
-- [ ] Cypher Pattern
-- [ ] ABCD Pattern
-- [ ] Three Drives
-- [ ] Head and Shoulders
-- [ ] Elliott Impulse (12345)
-- [ ] Elliott Correction (ABC)
-- [ ] Elliott Triangle (ABCDE)
-- [ ] Elliott Double Combo (WXY)
-- [ ] Elliott Triple Combo (WXYXZ)
-- [ ] Cyclic Lines
-- [ ] Time Cycles
-- [ ] Sine Line
+- [x] XABCD Pattern
+- [x] Cypher Pattern
+- [x] ABCD Pattern
+- [x] Three Drives
+- [x] Head and Shoulders
+- [x] Elliott Impulse (12345)
+- [x] Elliott Correction (ABC)
+- [x] Elliott Triangle (ABCDE)
+- [x] Elliott Double Combo (WXY)
+- [x] Elliott Triple Combo (WXYXZ)
+- [x] Cyclic Lines
+- [x] Time Cycles
+- [x] Sine Line
 
 ## Measure
 
-- [ ] Sector
-- [ ] Fixed Range Volume Profile
-- [ ] Anchored Volume Profile
-- [ ] Anchored VWAP (or document indicator-only path and close as `wont-draw`)
+- [x] Sector
+- [x] Fixed Range Volume Profile
+- [x] Anchored Volume Profile
+- [x] Anchored VWAP — indicator-only path (`attachVwapSeries` / docs/anchored-vwap.md)
 
 ## Shapes extras
 
-- [ ] Brush
-- [ ] Highlighter
+- [x] Brush — maps to Highlighter
+- [x] Highlighter
+
+## Pitchfork (catalog)
+
+- [x] Andrews Pitchfork (wired this pass)

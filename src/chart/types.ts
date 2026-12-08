@@ -2,6 +2,7 @@ import type { ChartOptions, DeepPartial, UTCTimestamp } from "lightweight-charts
 import type { DrawToolId } from "../data/tools";
 import type { Bar } from "../data/ohlc";
 import type { ChartStyleId } from "../data/markets";
+import type { DeskPaneId, LinkedCrosshair } from "../lib/deskCrosshairLink";
 
 export type ChartPoint = {
   time: UTCTimestamp;
@@ -10,22 +11,56 @@ export type ChartPoint = {
 
 export type ScreenPoint = { x: number; y: number };
 
+export type MagnetMode = "off" | "weak" | "strong";
+
 export type DrawingKind =
   | "trend"
   | "ray"
+  | "extended"
   | "horz"
+  | "horzRay"
   | "vert"
+  | "crossLine"
   | "measure"
+  | "vpFixed"
+  | "vpAnchored"
   | "arrow"
   | "rect"
+  | "rotatedRect"
   | "ellipse"
   | "triangle"
+  | "curve"
+  | "arc"
+  | "doubleCurve"
+  | "polyline"
+  | "path"
   | "fib"
+  | "fibExt"
+  | "fibChannel"
+  | "fibCircles"
+  | "fibSpiral"
+  | "fibWedge"
+  | "fibSpeedArcs"
+  | "fibSpeed"
+  | "fibTimezone"
+  | "trendAngle"
+  | "info"
+  | "sineLine"
+  | "sector"
+  | "highlight"
+  | "pitchfork"
+  | "pitchfan"
+  | "gannFan"
+  | "gannBox"
+  | "gannSquare"
   | "parallel"
   | "text"
+  | "callout"
   | "long"
   | "short"
   | "tweet";
+
+export type DrawingLineStyle = "solid" | "dashed" | "dotted";
 
 export type Drawing = {
   id: string;
@@ -33,10 +68,26 @@ export type Drawing = {
   a: ChartPoint;
   b: ChartPoint;
   color: string;
+  /** Stroke width in CSS px (SVG overlay). */
+  strokeWidth?: number;
+  /** Stroke dash style. */
+  lineStyle?: DrawingLineStyle;
+  /** Extend ray/segment past the left anchor. */
+  extendLeft?: boolean;
+  /** Extend ray/segment past the right anchor. */
+  extendRight?: boolean;
+  /** Extra vertices for polyline / path (includes anchors when length ≥ 2). */
+  points?: ChartPoint[];
   text?: string;
   /** Optional X status URL for tweet pins */
   url?: string;
+  /** Per-drawing hide (object tree); global hide still wins. */
+  hidden?: boolean;
+  /** Per-drawing lock; global lock still wins. */
+  locked?: boolean;
 };
+
+export type IndicatorSource = "close" | "open" | "high" | "low" | "hl2" | "hlc3";
 
 export type ActiveIndicator = {
   id: string;
@@ -45,7 +96,13 @@ export type ActiveIndicator = {
   /** When false, stays in the list but is not drawn. Default true. */
   visible?: boolean;
   period?: number;
+  /** MACD slow, Stochastic %D, etc. */
+  period2?: number;
+  /** MACD signal line length */
+  signalPeriod?: number;
   stdDev?: number;
+  /** Price source for period-based calcs (desk inputs modal). */
+  source?: IndicatorSource;
 };
 
 export type OhlcReadout = {
@@ -74,7 +131,12 @@ export type LenaChartProps = {
   hideDrawings?: boolean;
   lockDrawings?: boolean;
   stayInDrawing?: boolean;
-  magnet?: "off" | "weak" | "strong";
+  magnet?: MagnetMode;
+  /** Desk timezone id (`UTC`, `local`, …) for time-axis labels. */
+  chartTimeZone?: string;
+  compareDualAxis?: boolean;
+  /** When set (drawing template), next placement uses this stroke color. */
+  placementColor?: string | null;
   selectedDrawingId?: string | null;
   live?: boolean;
   ohlc?: OhlcReadout;
@@ -82,6 +144,8 @@ export type LenaChartProps = {
   chartOptions?: DeepPartial<ChartOptions>;
   onOhlc?: (o: OhlcReadout) => void;
   onAddDrawing?: (d: Drawing) => void;
+  /** Replace session drawings; pass `undoBase` when ending a move to record one undo step. */
+  onReplaceDrawings?: (drawings: Drawing[], meta?: { undoBase?: Drawing[] }) => void;
   onSelectDrawing?: (id: string | null) => void;
   onRemoveDrawing?: (id: string) => void;
   onClearDrawings?: () => void;
@@ -94,9 +158,26 @@ export type LenaChartProps = {
   onToggleIndicatorVisible?: (id: string) => void;
   onUpdateIndicator?: (
     id: string,
-    patch: Partial<Pick<ActiveIndicator, "period" | "stdDev" | "visible">>,
+    patch: Partial<
+      Pick<ActiveIndicator, "period" | "period2" | "signalPeriod" | "stdDev" | "visible">
+    >,
   ) => void;
+  onReorderIndicators?: (fromId: string, toId: string) => void;
+  onRemoveCompareSymbol?: (symbol: string) => void;
+  onReorderCompareSymbols?: (fromSym: string, toSym: string) => void;
   onFitContent?: () => void;
+  /** Local bar replay scrubber on the time axis (primary pane). */
+  replay?: {
+    enabled: boolean;
+    hideFuture: boolean;
+    cursor: number;
+    barCount: number;
+    onScrub: (index: number) => void;
+  };
+  /** Dual layout: this chart pane id for crosshair linking. */
+  paneId?: DeskPaneId;
+  linkedCrosshair?: LinkedCrosshair | null;
+  onPublishLinkedCrosshair?: (source: DeskPaneId, time: number | null, logical?: number) => void;
 };
 
 export function newDrawingId() {
@@ -104,3 +185,8 @@ export function newDrawingId() {
 }
 
 export const FIB_LEVELS = [0, 0.236, 0.382, 0.5, 0.618, 0.786, 1];
+
+/** Trend-based Fib Extension (TV default set, from anchor C along A→B leg). */
+export const FIB_EXTENSION_LEVELS = [
+  0, 0.236, 0.382, 0.5, 0.618, 0.786, 1, 1.272, 1.414, 1.618, 2, 2.618, 3.618, 4.236,
+];

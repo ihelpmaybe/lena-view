@@ -1,0 +1,69 @@
+/**
+ * Lena View — dark-first theme tokens (semantic layer).
+ * Hosts (desk, embed, Sandbox) map these four roles; component vars alias below.
+ *
+ * | Role   | CSS var              | Use |
+ * |--------|----------------------|-----|
+ * | bg     | --lena-token-bg      | Page + chart pane |
+ * | ink    | --lena-token-ink     | Primary text |
+ * | line   | --lena-token-line    | Borders, grid |
+ * | accent | --lena-token-accent  | Focus, crosshair labels |
+ *
+ * TS mirror: `themeTokens.ts` → `LENA_THEME_TOKENS` (import from `lena-view`).
+ */
+:root {
+  color-scheme: dark;
+
+  --lena-token-bg: #000000;
+  --lena-token-bg-raised: #131722;
+  --lena-token-bg-chrome: #1e222d;
+  --lena-token-bg-elevated: #2a2e39;
+
+  --lena-token-ink: #d1d4dc;
+  --lena-token-ink-muted: #787b86;
+  --lena-token-ink-dim: #50535e;
+
+  --lena-token-line: #2a2e39;
+  --lena-token-line-soft: rgba(255, 255, 255, 0.06);
+
+  --lena-token-accent: #7c4dff;
+  --lena-token-accent-hover: #6a3de8;
+  --lena-token-accent-soft: rgba(124, 77, 255, 0.2);
+
+  --lena-token-up: #089981;
+  --lena-token-down: #f23645;
+  --lena-token-warn: #f0b90b;
+
+  --lena-token-hover: rgba(255, 255, 255, 0.06);
+  --lena-token-chart-grid: rgba(42, 46, 57, 0.65);
+  --lena-token-crosshair: rgba(178, 181, 190, 0.45);
+
+  /* Component aliases (desk chrome) */
+  --lena-bg: var(--lena-token-bg);
+  --lena-pane: var(--lena-token-bg-raised);
+  --lena-toolbar: var(--lena-token-bg-chrome);
+  --lena-toolbar-2: var(--lena-token-bg-elevated);
+  --lena-border: var(--lena-token-line);
+  --lena-border-soft: var(--lena-token-line-soft);
+  --lena-text: var(--lena-token-ink);
+  --lena-muted: var(--lena-token-ink-muted);
+  --lena-dim: var(--lena-token-ink-dim);
+  --lena-blue: var(--lena-token-accent);
+  --lena-blue-hover: var(--lena-token-accent-hover);
+  --lena-green: var(--lena-token-up);
+  --lena-red: var(--lena-token-down);
+  --lena-yellow: var(--lena-token-warn);
+  --lena-hover: var(--lena-token-hover);
+  --lena-active: var(--lena-token-accent-soft);
+
+  --lena-font: -apple-system, BlinkMacSystemFont, "Trebuchet MS", Roboto, Ubuntu,
+    sans-serif;
+  --lena-mono: "Roboto Mono", ui-monospace, Consolas, monospace;
+
+  --left-w: 52px;
+  --right-w: 320px;
+  --top-h: 38px;
+  --header-h: 44px;
+  --status-h: 26px;
+  --desk-peer-min: 160px;
+}

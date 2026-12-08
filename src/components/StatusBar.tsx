@@ -1,4 +1,6 @@
 import type { DeskState } from "../hooks/useDeskState";
+import { useBarCloseCountdown } from "../hooks/useBarCloseCountdown";
+import { CHART_TIMEZONE_OPTIONS } from "../lib/deskPrefs";
 
 type Props = {
   desk: DeskState;
@@ -6,6 +8,10 @@ type Props = {
 };
 
 export function StatusBar({ desk, onAbout }: Props) {
+  const barClose = useBarCloseCountdown(desk.interval);
+  const tzLabel =
+    CHART_TIMEZONE_OPTIONS.find((o) => o.id === desk.chartTimeZone)?.label ?? desk.chartTimeZone;
+
   return (
     <footer className="status-bar">
       <button
@@ -20,15 +26,24 @@ export function StatusBar({ desk, onAbout }: Props) {
       <button
         type="button"
         className="status-pill clickable"
+        title="Toggle RTH / ETH session color backdrop"
         onClick={() =>
           desk.setSession((s) => (s === "regular" ? "extended" : "regular"))
         }
       >
-        {desk.session === "regular" ? "Regular session" : "Extended hours"}
+        {desk.session === "regular" ? "RTH · Regular" : "ETH · Extended"}
       </button>
       <span>
         {desk.symbol.symbol} · {desk.interval} · {desk.chartStyle}
       </span>
+      <button
+        type="button"
+        className="status-pill clickable"
+        title="Time until current bar closes"
+        onClick={() => desk.setShowSettings(true)}
+      >
+        Bar {barClose}
+      </button>
       <span>
         {desk.tool}
         {desk.drawCount ? ` · ${desk.drawCount} drawings` : ""}
@@ -48,7 +63,9 @@ export function StatusBar({ desk, onAbout }: Props) {
       >
         Lena View · not affiliated with TradingView
       </button>
-      <span>UTC {new Date().toISOString().slice(11, 19)}</span>
+      <span>
+        {tzLabel} {new Date().toLocaleTimeString()}
+      </span>
       <button
         type="button"
         className="hdr-btn"

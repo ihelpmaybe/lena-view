@@ -1,0 +1,13 @@
+[
+  {
+    "id": "f-mxa6p7ns-3a6o",
+    "key": "smokerUi:desk-http",
+    "bot": "smokerUi",
+    "check": "desk-http",
+    "detail": "TypeError: fetch failed · re-smoke PASS",
+    "severity": "high",
+    "status": "done",
+    "created": "2026-12-05T09:02:22.984Z",
+    "updated": "2026-12-05T13:14:23.544Z"
+  }
+]

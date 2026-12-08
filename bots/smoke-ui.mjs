@@ -4,8 +4,10 @@
  * hits the live desk HTML and records gaps, and reminds to run in-page crawl.
  */
 import {
+  exitIfKnownFailFixture,
   markPass,
   readQueue,
+  exitIfBlockingHighs,
   upsertFinding,
   writeQueue,
 } from "./queue-lib.mjs";
@@ -57,35 +59,17 @@ async function smokePlaywright(q) {
   try {
     browser = await chromium.launch({ headless: true });
   } catch (e) {
-    // Optional path — in-page Smoker UI box covers interaction crawl without Chromium install
+    console.warn(
+      `smokerUi: Playwright Chromium not available (${String(e).slice(0, 120)}). ` +
+        "HTTP checks still run; install chromium or start the desk and re-run smoke:ui.",
+    );
     await report(
       q,
-      true,
-      "playwright-chromium-optional",
-      `Headless Chromium skipped (${String(e).slice(0, 100)}). Use Bots → Smoker UI (in-page).`,
-      "low",
+      false,
+      "playwright-chromium",
+      `Chromium launch failed: ${String(e).slice(0, 200)}`,
+      "med",
     );
-    // Clear prior hard-fail if present
-    for (const i of q.items) {
-      if (i.check === "playwright-chromium" && i.status === "open") {
-        i.status = "done";
-        i.detail += " · optional — in-page smoker is the default path";
-        i.updated = new Date().toISOString();
-      }
-    }
-    // Interaction checks need Chromium or in-page Bots card — don't keep stale highs open.
-    for (const i of q.items) {
-      if (
-        i.bot === BOT &&
-        i.status === "open" &&
-        /^(indicator-rsi|draw-|scale-log|interval-click)/.test(i.check)
-      ) {
-        i.status = "done";
-        i.detail +=
-          " · closed — Chromium missing; use Bots → Smoker UI (in-page) to re-verify";
-        i.updated = new Date().toISOString();
-      }
-    }
     return false;
   }
 
@@ -95,7 +79,7 @@ async function smokePlaywright(q) {
 
   try {
     await page.goto(BASE, { waitUntil: "domcontentloaded", timeout: 30000 });
-    await page.waitForSelector(".tv-stage, .chart-wrap, .lena-chart", {
+    await page.waitForSelector(".lena-stage, .chart-wrap, .lena-chart", {
       state: "visible",
       timeout: 30000,
     });
@@ -190,6 +174,7 @@ async function smokePlaywright(q) {
 }
 
 async function main() {
+  exitIfKnownFailFixture(BOT);
   const q = readQueue();
   q.bots.smokerUi = {
     status: "running",
@@ -212,9 +197,9 @@ async function main() {
     ok: okApprox,
   };
   writeQueue(q);
-  console.log(`smokerUi: ${openUi.length} open findings`);
-  console.log("Tip: open desk Bot fleet → Smoker UI for in-page crawl if Chromium missing.");
-  process.exit(openUi.some((i) => i.severity === "high") ? 1 : 0);
+  const policyCode = exitIfBlockingHighs(q, { bot: BOT, label: "smokerUi" });
+  console.log(`smokerUi: ${openUi.length} open finding(s)`);
+  process.exit(openUi.length || policyCode ? 1 : 0);
 }
 
 main().catch((e) => {

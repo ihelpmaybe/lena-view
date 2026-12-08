@@ -10,13 +10,13 @@ Owner paths: `src/index.ts`, `vite.lib.config.ts`, `package.json` exports
 
 ## Next
 
-- [ ] `examples/minimal/` Vite app depending on `file:..` or workspace
-- [ ] Publish dry-run: `npm pack` and install into example
-- [ ] Stable public types entry (`dist/lib/*.d.ts`) instead of pointing types at `src/`
-- [ ] Changelog `CHANGELOG.md` Keep-a-Changelog format
-- [ ] Version bump policy (semver) documented in HANDOFF
+- [x] `examples/minimal/` Vite app depending on `file:..` or workspace
+- [x] Publish dry-run: `npm pack` and install into example (`npm run pack:proof`, `docs/pack-publish-dry-run.md`)
+- [x] Stable public types entry (`dist/lib/*.d.ts`) — vite-plugin-dts
+- [x] Changelog `CHANGELOG.md` Keep-a-Changelog format
+- [x] Version bump policy (semver) documented in HANDOFF
 
 ## Nested
 
-- [ ] Optional CSS tokens file for host theming
-- [ ] Tree-shake check: chart-only import size budget
+- [x] Optional CSS tokens file for host theming (`lena-tokens.css` · `lena-view/tokens.css` export)
+- [x] Tree-shake check: chart-only import size budget (`npm run measure:import-size`, `docs/import-size-budget.md`)

@@ -6,7 +6,48 @@ import type {
   Time,
   UTCTimestamp,
 } from "lightweight-charts";
-import type { ChartPoint, ScreenPoint } from "./types";
+import type { ChartPoint, MagnetMode, ScreenPoint } from "./types";
+
+export type OhlcBar = {
+  time: UTCTimestamp;
+  open: number;
+  high: number;
+  low: number;
+  close: number;
+};
+
+/** Pixel radius for weak magnet price snap; horizontal snap uses ×5. */
+export const MAGNET_WEAK_PX = 14;
+
+export function nearestBarByTime(bars: OhlcBar[], time: number): OhlcBar | null {
+  if (!bars.length) return null;
+  let best = bars[0];
+  let bestDt = Math.abs((best.time as number) - time);
+  for (const b of bars) {
+    const dt = Math.abs((b.time as number) - time);
+    if (dt < bestDt) {
+      best = b;
+      bestDt = dt;
+    }
+  }
+  return best;
+}
+
+export function nearestOhlcPrice(
+  bar: Pick<OhlcBar, "open" | "high" | "low" | "close">,
+  price: number,
+): number {
+  let best = bar.close;
+  let bestD = Math.abs(bar.close - price);
+  for (const p of [bar.open, bar.high, bar.low, bar.close]) {
+    const d = Math.abs(p - price);
+    if (d < bestD) {
+      bestD = d;
+      best = p;
+    }
+  }
+  return best;
+}
 
 type AnySeries = ISeriesApi<"Candlestick" | "Bar" | "Line" | "Area" | "Baseline">;
 type TimeBar = { time: UTCTimestamp };
@@ -127,34 +168,98 @@ export function chartToScreen(
   return { x: x as number, y: y as number };
 }
 
+function snapToBarStrong(
+  chart: IChartApi,
+  series: AnySeries,
+  p: ScreenPoint,
+  bars: OhlcBar[],
+): ScreenPoint {
+  const time = chart.timeScale().coordinateToTime(p.x);
+  if (time == null) return p;
+  const t = asUtc(time);
+  if (t == null) return p;
+  const clamped = clampTimeToBars(t as number, bars);
+
+  const best = nearestBarByTime(bars, clamped);
+  if (!best) return p;
+
+  const mapped = chartToScreen(
+    chart,
+    series,
+    { time: best.time, price: best.close },
+    bars,
+  );
+  if (!mapped) return p;
+
+  const hoverPrice = series.coordinateToPrice(p.y);
+  const snapPrice =
+    hoverPrice != null && !Number.isNaN(hoverPrice)
+      ? nearestOhlcPrice(best, hoverPrice)
+      : best.close;
+  const y = series.priceToCoordinate(snapPrice);
+  return { x: mapped.x, y: y ?? mapped.y };
+}
+
+export function magnetSnapScreen(
+  chart: IChartApi,
+  series: AnySeries,
+  p: ScreenPoint,
+  magnet: MagnetMode | undefined,
+  bars: OhlcBar[],
+): ScreenPoint {
+  if (!magnet || magnet === "off" || !bars.length) return p;
+  if (magnet === "strong") return snapToBarStrong(chart, series, p, bars);
+  return snapToBar(chart, series, p, MAGNET_WEAK_PX, bars);
+}
+
+/** Map a pointer to chart time/price, applying weak or strong OHLC magnet when enabled. */
+/** Clamp unix time to the loaded bar window (replay hides future bars). */
+export function clampTimeToBars(time: number, bars: OhlcBar[]): number {
+  if (!bars.length) return time;
+  const t0 = bars[0]!.time as number;
+  const tN = bars[bars.length - 1]!.time as number;
+  return Math.min(Math.max(time, t0), tN);
+}
+
+export function chartPointForPlacement(
+  chart: IChartApi,
+  series: AnySeries,
+  screen: ScreenPoint,
+  time: Time,
+  magnet: MagnetMode | undefined,
+  bars: OhlcBar[],
+  options?: { clampToBars?: boolean },
+): ChartPoint | null {
+  const snapped = magnetSnapScreen(chart, series, screen, magnet, bars);
+  const pt =
+    screenToChart(chart, series, snapped) ?? pointFromClick(series, screen, time);
+  if (!pt) return null;
+  if (options?.clampToBars && bars.length) {
+    return {
+      ...pt,
+      time: clampTimeToBars(pt.time as number, bars) as ChartPoint["time"],
+    };
+  }
+  return pt;
+}
+
 export function snapToBar(
   chart: IChartApi,
   series: AnySeries,
   p: ScreenPoint,
   strength: number,
-  bars: {
-    time: UTCTimestamp;
-    open: number;
-    high: number;
-    low: number;
-    close: number;
-  }[],
+  bars: OhlcBar[],
 ): ScreenPoint {
   if (strength <= 0 || !bars.length) return p;
   const time = chart.timeScale().coordinateToTime(p.x);
   if (time == null) return p;
   const t = asUtc(time);
   if (t == null) return p;
+  const clamped = clampTimeToBars(t as number, bars);
 
-  let best = bars[0];
-  let bestDt = Math.abs((best.time as number) - (t as number));
-  for (const b of bars) {
-    const dt = Math.abs((b.time as number) - (t as number));
-    if (dt < bestDt) {
-      best = b;
-      bestDt = dt;
-    }
-  }
+  const best = nearestBarByTime(bars, clamped);
+  if (!best) return p;
+
   const mapped = chartToScreen(
     chart,
     series,

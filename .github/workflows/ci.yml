@@ -1,0 +1,33 @@
+name: ci
+
+on:
+  push:
+    branches: [main, master]
+  pull_request:
+
+jobs:
+  smoke:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: npm
+      - name: Install (exact lockfile)
+        run: npm ci
+      - name: Typecheck
+        run: npm run typecheck
+      - name: Smoke logic
+        run: npm run smoke:logic
+      - name: Smoke tools
+        run: npm run smoke:tools
+      - name: Eval golden
+        run: npm run eval:golden
+      - name: Build
+        run: npm run build
+      - name: Build lib
+        run: npm run build:lib
+      - name: Pack proof (dry-run install)
+        run: npm run pack:proof

@@ -85,7 +85,14 @@ export function RightSidebar({ desk }: Props) {
         {desk.rightTab === "details" && <DetailsPanel desk={desk} />}
         {desk.rightTab === "news" && <NewsPanel />}
         {desk.rightTab === "calendar" && <CalendarPanel />}
-        {desk.rightTab === "alerts" && <AlertsPanel symbol={desk.symbol.symbol} />}
+        {desk.rightTab === "alerts" && (
+          <AlertsPanel
+            symbol={desk.symbol.symbol}
+            alerts={desk.alerts}
+            alertLog={desk.alertLog}
+            onClearLog={desk.wipeAlertLog}
+          />
+        )}
         {desk.rightTab === "hotlist" && <HotlistPanel desk={desk} />}
         {desk.rightTab === "ideas" && <IdeasPanel />}
         {desk.rightTab === "objecttree" && <ObjectTreePanel desk={desk} />}

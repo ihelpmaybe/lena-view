@@ -1,36 +1,32 @@
 # Lena View — agent handoff
 
-You are building **Lena View** (`lena-view`): a local TradingView-*like* chart desk
+You are building **Lena View** (`lena-view`): a local chart desk
 and importable React package. **No SaaS, no accounts, no brokers.**
 
-## Start here (in order)
+## Queue = burn order, then ST runway (AFK)
 
-1. `TODO.md` — **Rank 1→7** (strict). Do not skip ranks.
-2. `HANDOFF.md` — what works / how to run. `ROADMAP.md` — wide map only.
-3. `todos/00-NOW.md` → one leaf.
-4. `bots/AGENT-LOOP.md` — unattended loop (`todos/FOREVER.md` is a pointer).
-5. Smoke → checkbox → commit → refill NOW from highest open rank.
-6. `bots/BUILD-NEXT.json` overrides NOW but still must not break anti-goals.
+1. Read this file + **`BURN-ORDER.md`** + `AFK-RUNWAY.md` + `starters/README.md`.
+2. Pick **one** open file under `starters/open/`:
+   - First: lowest `burn_order:` among `INFRA-*`.
+   - After INFRA clear: lowest `rank` among `ST-*` (~145) — TradingView parity farm. Do **not** STOP for diminishing returns while ST remain.
+3. Read **only that starter** + paths it names.
+4. Ship the smallest real slice. `npm run typecheck` when code touched.
+5. Move the starter into `starters/_done/` (same basename). Already-true → `starters/_already_true/`.
+6. STOP only on operator `stop` / empty open shippable starters / usage dead.
 
-## Hard rules
+`TODO.md` + `todos/*.md` are warehouse. Agents consume starters, not checkbox invent.
 
-- Prefer wrapping existing libs (Lightweight Charts already in). Don’t invent a chart engine.
-- Dark-first UI. No white flash. No IDE browser babysitting — verify with curl / tsc / bots.
-- Exact dependency versions (no `^`). No silent auto-update SW.
-- Drawing tools: time/price + logical coords; placing tools must not steal pan/zoom.
-- Tweet pin: snowflake → time only. **No X API.**
-- Bots are CLI / smoke-server only (`bots/`). **Never** put a bot fleet panel in the desk UI.
-- `POST http://127.0.0.1:5191/run` must spawn real scripts — never fake status-only buttons.
-- Git author: **ihelpmaybe** (`213148722+ihelpmaybe@users.noreply.github.com`) — not any local nickname.
+Refresh after leaf edits:
 
-## Done definition (per leaf)
+```powershell
+powershell -NoProfile -File scripts/mint-starters.ps1
+```
 
-- Code change in a named module (`src/chart/*`, `src/components/*`, `bots/*`, `examples/*`).
-- Smoke relevant bot green (or finding closed with reason).
-- Checkbox updated in the lane that owned the leaf.
-- `00-NOW` still has work or was refilled from the roadmap.
+Loop notes: `bots/AGENT-LOOP.md` (point it at starters, not checkbox invent).
 
-## Out of scope
+## Hard bans
 
-TradingView cloud, social, brokers, paid data, Origin hosting, Playwright-as-required
-(Chromium optional). Declaring the project “finished.”
+- No TradingView cloud, accounts, social, brokers
+- No bot fleet UI in the desk
+- No homemade chart engine
+- No Cursor Origin / secrets in commits

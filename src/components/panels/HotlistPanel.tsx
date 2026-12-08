@@ -8,7 +8,7 @@ export function HotlistPanel({ desk }: Props) {
     (a, b) => Math.abs(b.changePct) - Math.abs(a.changePct),
   );
   return (
-    <div className="watch-grid">
+    <div className="watch-grid peer-layout">
       {sorted.map((w) => {
         const up = w.changePct >= 0;
         return (

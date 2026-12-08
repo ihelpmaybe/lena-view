@@ -1,11 +1,14 @@
 import { useEffect, useRef, useState } from "react";
-import type { ActiveIndicator, OhlcReadout } from "../chart/types";
-import { canTunePeriod } from "../lib/indicatorMeta";
+import type { ActiveIndicator, MagnetMode, OhlcReadout } from "../chart/types";
+import { indicatorParams, paramLabel, paramValue } from "../lib/indicatorMeta";
+import { hasIndicatorParams, IndicatorParamFields } from "./IndicatorParamFields";
+import { symbolColor } from "../lib/symbolColor";
 import { LegendOhlc } from "./LegendOhlc";
 
 type Props = {
   symbol: string;
   interval: string;
+  compareSymbols?: string[];
   live?: boolean;
   ohlc?: OhlcReadout;
   indicators: ActiveIndicator[];
@@ -13,155 +16,275 @@ type Props = {
   onToggleVisible: (id: string) => void;
   onUpdate: (
     id: string,
-    patch: Partial<Pick<ActiveIndicator, "period" | "stdDev" | "visible">>,
+    patch: Partial<
+      Pick<ActiveIndicator, "period" | "period2" | "signalPeriod" | "stdDev" | "visible">
+    >,
   ) => void;
+  onReorder?: (fromId: string, toId: string) => void;
+  magnet?: MagnetMode;
+  onRemoveCompare?: (symbol: string) => void;
+  onReorderCompare?: (fromSym: string, toSym: string) => void;
 };
+
+function legendDisplayLabel(ind: ActiveIndicator): string {
+  const period = ind.period;
+  if (period && !/\d/.test(ind.name)) {
+    return `${ind.name} (${period})`;
+  }
+  return ind.name;
+}
+
+function legendParamHint(ind: ActiveIndicator): string | null {
+  const params = indicatorParams(ind.name);
+  if (params.length <= 1) return null;
+  return params.map((p) => `${paramLabel(ind.name, p)} ${paramValue(ind, p)}`).join(" · ");
+}
 
 export function IndicatorLegend({
   symbol,
   interval,
+  compareSymbols = [],
   live,
   ohlc,
   indicators,
   onRemove,
   onToggleVisible,
   onUpdate,
+  onReorder,
+  magnet,
+  onRemoveCompare,
+  onReorderCompare,
 }: Props) {
   const [editId, setEditId] = useState<string | null>(null);
+  const [dragId, setDragId] = useState<string | null>(null);
+  const [dropId, setDropId] = useState<string | null>(null);
+  const [dragCompare, setDragCompare] = useState<string | null>(null);
+  const [dropCompare, setDropCompare] = useState<string | null>(null);
   const rootRef = useRef<HTMLDivElement | null>(null);
 
   useEffect(() => {
     if (!editId) return;
     const onDown = (e: MouseEvent) => {
-      if (!rootRef.current?.contains(e.target as Node)) setEditId(null);
+      const t = e.target as Node;
+      if (!rootRef.current?.contains(t)) setEditId(null);
     };
     document.addEventListener("mousedown", onDown);
     return () => document.removeEventListener("mousedown", onDown);
   }, [editId]);
 
-  const editing = indicators.find((i) => i.id === editId) ?? null;
+  const finishDrag = () => {
+    setDragId(null);
+    setDropId(null);
+  };
+
+  const tryReorder = (targetId: string) => {
+    if (!dragId || dragId === targetId) return;
+    onReorder?.(dragId, targetId);
+    finishDrag();
+  };
+
+  const finishCompareDrag = () => {
+    setDragCompare(null);
+    setDropCompare(null);
+  };
+
+  const tryReorderCompare = (targetSym: string) => {
+    if (!dragCompare || dragCompare === targetSym) return;
+    onReorderCompare?.(dragCompare, targetSym);
+    finishCompareDrag();
+  };
+
+  const magnetLabel =
+    magnet === "strong" ? "Magnet strong" : magnet === "weak" ? "Magnet weak" : magnet === "off" ? "Magnet off" : null;
 
   return (
     <div className="legend" ref={rootRef}>
-      <div className="legend-row">
+      <div className="legend-row legend-row-main">
         <span className="sym">
           {symbol} · {interval}
         </span>
-        {ohlc && <LegendOhlc ohlc={ohlc} />}
+        {ohlc && <LegendOhlc ohlc={ohlc} className="chip" />}
+        {magnetLabel && <span className="magnet-chip">{magnetLabel}</span>}
         {live && <span className="live-tag">LIVE</span>}
       </div>
 
-      {indicators.map((ind) => {
-        const hidden = ind.visible === false;
-        const period = ind.period;
-        const label =
-          period && !/\d/.test(ind.name) ? `${ind.name} (${period})` : ind.name;
+      {compareSymbols.map((sym) => {
+        const isDragging = dragCompare === sym;
+        const isDrop =
+          dropCompare === sym && dragCompare != null && dragCompare !== sym;
         return (
           <div
-            key={ind.id}
-            className={`legend-ind${hidden ? " is-hidden" : ""}${editId === ind.id ? " is-editing" : ""}`}
+            key={sym}
+            className={`legend-ind legend-compare${isDragging ? " is-dragging" : ""}${isDrop ? " is-drop-target" : ""}`}
+            onDragOver={(e) => {
+              if (!dragCompare || dragCompare === sym) return;
+              e.preventDefault();
+              e.dataTransfer.dropEffect = "move";
+              setDropCompare(sym);
+            }}
+            onDragLeave={() => {
+              if (dropCompare === sym) setDropCompare(null);
+            }}
+            onDrop={(e) => {
+              e.preventDefault();
+              tryReorderCompare(sym);
+            }}
           >
-            <button
-              type="button"
-              className="legend-eye"
-              title={hidden ? "Show" : "Hide"}
-              onClick={(e) => {
-                e.stopPropagation();
-                onToggleVisible(ind.id);
-              }}
-            >
-              {hidden ? "○" : "●"}
-            </button>
-            <span className="legend-name" title={ind.name}>
-              {label}
-            </span>
-            {canTunePeriod(ind.name) && (
+            {onReorderCompare && (
               <button
                 type="button"
-                className="legend-gear"
-                title="Settings"
-                onClick={(e) => {
-                  e.stopPropagation();
-                  setEditId((id) => (id === ind.id ? null : ind.id));
+                className="legend-drag"
+                title="Drag to reorder compare"
+                draggable
+                onDragStart={(e) => {
+                  setDragCompare(sym);
+                  e.dataTransfer.effectAllowed = "move";
+                  e.dataTransfer.setData("text/plain", sym);
                 }}
+                onDragEnd={finishCompareDrag}
               >
-                ⚙
+                ⋮⋮
               </button>
             )}
-            <button
-              type="button"
-              className="legend-x"
-              title="Remove"
-              onClick={(e) => {
-                e.stopPropagation();
-                onRemove(ind.id);
-                if (editId === ind.id) setEditId(null);
-              }}
-            >
-              ×
-            </button>
+            <span
+              className="legend-swatch"
+              style={{ background: symbolColor(sym, "compare") }}
+              aria-hidden
+            />
+            <span className="legend-name">{sym}</span>
+            <span className="legend-compare-tag">compare</span>
+            {onRemoveCompare && (
+              <button
+                type="button"
+                className="legend-x"
+                title="Remove compare"
+                onClick={() => onRemoveCompare(sym)}
+              >
+                ×
+              </button>
+            )}
           </div>
         );
       })}
 
-      {editing && (
-        <div className="legend-settings" role="dialog" aria-label={`${editing.name} settings`}>
-          <div className="legend-settings-title">{editing.name}</div>
-          {canTunePeriod(editing.name) && (
-            <label className="legend-field">
-              <span>Period</span>
-              <input
-                type="number"
-                min={1}
-                max={500}
-                value={editing.period ?? 14}
-                onChange={(e) => {
-                  const n = Math.max(1, Math.min(500, Number(e.target.value) || 1));
-                  onUpdate(editing.id, { period: n });
-                }}
-              />
-            </label>
-          )}
-          {/bollinger/i.test(editing.name) && (
-            <label className="legend-field">
-              <span>StdDev</span>
-              <input
-                type="number"
-                min={0.5}
-                max={5}
-                step={0.1}
-                value={editing.stdDev ?? 2}
-                onChange={(e) => {
-                  const n = Math.max(0.5, Math.min(5, Number(e.target.value) || 2));
-                  onUpdate(editing.id, { stdDev: n });
-                }}
-              />
-            </label>
-          )}
-          <div className="legend-settings-actions">
-            <button
-              type="button"
-              className="hdr-btn"
-              onClick={() => onToggleVisible(editing.id)}
-            >
-              {editing.visible === false ? "Show" : "Hide"}
-            </button>
-            <button
-              type="button"
-              className="hdr-btn"
-              onClick={() => {
-                onRemove(editing.id);
-                setEditId(null);
+      {indicators.map((ind) => {
+        const hidden = ind.visible === false;
+        const label = legendDisplayLabel(ind);
+        const paramHint = legendParamHint(ind);
+        const isEditing = editId === ind.id;
+        const isDragging = dragId === ind.id;
+        const isDrop = dropId === ind.id && dragId != null && dragId !== ind.id;
+        return (
+          <div key={ind.id} className="legend-ind-wrap">
+            <div
+              className={`legend-ind${hidden ? " is-hidden" : ""}${isEditing ? " is-editing" : ""}${isDragging ? " is-dragging" : ""}${isDrop ? " is-drop-target" : ""}`}
+              onDragOver={(e) => {
+                if (!dragId || dragId === ind.id) return;
+                e.preventDefault();
+                e.dataTransfer.dropEffect = "move";
+                setDropId(ind.id);
+              }}
+              onDragLeave={() => {
+                if (dropId === ind.id) setDropId(null);
+              }}
+              onDrop={(e) => {
+                e.preventDefault();
+                tryReorder(ind.id);
               }}
             >
-              Remove
-            </button>
-            <button type="button" className="hdr-btn primary" onClick={() => setEditId(null)}>
-              Done
-            </button>
+              {onReorder && (
+                <button
+                  type="button"
+                  className="legend-drag"
+                  title="Drag to reorder"
+                  draggable
+                  onDragStart={(e) => {
+                    setDragId(ind.id);
+                    e.dataTransfer.effectAllowed = "move";
+                    e.dataTransfer.setData("text/plain", ind.id);
+                  }}
+                  onDragEnd={finishDrag}
+                >
+                  ⋮⋮
+                </button>
+              )}
+              <button
+                type="button"
+                className="legend-eye"
+                title={hidden ? "Show" : "Hide"}
+                onClick={(e) => {
+                  e.stopPropagation();
+                  onToggleVisible(ind.id);
+                }}
+              >
+                {hidden ? "○" : "●"}
+              </button>
+              <span className="legend-name" title={paramHint ?? ind.name}>
+                {label}
+              </span>
+              {hasIndicatorParams(ind.name) && (
+                <button
+                  type="button"
+                  className="legend-gear"
+                  title="Settings"
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    setEditId((id) => (id === ind.id ? null : ind.id));
+                  }}
+                >
+                  ⚙
+                </button>
+              )}
+              <button
+                type="button"
+                className="legend-x"
+                title="Remove"
+                onClick={(e) => {
+                  e.stopPropagation();
+                  onRemove(ind.id);
+                  if (editId === ind.id) setEditId(null);
+                }}
+              >
+                ×
+              </button>
+            </div>
+
+            {isEditing && (
+              <div
+                className="legend-settings legend-settings-popover"
+                role="dialog"
+                aria-label={`${ind.name} settings`}
+                onMouseDown={(e) => e.stopPropagation()}
+              >
+                <div className="legend-settings-title">{ind.name}</div>
+                <IndicatorParamFields ind={ind} onUpdate={onUpdate} />
+                <div className="legend-settings-actions">
+                  <button
+                    type="button"
+                    className="hdr-btn"
+                    onClick={() => onToggleVisible(ind.id)}
+                  >
+                    {hidden ? "Show" : "Hide"}
+                  </button>
+                  <button
+                    type="button"
+                    className="hdr-btn"
+                    onClick={() => {
+                      onRemove(ind.id);
+                      setEditId(null);
+                    }}
+                  >
+                    Remove
+                  </button>
+                  <button type="button" className="hdr-btn primary" onClick={() => setEditId(null)}>
+                    Done
+                  </button>
+                </div>
+              </div>
+            )}
           </div>
-        </div>
-      )}
+        );
+      })}
     </div>
   );
 }

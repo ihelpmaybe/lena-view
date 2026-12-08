@@ -1,0 +1,42 @@
+/* Keyboard focus on dark chrome — visible rings without mouse-click halo */
+:root {
+  --lena-focus-ring: 0 0 0 2px var(--lena-bg), 0 0 0 4px var(--lena-blue);
+}
+
+button:focus-visible,
+[role="button"]:focus-visible,
+.hdr-btn:focus-visible,
+.rail-btn:focus-visible,
+.tb-btn:focus-visible,
+.ind-tab:focus-visible,
+.menu-item:focus-visible,
+.watch-row:focus-visible,
+.lena-logo:focus-visible {
+  outline: none;
+  box-shadow: var(--lena-focus-ring);
+}
+
+input:focus-visible,
+textarea:focus-visible,
+select:focus-visible {
+  outline: none;
+  border-color: var(--lena-blue);
+  box-shadow: 0 0 0 2px rgba(124, 77, 255, 0.45);
+}
+
+/* UI motion only — chart boot uses rAF/canvas, not these rules */
+@media (prefers-reduced-motion: reduce) {
+  .tip,
+  .rail-btn,
+  .hdr-btn,
+  .backdrop,
+  .modal,
+  .flyout,
+  .lena-logo-menu {
+    transition: none !important;
+  }
+
+  .rail-btn:hover .tip {
+    opacity: 1;
+  }
+}
