@@ -80,7 +80,7 @@
     "react-dom": ">=18"
   },
   "dependencies": {
-    "lightweight-charts": "5.0.9"
+    "lightweight-charts": "5.3.0"
   },
   "devDependencies": {
     "@types/node": "22.12.0",
