@@ -1,4 +1,5 @@
-import type { AlertRule } from "./alertRules";
+import type { AlertRule } from "./alertRules.ts";
+import { fmtPrice } from "./format.ts";
 
 export type AlertStatus = "armed" | "watching" | "inactive" | "triggered";
 
@@ -191,7 +192,7 @@ export function hydratePriceRuleLevels(alerts: DeskAlert[], symbol: string, last
       return {
         ...a,
         rule: { type: "price_cross_above", level },
-        line: `Cross above ${level.toFixed(2)}`,
+        line: `Cross above ${fmtPrice(level)}`,
       };
     }
     if (a.rule.type === "price_cross_below" && a.rule.level === 0) {
@@ -199,7 +200,7 @@ export function hydratePriceRuleLevels(alerts: DeskAlert[], symbol: string, last
       return {
         ...a,
         rule: { type: "price_cross_below", level },
-        line: `Cross below ${level.toFixed(2)}`,
+        line: `Cross below ${fmtPrice(level)}`,
       };
     }
     return a;

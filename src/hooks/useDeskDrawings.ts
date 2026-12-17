@@ -8,15 +8,7 @@ import {
   snapshotDrawings,
   undoDrawing,
 } from "../lib/drawingUndoStack";
-import {
-  copyDrawingsToClipboard,
-  pasteDrawingsFromClipboard,
-  remappedDrawingPaste,
-} from "../lib/drawingClipboard";
-import {
-  toolIdForDrawingKind,
-  type DrawingTemplate,
-} from "../lib/drawingTemplates";
+import type { DrawingTemplate } from "../lib/drawingTemplates";
 
 type DrawingHistoryState = {
   drawings: Drawing[];
@@ -30,6 +22,12 @@ const EMPTY_HISTORY: DrawingHistoryState = {
   redo: [],
 };
 
+function isUnlockOrVisibilityOnlyPatch(patch: Partial<Drawing>): boolean {
+  const keys = Object.keys(patch) as (keyof Drawing)[];
+  if (!keys.length) return false;
+  return keys.every((k) => k === "locked" || k === "hidden");
+}
+
 /**
  * Atomic drawing + undo/redo state.
  * Keeping `drawings`, `undo`, and `redo` in one state object guarantees
@@ -37,13 +35,20 @@ const EMPTY_HISTORY: DrawingHistoryState = {
  */
 export function useDeskDrawings(setTool: (tool: DrawToolId) => void) {
   const [history, setHistory] = useState<DrawingHistoryState>(EMPTY_HISTORY);
-  const [selectedDrawing, setSelectedDrawing] = useState<string | null>(null);
+  const [selectedDrawingRaw, setSelectedDrawing] = useState<string | null>(null);
   const [placementColor, setPlacementColor] = useState<string | null>(null);
   const [lockDrawings, setLockDrawings] = useState(false);
   const [hideDrawings, setHideDrawings] = useState(false);
 
   const drawingsRef = useRef<Drawing[]>(history.drawings);
   drawingsRef.current = history.drawings;
+  const lockDrawingsRef = useRef(lockDrawings);
+  lockDrawingsRef.current = lockDrawings;
+
+  const selectedDrawing =
+    selectedDrawingRaw && history.drawings.some((d) => d.id === selectedDrawingRaw)
+      ? selectedDrawingRaw
+      : null;
 
   const commitDrawings = useCallback((buildNext: (current: Drawing[]) => Drawing[]) => {
     setHistory((h) => {
@@ -67,21 +72,26 @@ export function useDeskDrawings(setTool: (tool: DrawToolId) => void) {
   );
 
   const clearDrawings = useCallback(() => {
+    if (lockDrawingsRef.current) return;
     setHistory((h) => {
       if (!h.drawings.length) return h;
+      const kept = h.drawings.filter((d) => d.locked);
+      if (kept.length === h.drawings.length) return h;
       return {
-        drawings: [],
+        drawings: snapshotDrawings(kept),
         undo: [...h.undo.slice(-(DRAWING_UNDO_MAX - 1)), snapshotDrawings(h.drawings)],
         redo: [],
       };
     });
-    setSelectedDrawing(null);
   }, []);
 
   const removeDrawing = useCallback(
     (id: string) => {
+      if (lockDrawingsRef.current) return;
+      const target = drawingsRef.current.find((d) => d.id === id);
+      if (!target || target.locked) return;
       commitDrawings((current) => {
-        const next = current.filter((d) => d.id !== id);
+        const next = current.filter((d) => d.id !== id || d.locked);
         return next.length === current.length ? current : next;
       });
       setSelectedDrawing((sel) => (sel === id ? null : sel));
@@ -91,10 +101,13 @@ export function useDeskDrawings(setTool: (tool: DrawToolId) => void) {
 
   const updateDrawing = useCallback(
     (id: string, patch: Partial<Drawing>) => {
+      const allowWhenLocked = isUnlockOrVisibilityOnlyPatch(patch);
+      if (lockDrawingsRef.current && !allowWhenLocked) return;
       commitDrawings((current) => {
         let matched = false;
         const next = current.map((d) => {
           if (d.id !== id) return d;
+          if (d.locked && !allowWhenLocked) return d;
           matched = true;
           return { ...d, ...patch };
         });
@@ -114,8 +127,8 @@ export function useDeskDrawings(setTool: (tool: DrawToolId) => void) {
           );
           return {
             drawings: snapshotDrawings(next),
-            undo: stacks.undo,
-            redo: stacks.redo,
+            undo: stacks.undo.slice(-DRAWING_UNDO_MAX),
+            redo: [],
           };
         }
         return { ...h, drawings: next };
@@ -130,8 +143,8 @@ export function useDeskDrawings(setTool: (tool: DrawToolId) => void) {
       if (!res) return h;
       return {
         drawings: res.current,
-        undo: res.stacks.undo,
-        redo: res.stacks.redo,
+        undo: res.stacks.undo.slice(-DRAWING_UNDO_MAX),
+        redo: res.stacks.redo.slice(-DRAWING_UNDO_MAX),
       };
     });
   }, []);
@@ -142,8 +155,8 @@ export function useDeskDrawings(setTool: (tool: DrawToolId) => void) {
       if (!res) return h;
       return {
         drawings: res.current,
-        undo: res.stacks.undo,
-        redo: res.stacks.redo,
+        undo: res.stacks.undo.slice(-DRAWING_UNDO_MAX),
+        redo: res.stacks.redo.slice(-DRAWING_UNDO_MAX),
       };
     });
   }, []);
@@ -151,58 +164,91 @@ export function useDeskDrawings(setTool: (tool: DrawToolId) => void) {
   const applyDrawingTemplate = useCallback(
     (tpl: DrawingTemplate) => {
       setPlacementColor(tpl.color);
-      setTool(toolIdForDrawingKind(tpl.kind) as DrawToolId);
+      void import("../lib/drawingTemplates").then((m) =>
+        setTool(m.toolIdForDrawingKind(tpl.kind) as DrawToolId),
+      );
     },
     [setTool],
   );
 
   const exportDrawingsClipboard = useCallback(async () => {
+    const { copyDrawingsToClipboard } = await import("../lib/drawingClipboard");
     await copyDrawingsToClipboard(drawingsRef.current);
   }, []);
 
   const importDrawingsClipboard = useCallback(async () => {
+    const { pasteDrawingsFromClipboard, remappedDrawingPaste } = await import(
+      "../lib/drawingClipboard"
+    );
     const incoming = await pasteDrawingsFromClipboard();
-    if (!incoming.length) return;
+    if (!incoming.length) return 0;
+    let added = 0;
     commitDrawings((current) => {
       const ids = new Set(current.map((d) => d.id));
       const next = remappedDrawingPaste(incoming, ids);
+      added = next.length;
       if (!next.length) return current;
       return [...current, ...next];
     });
+    return added;
   }, [commitDrawings]);
 
   const toggleDrawingHidden = useCallback(
     (id: string) => {
-      commitDrawings((current) =>
-        current.map((d) => (d.id === id ? { ...d, hidden: !d.hidden } : d)),
-      );
+      commitDrawings((current) => {
+        let changed = false;
+        const next = current.map((d) => {
+          if (d.id !== id) return d;
+          changed = true;
+          return { ...d, hidden: !d.hidden };
+        });
+        return changed ? next : current;
+      });
     },
     [commitDrawings],
   );
 
   const toggleDrawingLocked = useCallback(
     (id: string) => {
-      commitDrawings((current) =>
-        current.map((d) => (d.id === id ? { ...d, locked: !d.locked } : d)),
-      );
+      commitDrawings((current) => {
+        let changed = false;
+        const next = current.map((d) => {
+          if (d.id !== id) return d;
+          changed = true;
+          return { ...d, locked: !d.locked };
+        });
+        return changed ? next : current;
+      });
     },
     [commitDrawings],
   );
 
   const setDrawingKindHidden = useCallback(
     (kind: DrawingKind, hidden: boolean) => {
-      commitDrawings((current) =>
-        current.map((d) => (d.kind === kind ? { ...d, hidden } : d)),
-      );
+      commitDrawings((current) => {
+        let changed = false;
+        const next = current.map((d) => {
+          if (d.kind !== kind || Boolean(d.hidden) === hidden) return d;
+          changed = true;
+          return { ...d, hidden };
+        });
+        return changed ? next : current;
+      });
     },
     [commitDrawings],
   );
 
   const setDrawingKindLocked = useCallback(
     (kind: DrawingKind, locked: boolean) => {
-      commitDrawings((current) =>
-        current.map((d) => (d.kind === kind ? { ...d, locked } : d)),
-      );
+      commitDrawings((current) => {
+        let changed = false;
+        const next = current.map((d) => {
+          if (d.kind !== kind || Boolean(d.locked) === locked) return d;
+          changed = true;
+          return { ...d, locked };
+        });
+        return changed ? next : current;
+      });
     },
     [commitDrawings],
   );
@@ -210,9 +256,12 @@ export function useDeskDrawings(setTool: (tool: DrawToolId) => void) {
   const setAllDrawingsLocked = useCallback(
     (locked: boolean) => {
       setLockDrawings(locked);
-      commitDrawings((current) =>
-        current.length ? current.map((d) => ({ ...d, locked })) : current,
-      );
+      commitDrawings((current) => {
+        if (!current.length || current.every((d) => Boolean(d.locked) === locked)) {
+          return current;
+        }
+        return current.map((d) => ({ ...d, locked }));
+      });
     },
     [commitDrawings],
   );

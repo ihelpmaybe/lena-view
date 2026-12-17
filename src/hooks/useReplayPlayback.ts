@@ -1,5 +1,6 @@
 import { useEffect, useRef } from "react";
 import type { ReplayState } from "./useDeskState";
+import { REPLAY_SPEED_MAX, REPLAY_SPEED_MIN } from "./useDeskReplay";
 
 const BASE_MS = 600;
 
@@ -18,8 +19,15 @@ export function useReplayPlayback(
   onEndRef.current = onEnd;
 
   useEffect(() => {
-    if (!replay.enabled || !replay.playing || barCount < 2) return;
-    const ms = Math.max(80, BASE_MS / Math.max(0.25, replay.speed));
+    if (!replay.enabled || !replay.playing) return;
+    if (barCount < 2) {
+      onEndRef.current();
+      return;
+    }
+    const speed = Number.isFinite(replay.speed)
+      ? Math.min(REPLAY_SPEED_MAX, Math.max(REPLAY_SPEED_MIN, replay.speed))
+      : 1;
+    const ms = Math.max(80, BASE_MS / speed);
     const id = window.setInterval(() => {
       if (cursorRef.current >= barCount - 1) {
         onEndRef.current();

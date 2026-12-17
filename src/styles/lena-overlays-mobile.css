@@ -29,7 +29,7 @@
     top: calc(var(--header-h) + var(--top-h));
     bottom: var(--status-h);
     width: 52px;
-    z-index: 90;
+    z-index: 75;
     transform: translateX(-110%);
     transition: transform 0.15s ease;
     border-right: 1px solid var(--lena-border);
@@ -48,7 +48,7 @@
     display: grid;
     place-items: center;
     position: absolute;
-    z-index: 50;
+    z-index: 42;
     top: 8px;
     left: 8px;
     width: 34px;
@@ -68,6 +68,16 @@
 
   .legend {
     left: 48px;
+    max-width: calc(100% - 56px);
+  }
+
+  .session-chip {
+    left: 48px;
+  }
+
+  .mtf-overlay-chip {
+    left: 48px;
+    top: 36px;
     max-width: calc(100% - 56px);
   }
 }

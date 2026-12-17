@@ -1,4 +1,4 @@
-import { useCallback, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { WATCHLIST, type WatchItem } from "../data/markets";
 import type { DeskPaneId, LinkedCrosshair } from "../lib/deskCrosshairLink";
 import { loadSymbolRecent, pushSymbolRecent } from "../lib/symbolRecent";
@@ -11,12 +11,21 @@ import {
 
 type Opts = {
   watchlist: WatchItem[];
+  showSymbolSearch?: boolean;
   setShowSymbolSearch: (v: boolean) => void;
   setShowLayoutMenu: (v: boolean) => void;
 };
 
+function paneIndexForTarget(target: SymbolPickTarget): 0 | 1 | 2 | 3 {
+  if (target === "pane2") return 1;
+  if (target === "pane3") return 2;
+  if (target === "pane4") return 3;
+  return 0;
+}
+
 export function useDeskLayout({
   watchlist,
+  showSymbolSearch,
   setShowSymbolSearch,
   setShowLayoutMenu,
 }: Opts) {
@@ -25,6 +34,7 @@ export function useDeskLayout({
     safeStorageRead(() => loadSymbolRecent(), []),
   );
   const [chartLayout, setChartLayout] = useState<ChartLayout>("single");
+  const [activePane, setActivePane] = useState<0 | 1 | 2 | 3>(0);
   const [pane2Symbol, setPane2Symbol] = useState<WatchItem>(
     () => watchlist[1] ?? watchlist[0] ?? WATCHLIST[1] ?? WATCHLIST[0],
   );
@@ -38,6 +48,13 @@ export function useDeskLayout({
   const [layoutName, setLayoutName] = useState("Untitled");
   const [linkedCrosshair, setLinkedCrosshair] = useState<LinkedCrosshair | null>(null);
 
+  // If the symbol picker closes without a pick (Escape/backdrop), reset target to main.
+  useEffect(() => {
+    if (showSymbolSearch === false) {
+      setSymbolPickTarget("main");
+    }
+  }, [showSymbolSearch]);
+
   const pickSymbol = useCallback(
     (item: WatchItem) => {
       const persisted = safeStorageRead(() => pushSymbolRecent(item.symbol), null);
@@ -49,22 +66,29 @@ export function useDeskLayout({
           setSymbolRecent((prev) => [sym, ...prev.filter((s) => s !== sym)].slice(0, 8));
         }
       }
-      if (symbolPickTarget === "pane2") setPane2Symbol(item);
-      else if (symbolPickTarget === "pane3") setPane3Symbol(item);
-      else if (symbolPickTarget === "pane4") setPane4Symbol(item);
+      if (symbolPickTarget === "pane2" && chartLayout !== "single") setPane2Symbol(item);
+      else if (symbolPickTarget === "pane3" && chartLayout === "quad") setPane3Symbol(item);
+      else if (symbolPickTarget === "pane4" && chartLayout === "quad") setPane4Symbol(item);
       else setSymbol(item);
       setSymbolPickTarget("main");
       setShowSymbolSearch(false);
     },
-    [symbolPickTarget, setShowSymbolSearch],
+    [chartLayout, symbolPickTarget, setShowSymbolSearch],
   );
 
   const openSymbolSearch = useCallback(
     (target: SymbolPickTarget = "main") => {
-      setSymbolPickTarget(target);
+      const validTarget: SymbolPickTarget =
+        chartLayout === "single"
+          ? "main"
+          : chartLayout === "dual" && (target === "pane3" || target === "pane4")
+            ? "main"
+            : target;
+      setSymbolPickTarget(validTarget);
+      setActivePane(paneIndexForTarget(validTarget));
       setShowSymbolSearch(true);
     },
-    [setShowSymbolSearch],
+    [chartLayout, setShowSymbolSearch],
   );
 
   const defaultPane2 = useCallback(() => {
@@ -95,6 +119,8 @@ export function useDeskLayout({
       setLinkedCrosshair(null);
       if (mode === "dual") {
         setLayoutName("Dual");
+        setActivePane((p) => (p > 1 ? 0 : p));
+        setSymbolPickTarget((t) => (t === "pane3" || t === "pane4" ? "main" : t));
         setPane2Symbol((p) => (p.symbol === symbol.symbol ? defaultPane2() : p));
       } else if (mode === "quad") {
         setLayoutName("4-pane");
@@ -109,6 +135,8 @@ export function useDeskLayout({
         setPane4Symbol(p4);
       } else {
         setLayoutName("Untitled");
+        setActivePane(0);
+        setSymbolPickTarget("main");
       }
     },
     [defaultPane2, setShowLayoutMenu, symbol.symbol, watchlist],
@@ -121,6 +149,8 @@ export function useDeskLayout({
     symbolRecent,
     chartLayout,
     setChartLayout: setChartLayoutMode,
+    activePane,
+    setActivePane,
     pane2Symbol,
     setPane2Symbol,
     pane3Symbol,
@@ -128,6 +158,7 @@ export function useDeskLayout({
     pane4Symbol,
     setPane4Symbol,
     symbolPickTarget,
+    setSymbolPickTarget,
     openSymbolSearch,
     layoutName,
     setLayoutName,

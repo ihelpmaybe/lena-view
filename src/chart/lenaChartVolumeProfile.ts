@@ -1,11 +1,15 @@
 import type { IChartApi, Time } from "lightweight-charts";
 import type { Bar } from "../data/ohlc";
 import {
+  anchoredVolumeProfileBins,
   downloadProfileBinsJson,
+  fixedRangeVolumeProfileBins,
   menuVolumeProfileBins,
   utcDayKey,
+  type ProfileBin,
   type VolumeProfileMode,
 } from "../lib/volumeProfile";
+import type { Drawing } from "./types";
 
 export function captureVisibleVpRange(
   chart: IChartApi | null,
@@ -47,6 +51,31 @@ export function resolveMenuVolumeProfileRightX(
   } catch {
     return null;
   }
+}
+
+export function computeMenuVolumeProfileBins(
+  mode: VolumeProfileMode,
+  bars: Bar[],
+  vpFromTime: number | undefined,
+  vpToTime: number | undefined,
+  vpAnchorTime: number | undefined,
+): ProfileBin[] {
+  return menuVolumeProfileBins(mode, bars, vpFromTime, vpToTime, vpAnchorTime);
+}
+
+export function computeDrawingProfileBins(drawing: Drawing, bars: Bar[]): ProfileBin[] {
+  if (drawing.kind === "vpFixed") {
+    const t0 = Number(drawing.a.time);
+    const t1 = Number(drawing.b.time);
+    if (!Number.isFinite(t0) || !Number.isFinite(t1)) return [];
+    return fixedRangeVolumeProfileBins(bars, t0, t1);
+  }
+  if (drawing.kind === "vpAnchored") {
+    const t0 = Number(drawing.a.time);
+    if (!Number.isFinite(t0)) return [];
+    return anchoredVolumeProfileBins(bars, t0);
+  }
+  return [];
 }
 
 export function exportMenuVolumeProfileBins(

@@ -87,13 +87,13 @@ export function parabolicSar(bars: Bar[], step = 0.02, max = 0.2): IndicatorPoin
     const prev1 = bars[i - 1]!;
     const prev2 = i > 1 ? bars[i - 2]! : prev1;
     if (bull) {
-      const capLow = Number.isFinite(prev1.low) && Number.isFinite(prev2.low)
-        ? Math.min(prev1.low, prev2.low)
-        : sar;
-      sar = Math.min(sar, capLow);
+      let capLow = sar;
+      if (Number.isFinite(prev1.low)) capLow = Math.min(capLow, prev1.low);
+      if (Number.isFinite(prev2.low)) capLow = Math.min(capLow, prev2.low);
+      sar = capLow;
       if (b.low < sar) {
         bull = false;
-        sar = ep;
+        sar = Math.max(ep, b.high);
         ep = b.low;
         af = initAf;
       } else if (b.high > ep) {
@@ -101,13 +101,13 @@ export function parabolicSar(bars: Bar[], step = 0.02, max = 0.2): IndicatorPoin
         af = Math.min(max, af + step);
       }
     } else {
-      const capHigh = Number.isFinite(prev1.high) && Number.isFinite(prev2.high)
-        ? Math.max(prev1.high, prev2.high)
-        : sar;
-      sar = Math.max(sar, capHigh);
+      let capHigh = sar;
+      if (Number.isFinite(prev1.high)) capHigh = Math.max(capHigh, prev1.high);
+      if (Number.isFinite(prev2.high)) capHigh = Math.max(capHigh, prev2.high);
+      sar = capHigh;
       if (b.high > sar) {
         bull = true;
-        sar = ep;
+        sar = Math.min(ep, b.low);
         ep = b.high;
         af = initAf;
       } else if (b.low < ep) {
@@ -136,8 +136,11 @@ export function ichimoku(
   const tp = toValidPeriod(tenkanPeriod);
   const kp = toValidPeriod(kijunPeriod);
   const sp = toValidPeriod(senkouBPeriod);
-  const disp = toValidPeriod(displacement) ?? 1;
-  if (tp == null || kp == null || sp == null || !bars.length) {
+  const disp =
+    Number.isFinite(displacement) && Math.floor(displacement) >= 0
+      ? Math.floor(displacement)
+      : null;
+  if (tp == null || kp == null || sp == null || disp == null || !bars.length) {
     return { tenkan, kijun, spanA, spanB, chikou };
   }
 
@@ -189,12 +192,13 @@ export function supertrend(bars: Bar[], period = 10, mult = 3) {
   const line: IndicatorPoint[] = [];
   const dir: IndicatorPoint[] = [];
   const p = toValidPeriod(period);
-  if (p == null || !Number.isFinite(mult)) return { line, dir };
+  if (p == null || !Number.isFinite(mult) || mult < 0) return { line, dir };
 
   const atrLine = atr(bars, p);
   const atrMap = new Map(atrLine.map((pt) => [pt.time, pt.value]));
   let prevUpper = NaN;
   let prevLower = NaN;
+  let prevClose = NaN;
   let trend = 1;
   for (let i = 0; i < bars.length; i++) {
     const b = bars[i]!;
@@ -204,22 +208,25 @@ export function supertrend(bars: Bar[], period = 10, mult = 3) {
     const mid = (b.high + b.low) / 2;
     let upper = mid + mult * a;
     let lower = mid - mult * a;
-    const prevClose = bars[i - 1]?.close;
-    if (!Number.isNaN(prevLower) && prevClose != null && Number.isFinite(prevClose) && prevClose > prevLower) {
+    if (!Number.isNaN(prevLower) && Number.isFinite(prevClose) && prevClose >= prevLower) {
       lower = Math.max(lower, prevLower);
     }
-    if (!Number.isNaN(prevUpper) && prevClose != null && Number.isFinite(prevClose) && prevClose < prevUpper) {
+    if (!Number.isNaN(prevUpper) && Number.isFinite(prevClose) && prevClose <= prevUpper) {
       upper = Math.min(upper, prevUpper);
     }
-    if (!Number.isNaN(prevUpper)) {
-      if (trend === 1 && b.close < lower) trend = -1;
-      else if (trend === -1 && b.close > upper) trend = 1;
+    if (Number.isNaN(prevUpper)) {
+      trend = b.close < lower ? -1 : 1;
+    } else if (trend === 1 && b.close < lower) {
+      trend = -1;
+    } else if (trend === -1 && b.close > upper) {
+      trend = 1;
     }
     const value = trend === 1 ? lower : upper;
     line.push({ time: b.time, value });
     dir.push({ time: b.time, value: trend });
     prevUpper = upper;
     prevLower = lower;
+    prevClose = b.close;
   }
   return { line, dir };
 }
@@ -236,13 +243,15 @@ export function pivotPointsClassic(bars: Bar[]) {
     if (!Number.isFinite(prev.high) || !Number.isFinite(prev.low) || !Number.isFinite(prev.close)) {
       continue;
     }
-    const p = (prev.high + prev.low + prev.close) / 3;
+    const hi = Math.max(prev.high, prev.low, prev.close);
+    const lo = Math.min(prev.high, prev.low, prev.close);
+    const p = (hi + lo + prev.close) / 3;
     const t = bars[i]!.time;
     pp.push({ time: t, value: p });
-    r1.push({ time: t, value: 2 * p - prev.low });
-    s1.push({ time: t, value: 2 * p - prev.high });
-    r2.push({ time: t, value: p + (prev.high - prev.low) });
-    s2.push({ time: t, value: p - (prev.high - prev.low) });
+    r1.push({ time: t, value: 2 * p - lo });
+    s1.push({ time: t, value: 2 * p - hi });
+    r2.push({ time: t, value: p + (hi - lo) });
+    s2.push({ time: t, value: p - (hi - lo) });
   }
   return { pp, r1, s1, r2, s2 };
 }

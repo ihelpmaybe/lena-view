@@ -49,8 +49,21 @@ export function ToolsCatalogModal({ onClose, onPickTool }: Props) {
           <input
             autoFocus
             placeholder="Search tools"
+            aria-label="Search drawing tools"
+            maxLength={64}
             value={q}
             onChange={(e) => setQ(e.target.value)}
+            onKeyDown={(e) => {
+              if (e.key !== "Enter") return;
+              const firstWired = groups
+                .flatMap(([, items]) => items)
+                .find((item) => item.tool && item.status !== "stub");
+              if (firstWired?.tool) {
+                e.preventDefault();
+                onPickTool(firstWired.tool);
+                onClose();
+              }
+            }}
           />
         </div>
         <div className="modal-body" style={{ padding: 8 }}>

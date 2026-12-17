@@ -3,7 +3,6 @@ import type { Bar } from "../data/ohlc";
 import { INDICATORS } from "../data/markets";
 import type { DeskState } from "../hooks/useDeskState";
 import { useModalDialog } from "../hooks/useModalDialog";
-import { exportIndicatorsCsv } from "../lib/indicatorExport";
 import { INDICATOR_PRESETS } from "../lib/indicatorPresets";
 import { IndicatorParamFields } from "./IndicatorParamFields";
 
@@ -25,7 +24,9 @@ export function IndicatorModal({ desk, bars }: Props) {
     };
   }, []);
 
-  const downloadCsv = () => {
+  const downloadCsv = async () => {
+    if (!bars.length || !desk.indicators.length) return;
+    const { exportIndicatorsCsv } = await import("../lib/indicatorExport");
     const text = exportIndicatorsCsv(bars, desk.indicators);
     if (!text.trim()) return;
     const blob = new Blob([text], { type: "text/csv;charset=utf-8" });
@@ -44,6 +45,10 @@ export function IndicatorModal({ desk, bars }: Props) {
   // Always land on Add so catalog items (RSI, …) are visible; Active is one click away.
   const [tab, setTab] = useState<Tab>("catalog");
   const [q, setQ] = useState("");
+  const activeNames = useMemo(
+    () => new Set(desk.indicators.map((ind) => ind.name)),
+    [desk.indicators],
+  );
   const groups = useMemo(() => {
     const s = q.trim().toLowerCase();
     return INDICATORS.map((g) => ({
@@ -51,6 +56,14 @@ export function IndicatorModal({ desk, bars }: Props) {
       items: g.items.filter((i) => !s || i.toLowerCase().includes(s)),
     })).filter((g) => g.items.length > 0);
   }, [q]);
+
+  const pickCatalogIndicator = (name: string) => {
+    if (activeNames.has(name)) {
+      setTab("active");
+      return;
+    }
+    desk.addIndicator(name);
+  };
 
   return (
     <div className="backdrop" {...backdropProps}>
@@ -66,9 +79,11 @@ export function IndicatorModal({ desk, bars }: Props) {
           </button>
         </div>
 
-        <div className="ind-tabs">
+        <div className="ind-tabs" role="tablist" aria-label="Indicator views">
           <button
             type="button"
+            role="tab"
+            aria-selected={tab === "active"}
             className={`ind-tab${tab === "active" ? " active" : ""}`}
             onClick={() => setTab("active")}
           >
@@ -76,6 +91,8 @@ export function IndicatorModal({ desk, bars }: Props) {
           </button>
           <button
             type="button"
+            role="tab"
+            aria-selected={tab === "catalog"}
             className={`ind-tab${tab === "catalog" ? " active" : ""}`}
             onClick={() => setTab("catalog")}
           >
@@ -108,8 +125,16 @@ export function IndicatorModal({ desk, bars }: Props) {
               <input
                 autoFocus
                 placeholder="Search"
+                aria-label="Search indicators"
+                maxLength={64}
                 value={q}
                 onChange={(e) => setQ(e.target.value)}
+                onKeyDown={(e) => {
+                  if (e.key === "Enter" && groups.length > 0 && groups[0]!.items.length > 0) {
+                    e.preventDefault();
+                    pickCatalogIndicator(groups[0]!.items[0]!);
+                  }
+                }}
               />
             </div>
             <div className="modal-body" style={{ padding: 8 }}>
@@ -117,19 +142,22 @@ export function IndicatorModal({ desk, bars }: Props) {
               {groups.map((g) => (
                 <div key={g.group}>
                   <div className="menu-section">{g.group}</div>
-                  {g.items.map((name) => (
-                    <button
-                      key={name}
-                      type="button"
-                      className="menu-item"
-                      onClick={() => {
-                        desk.addIndicator(name);
-                        setTab("active");
-                      }}
-                    >
-                      {name}
-                    </button>
-                  ))}
+                  {g.items.map((name) => {
+                    const isActive = activeNames.has(name);
+                    return (
+                      <button
+                        key={name}
+                        type="button"
+                        className={`menu-item${isActive ? " active" : ""}`}
+                        aria-pressed={isActive}
+                        title={isActive ? "Already active — click to configure" : `Add ${name}`}
+                        onClick={() => pickCatalogIndicator(name)}
+                      >
+                        <span>{name}</span>
+                        {isActive && <span className="hint">Active</span>}
+                      </button>
+                    );
+                  })}
                 </div>
               ))}
             </div>
@@ -143,7 +171,13 @@ export function IndicatorModal({ desk, bars }: Props) {
             )}
             {!!desk.indicators.length && (
               <div className="ind-active-actions" style={{ marginBottom: 8 }}>
-                <button type="button" className="hdr-btn" onClick={downloadCsv}>
+                <button
+                  type="button"
+                  className="hdr-btn"
+                  disabled={!bars.length}
+                  title={bars.length ? "Export indicator values to CSV" : "No bars loaded"}
+                  onClick={() => void downloadCsv()}
+                >
                   Export CSV
                 </button>
               </div>

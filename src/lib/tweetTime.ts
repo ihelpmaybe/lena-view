@@ -30,9 +30,14 @@ function safeIsoFromUnixSec(timeSec: number): string | null {
 }
 
 export function snowflakeToUnixSec(id: string | bigint): number {
-  const n = typeof id === "bigint" ? id : BigInt(id);
-  const ms = Number((n >> 22n) + TW_EPOCH_MS);
-  return Math.floor(ms / 1000);
+  try {
+    const n = typeof id === "bigint" ? id : BigInt(id.trim());
+    if (n < 0n) return NaN;
+    const ms = Number((n >> 22n) + TW_EPOCH_MS);
+    return Number.isFinite(ms) ? Math.floor(ms / 1000) : NaN;
+  } catch {
+    return NaN;
+  }
 }
 
 export function parseTweetPaste(raw: string): TweetPinParse {

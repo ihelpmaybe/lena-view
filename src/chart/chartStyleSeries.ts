@@ -54,6 +54,10 @@ export function candlestickSeriesOptions(style: ChartStyleId): DeepPartial<Candl
 export function heikinAshiInvariants(bars: Bar[]): boolean {
   return bars.every(
     (b) =>
+      Number.isFinite(b.open) &&
+      Number.isFinite(b.high) &&
+      Number.isFinite(b.low) &&
+      Number.isFinite(b.close) &&
       b.high >= b.open &&
       b.high >= b.close &&
       b.low <= b.open &&

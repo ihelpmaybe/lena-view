@@ -6,6 +6,15 @@ import { barsFromJson, filterBarsByRange, type RawBarJson } from "./range.ts";
 export type HttpFetchLike = typeof fetch;
 
 export const DEFAULT_HTTP_TIMEOUT_MS = 15_000;
+const MAX_TIMER_MS = 2_147_483_647;
+
+function abortReasonError(reason: unknown): unknown {
+  if (reason !== undefined) return reason;
+  if (typeof DOMException === "function") {
+    return new DOMException("The operation was aborted.", "AbortError");
+  }
+  return Object.assign(new Error("The operation was aborted."), { name: "AbortError" });
+}
 
 /** Build `GET /api/bars?...` for a BarFeed request. */
 export function barsApiUrl(baseUrl: string, req: BarFeedRequest): string {
@@ -31,42 +40,66 @@ export async function fetchWithTimeout(
   timeoutMs: number,
   externalSignal?: AbortSignal,
 ): Promise<Response> {
+  const signal = externalSignal ?? init?.signal ?? undefined;
+  if (signal?.aborted) {
+    throw abortReasonError(signal.reason);
+  }
+  if (init?.signal && init.signal !== signal && init.signal.aborted) {
+    throw abortReasonError(init.signal.reason);
+  }
+
   const useTimeout = Number.isFinite(timeoutMs) && timeoutMs > 0;
-  if (!useTimeout && !externalSignal) {
+  if (!useTimeout && !signal) {
     return init ? fetchFn(url, init) : fetchFn(url);
   }
 
   const controller = new AbortController();
+  const extraSignal = init?.signal && init.signal !== signal ? init.signal : undefined;
   const onExternalAbort = () => {
-    controller.abort(externalSignal?.reason);
+    controller.abort(signal?.reason);
+  };
+  const onExtraAbort = () => {
+    controller.abort(extraSignal?.reason);
   };
 
-  if (externalSignal) {
-    if (externalSignal.aborted) {
-      controller.abort(externalSignal.reason);
-    } else {
-      externalSignal.addEventListener("abort", onExternalAbort, { once: true });
-    }
+  if (signal) {
+    signal.addEventListener("abort", onExternalAbort, { once: true });
+  }
+  if (extraSignal) {
+    extraSignal.addEventListener("abort", onExtraAbort, { once: true });
   }
 
   let timer: ReturnType<typeof setTimeout> | undefined;
   if (useTimeout) {
+    const clampedMs = Math.min(timeoutMs, MAX_TIMER_MS);
     timer = setTimeout(() => {
       controller.abort(new Error(`BarFeed HTTP request timed out after ${timeoutMs}ms`));
-    }, timeoutMs);
+    }, clampedMs);
   }
 
   try {
     return await fetchFn(url, { ...init, signal: controller.signal });
   } finally {
     if (timer !== undefined) clearTimeout(timer);
-    if (externalSignal) externalSignal.removeEventListener("abort", onExternalAbort);
+    if (signal) signal.removeEventListener("abort", onExternalAbort);
+    if (extraSignal) extraSignal.removeEventListener("abort", onExtraAbort);
   }
 }
 
-/** Parse JSON body with request context on syntax errors. */
+/** Parse JSON body with request context on syntax errors; returns `[]` for 204/205 or empty bodies. */
 export async function parseHttpJson(res: Response, req: BarFeedRequest): Promise<unknown> {
+  if (res.status === 204 || res.status === 205) return [];
+  if (res.headers?.get?.("content-length")?.trim() === "0") return [];
   try {
+    if (
+      typeof res.text === "function" &&
+      ((typeof Response !== "undefined" && res instanceof Response) ||
+        typeof res.json !== "function")
+    ) {
+      const raw = await res.text();
+      if (!raw.trim()) return [];
+      return JSON.parse(raw);
+    }
     return await res.json();
   } catch (err) {
     const detail = err instanceof Error ? err.message : String(err);
@@ -91,8 +124,10 @@ export type HttpBarFeedOptions = {
   fetch?: HttpFetchLike;
   /** When set, hosts can drive symbol search from the same feed bundle. */
   symbols?: FeedSymbolMeta[];
-  /** Request timeout in ms (default 15000; set 0 to disable). */
+  /** Request timeout in ms (default 15000; <= 0 disables timeout). */
   timeoutMs?: number;
+  /** Optional custom request headers (cloned per request, never mutated). */
+  headers?: HeadersInit;
 };
 
 export function createHttpBarFeed(baseUrl: string, options?: HttpBarFeedOptions): BarFeed;
@@ -114,16 +149,18 @@ export function createHttpBarFeed(
   const timeoutMs = opts.timeoutMs ?? DEFAULT_HTTP_TIMEOUT_MS;
 
   const feed: BarFeed = async (req) => {
+    const init = opts.headers !== undefined ? { headers: new Headers(opts.headers) } : undefined;
     const res = await fetchWithTimeout(
       opts.fetch ?? fetch,
       barsApiUrl(root, req),
-      undefined,
+      init,
       timeoutMs,
       req.signal,
     );
     if (!res.ok) {
       throw new Error(`BarFeed HTTP ${res.status} for ${req.symbol} ${req.interval}`);
     }
+    if (res.status === 204 || res.status === 205) return [];
 
     const body = await parseHttpJson(res, req);
     const rows = normalizeHttpBody(body);

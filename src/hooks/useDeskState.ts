@@ -7,8 +7,7 @@ import {
 } from "../data/markets";
 import type { ActiveIndicator } from "../chart/types";
 import type { Bar } from "../data/ohlc";
-import { createCsvBarFeed } from "../lib/csvBarFeed";
-import { defaultBarFeed } from "../feeds";
+import { defaultBarFeed, type BarFeed } from "../feeds";
 import { watchlistFromFeed } from "../feeds/symbolCatalog";
 import { activeIndicatorFromName } from "../lib/indicatorPresets";
 import type { DrawToolId } from "../data/tools";
@@ -67,8 +66,11 @@ export function useDeskState(options?: DeskStateOptions) {
   const [mtfOverlay, setMtfOverlay] = useState(false);
   const [mockWsRunning, setMockWsRunning] = useState(false);
 
-  const barFeed = useMemo(() => {
-    if (csvBars?.length) return createCsvBarFeed(csvBars);
+  const barFeed = useMemo<BarFeed>(() => {
+    if (csvBars?.length) {
+      const snapshot = csvBars.slice();
+      return async () => snapshot.slice();
+    }
     return options?.barFeed ?? defaultBarFeed;
   }, [csvBars, options?.barFeed]);
   const watchlist = useMemo(() => watchlistFromFeed(barFeed), [barFeed]);
@@ -76,6 +78,7 @@ export function useDeskState(options?: DeskStateOptions) {
   const modals = useDeskModals();
   const layout = useDeskLayout({
     watchlist,
+    showSymbolSearch: modals.showSymbolSearch,
     setShowSymbolSearch: modals.setShowSymbolSearch,
     setShowLayoutMenu: modals.setShowLayoutMenu,
   });
@@ -128,7 +131,8 @@ export function useDeskState(options?: DeskStateOptions) {
     setRightTab,
     setRightOpen,
   });
-  const replayState = useDeskReplay();
+  const replaySeriesKey = `${layout.symbol.symbol}|${interval}|${csvLabel ?? ""}`;
+  const replayState = useDeskReplay(replaySeriesKey);
 
   const prefsMountedRef = useRef(false);
   useEffect(() => {
@@ -175,11 +179,17 @@ export function useDeskState(options?: DeskStateOptions) {
   const pinnedIntervals = useMemo(() => INTERVALS.filter((i) => i.pin), []);
 
   const addIndicator = useCallback(
-    (name: string) => {
-      setIndicators((prev) => [
-        ...prev.filter((p) => p.name !== name),
-        activeIndicatorFromName(name),
-      ]);
+    (rawName: string) => {
+      const name = rawName.trim();
+      if (!name) return;
+      setIndicators((prev) => {
+        const existing = prev.find((p) => p.name === name);
+        if (existing) {
+          if (existing.visible !== false) return prev;
+          return prev.map((p) => (p.id === existing.id ? { ...p, visible: true } : p));
+        }
+        return [...prev, activeIndicatorFromName(name)];
+      });
       modals.setShowIndicatorMenu(false);
     },
     [modals.setShowIndicatorMenu],
@@ -187,9 +197,18 @@ export function useDeskState(options?: DeskStateOptions) {
 
   const applyIndicatorPreset = useCallback((names: string[]) => {
     setIndicators((prev) => {
-      let next = [...prev];
-      for (const name of names) {
-        next = [...next.filter((p) => p.name !== name), activeIndicatorFromName(name)];
+      let next = prev;
+      for (const rawName of names) {
+        const name = rawName.trim();
+        if (!name) continue;
+        const existing = next.find((p) => p.name === name);
+        if (existing) {
+          if (existing.visible === false) {
+            next = next.map((p) => (p.id === existing.id ? { ...p, visible: true } : p));
+          }
+        } else {
+          next = [...next, activeIndicatorFromName(name)];
+        }
       }
       return next;
     });

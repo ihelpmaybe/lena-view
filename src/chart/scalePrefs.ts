@@ -39,29 +39,43 @@ function readAll(): Record<string, Partial<ScalePrefs>> {
     const raw = localStorage.getItem(STORAGE_KEY);
     if (!raw) return {};
     const v = JSON.parse(raw) as unknown;
-    return v && typeof v === "object" ? (v as Record<string, Partial<ScalePrefs>>) : {};
+    return v && typeof v === "object" && !Array.isArray(v)
+      ? (v as Record<string, Partial<ScalePrefs>>)
+      : {};
   } catch {
     return {};
   }
 }
 
+function finiteOrUndefined(n: unknown): number | undefined {
+  return typeof n === "number" && Number.isFinite(n) ? n : undefined;
+}
+
 export function loadScalePrefs(symbol: string): ScalePrefs {
   const row = readAll()[symbol] ?? {};
-  const merged = { ...DEFAULT_SCALE_PREFS, ...row };
+  const merged: ScalePrefs = { ...DEFAULT_SCALE_PREFS, ...row };
+  if (merged.pctScale && merged.logScale) {
+    merged.logScale = false;
+  }
   if (!row.volumeProfileMode && row.sessionVolumeProfile === true) {
     merged.volumeProfileMode = "session";
   }
-  if (merged.volumeProfileMode === "session") {
-    merged.sessionVolumeProfile = true;
-  }
+  merged.sessionVolumeProfile = merged.volumeProfileMode === "session";
+  merged.vpFromTime = finiteOrUndefined(merged.vpFromTime);
+  merged.vpToTime = finiteOrUndefined(merged.vpToTime);
+  merged.vpAnchorTime = finiteOrUndefined(merged.vpAnchorTime);
   return merged;
 }
 
 export function saveScalePrefs(symbol: string, prefs: ScalePrefs): void {
   if (typeof localStorage === "undefined") return;
-  const all = readAll();
-  all[symbol] = prefs;
-  localStorage.setItem(STORAGE_KEY, JSON.stringify(all));
+  try {
+    const all = readAll();
+    all[symbol] = prefs;
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(all));
+  } catch {
+    /* ignore storage quota / private-mode write failures */
+  }
 }
 
 /** Merge current toggles into storage for `symbol`. */

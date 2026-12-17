@@ -20,6 +20,7 @@ export function useDeskModals() {
   const closeMenus = useCallback(() => {
     setShowIntervalMenu(false);
     setShowStyleMenu(false);
+    setShowLayoutMenu(false);
   }, []);
 
   return {

@@ -1,4 +1,4 @@
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, useState } from "react";
 import type { BottomTab, DeskState } from "../hooks/useDeskState";
 import { CsvImportDropZone } from "./CsvImportDropZone";
 import { createMockWebsocketTickFeeder } from "../lib/mockWebsocket";
@@ -11,11 +11,13 @@ const TABS: { id: BottomTab; label: string }[] = [
 ];
 
 const SPEEDS = [0.5, 1, 2, 5, 10] as const;
+const DEFAULT_NOTES = "Local scratch notes for this layout. Nothing syncs to a cloud.";
 
 type Props = { desk: DeskState };
 
 export function BottomDock({ desk }: Props) {
-  const { replay, replayBarCount } = desk;
+  const { replay, replayBarCount, live, mockWsRunning, setMockWsRunning } = desk;
+  const [notes, setNotes] = useState(DEFAULT_NOTES);
   const mockRef = useRef<ReturnType<typeof createMockWebsocketTickFeeder> | null>(null);
 
   useEffect(() => {
@@ -25,11 +27,19 @@ export function BottomDock({ desk }: Props) {
     };
   }, []);
 
-  const toggleMockWs = () => {
-    if (desk.mockWsRunning) {
+  useEffect(() => {
+    if (!live && mockWsRunning) {
       mockRef.current?.stop();
       mockRef.current = null;
-      desk.setMockWsRunning(false);
+      setMockWsRunning(false);
+    }
+  }, [live, mockWsRunning, setMockWsRunning]);
+
+  const toggleMockWs = () => {
+    if (mockWsRunning) {
+      mockRef.current?.stop();
+      mockRef.current = null;
+      setMockWsRunning(false);
       return;
     }
     mockRef.current?.stop();
@@ -45,9 +55,11 @@ export function BottomDock({ desk }: Props) {
     );
     mockRef.current = feeder;
     feeder.start();
-    desk.setMockWsRunning(true);
+    setMockWsRunning(true);
     desk.setLive(true);
   };
+
+  const atStart = replay.enabled && replay.cursor <= 0;
   const atEnd = replayBarCount > 0 && replay.cursor >= replayBarCount - 1;
 
   return (
@@ -55,11 +67,13 @@ export function BottomDock({ desk }: Props) {
       className={`bottom-dock${desk.bottomOpen ? "" : " collapsed"}`}
       style={desk.bottomOpen ? { height: desk.bottomHeight } : undefined}
     >
-      <div className="bottom-tabs">
+      <div className="bottom-tabs" role="tablist" aria-label="Bottom panels">
         {TABS.map((t) => (
           <button
             key={t.id}
             type="button"
+            role="tab"
+            aria-selected={desk.bottomTab === t.id && desk.bottomOpen}
             className={`btab${desk.bottomTab === t.id && desk.bottomOpen ? " active" : ""}`}
             onClick={() => {
               if (desk.bottomTab === t.id && desk.bottomOpen) {
@@ -77,7 +91,8 @@ export function BottomDock({ desk }: Props) {
         <button
           type="button"
           className="btab"
-          title="Resize"
+          title="Cycle dock height"
+          aria-label="Cycle bottom dock height"
           onClick={() =>
             desk.setBottomHeight((h) => (h < 220 ? 260 : h > 260 ? 168 : 220))
           }
@@ -87,6 +102,9 @@ export function BottomDock({ desk }: Props) {
         <button
           type="button"
           className="btab"
+          title={desk.bottomOpen ? "Collapse dock" : "Expand dock"}
+          aria-label={desk.bottomOpen ? "Collapse bottom dock" : "Expand bottom dock"}
+          aria-expanded={desk.bottomOpen}
           onClick={() => desk.setBottomOpen((v) => !v)}
         >
           {desk.bottomOpen ? "▾" : "▴"}
@@ -96,13 +114,13 @@ export function BottomDock({ desk }: Props) {
       {desk.bottomOpen && (
         <div className="bottom-body">
           {desk.bottomTab === "notes" && (
-            <div
+            <textarea
               className="notes-editor"
-              contentEditable
-              suppressContentEditableWarning
-            >
-              Local scratch notes for this layout. Nothing syncs to a cloud.
-            </div>
+              style={{ width: "100%", resize: "vertical" }}
+              aria-label="Local scratch notes"
+              value={notes}
+              onChange={(e) => setNotes(e.target.value)}
+            />
           )}
 
           {desk.bottomTab === "replay" && (
@@ -118,6 +136,8 @@ export function BottomDock({ desk }: Props) {
                     type="button"
                     className="hdr-btn"
                     title="Step back"
+                    aria-label="Step back one bar"
+                    disabled={atStart || replayBarCount === 0}
                     onClick={() => {
                       desk.enableReplay();
                       desk.replayStep(-1);
@@ -128,6 +148,7 @@ export function BottomDock({ desk }: Props) {
                   <button
                     type="button"
                     className={`hdr-btn${replay.playing ? "" : " primary"}`}
+                    disabled={replayBarCount === 0}
                     onClick={() => {
                       desk.enableReplay();
                       desk.replayTogglePlay();
@@ -139,6 +160,8 @@ export function BottomDock({ desk }: Props) {
                     type="button"
                     className="hdr-btn"
                     title="Step forward"
+                    aria-label="Step forward one bar"
+                    disabled={(replay.enabled && atEnd) || replayBarCount === 0}
                     onClick={() => {
                       desk.enableReplay();
                       desk.replayStep(1);
@@ -153,8 +176,9 @@ export function BottomDock({ desk }: Props) {
                   )}
                 </div>
                 <div className="field">
-                  <label>Speed</label>
+                  <label htmlFor="lena-replay-speed">Speed</label>
                   <select
+                    id="lena-replay-speed"
                     value={String(replay.speed)}
                     onChange={(e) => desk.patchReplay({ speed: Number(e.target.value) })}
                   >
@@ -175,8 +199,9 @@ export function BottomDock({ desk }: Props) {
                 </label>
                 {replayBarCount > 1 && (
                   <div className="field" style={{ marginTop: 8 }}>
-                    <label>Scrubber</label>
+                    <label htmlFor="lena-replay-scrubber">Scrubber</label>
                     <input
+                      id="lena-replay-scrubber"
                       type="range"
                       min={0}
                       max={replayBarCount - 1}
@@ -233,11 +258,11 @@ export function BottomDock({ desk }: Props) {
                 <div style={{ display: "flex", gap: 8, flexWrap: "wrap", marginTop: 10 }}>
                   <button
                     type="button"
-                    className={`hdr-btn${desk.mockWsRunning ? " primary" : ""}`}
+                    className={`hdr-btn${mockWsRunning ? " primary" : ""}`}
                     onClick={toggleMockWs}
                     title="Local mock tick feeder — no real websocket"
                   >
-                    {desk.mockWsRunning ? "Stop mock WS" : "Start mock WS"}
+                    {mockWsRunning ? "Stop mock WS" : "Start mock WS"}
                   </button>
                   {desk.csvBars && (
                     <button type="button" className="hdr-btn" onClick={() => desk.clearCsvBars()}>

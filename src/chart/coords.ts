@@ -171,12 +171,18 @@ export function chartToScreen(
 
   let y = series.priceToCoordinate(p.price);
   if (y == null || !Number.isFinite(y)) {
-    // Extrapolate from visible price range via two probes
+    // Extrapolate from visible main-pane price range via two in-pane probes
     const el = chart.chartElement();
-    if (el && el.clientHeight > 0) {
+    if (el && el.clientHeight > 1) {
       const h = el.clientHeight;
+      const probeY = Math.max(1, Math.min(h - 1, Math.floor(h * 0.5)));
       const p0 = series.coordinateToPrice(0 as Coordinate);
-      const p1 = series.coordinateToPrice(h as Coordinate);
+      let p1 = series.coordinateToPrice(probeY as Coordinate);
+      let spanY = probeY;
+      if (p1 == null || !Number.isFinite(p1)) {
+        p1 = series.coordinateToPrice((h - 1) as Coordinate);
+        spanY = h - 1;
+      }
       if (
         p0 != null &&
         p1 != null &&
@@ -184,13 +190,31 @@ export function chartToScreen(
         Number.isFinite(p1) &&
         Math.abs(p0 - p1) > 1e-12
       ) {
-        y = (((p0 - p.price) / (p0 - p1)) * h) as Coordinate;
+        y = (((p0 - p.price) / (p0 - p1)) * spanY) as Coordinate;
       }
     }
   }
 
   if (x == null || y == null || !Number.isFinite(x) || !Number.isFinite(y)) return null;
   return { x: x as number, y: y as number };
+}
+
+function nearestBarForX(chart: IChartApi, x: number, bars: OhlcBar[]): OhlcBar | null {
+  if (!bars.length || !Number.isFinite(x)) return null;
+  const ts = chart.timeScale();
+  const time = ts.coordinateToTime(x);
+  if (time != null) {
+    const t = asUtc(time);
+    if (t != null) {
+      return nearestBarByTime(bars, clampTimeToBars(t as number, bars));
+    }
+  }
+  const logical = ts.coordinateToLogical(x);
+  if (logical != null && Number.isFinite(logical)) {
+    const idx = Math.max(0, Math.min(bars.length - 1, Math.round(logical as number)));
+    return bars[idx] ?? null;
+  }
+  return null;
 }
 
 function snapToBarStrong(
@@ -200,13 +224,7 @@ function snapToBarStrong(
   bars: OhlcBar[],
 ): ScreenPoint {
   if (!Number.isFinite(p.x) || !Number.isFinite(p.y)) return p;
-  const time = chart.timeScale().coordinateToTime(p.x);
-  if (time == null) return p;
-  const t = asUtc(time);
-  if (t == null) return p;
-  const clamped = clampTimeToBars(t as number, bars);
-
-  const best = nearestBarByTime(bars, clamped);
+  const best = nearestBarForX(chart, p.x, bars);
   if (!best) return p;
 
   const mapped = chartToScreen(
@@ -283,13 +301,7 @@ export function snapToBar(
 ): ScreenPoint {
   if (!Number.isFinite(strength) || strength <= 0 || !bars.length) return p;
   if (!Number.isFinite(p.x) || !Number.isFinite(p.y)) return p;
-  const time = chart.timeScale().coordinateToTime(p.x);
-  if (time == null) return p;
-  const t = asUtc(time);
-  if (t == null) return p;
-  const clamped = clampTimeToBars(t as number, bars);
-
-  const best = nearestBarByTime(bars, clamped);
+  const best = nearestBarForX(chart, p.x, bars);
   if (!best) return p;
 
   const mapped = chartToScreen(

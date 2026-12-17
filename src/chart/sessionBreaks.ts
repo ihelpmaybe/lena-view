@@ -4,9 +4,10 @@ import type { Bar } from "../data/ohlc";
 /** Equal-width bars on the time scale (session breaks off). */
 export function compressBarTimes(bars: Bar[], stepSec: number): Bar[] {
   if (!bars.length) return bars;
-  const step = stepSec > 0 ? stepSec : 1;
+  const step = Number.isFinite(stepSec) && stepSec > 0 ? stepSec : 1;
   const t0 = bars[0].time;
-  return bars.map((b, i) => ({ ...b, time: (t0 + i * step) as UTCTimestamp }));
+  if (!Number.isFinite(t0 as number)) return bars;
+  return bars.map((b, i) => ({ ...b, time: ((t0 as number) + i * step) as UTCTimestamp }));
 }
 
 /**
@@ -14,9 +15,11 @@ export function compressBarTimes(bars: Bar[], stepSec: number): Bar[] {
  * Used when session breaks are on (TradingView-style gaps).
  */
 export function expandSessionBarTimes(bars: Bar[], stepSec: number): Bar[] {
-  if (bars.length < 2 || stepSec <= 0) return bars;
+  if (bars.length < 2 || !Number.isFinite(stepSec) || stepSec <= 0) return bars;
+  const t0 = bars[0].time;
+  if (!Number.isFinite(t0 as number)) return bars;
   const out: Bar[] = [];
-  let clock = bars[0].time;
+  let clock = t0;
   out.push({ ...bars[0], time: clock });
   const overnightPad =
     stepSec < 86_400 ? Math.min(16 * 3600, Math.max(stepSec * 8, 3600)) : 0;
@@ -24,15 +27,17 @@ export function expandSessionBarTimes(bars: Bar[], stepSec: number): Bar[] {
   for (let i = 1; i < bars.length; i++) {
     const prevSrc = bars[i - 1].time;
     const src = bars[i].time;
-    const feedGap = src - prevSrc;
-    let delta = feedGap > stepSec * 1.5 ? feedGap : stepSec;
+    const feedGap = (src as number) - (prevSrc as number);
+    let delta = Number.isFinite(feedGap) && feedGap > stepSec * 1.5 ? feedGap : stepSec;
     if (
       overnightPad > 0 &&
-      Math.floor(src / 86_400) > Math.floor(prevSrc / 86_400)
+      Number.isFinite(src as number) &&
+      Number.isFinite(prevSrc as number) &&
+      Math.floor((src as number) / 86_400) > Math.floor((prevSrc as number) / 86_400)
     ) {
       delta += overnightPad;
     }
-    clock = (clock + delta) as UTCTimestamp;
+    clock = ((clock as number) + delta) as UTCTimestamp;
     out.push({ ...bars[i], time: clock });
   }
   return out;

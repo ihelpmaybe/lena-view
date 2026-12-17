@@ -1,30 +1,43 @@
 /* —— Object tree, legend badges, status helpers, and about/legal panels —— */
-.tree-toolbar,
-.tree-template-row,
-.tree-kind-actions {
-  display: flex;
-  flex-wrap: wrap;
+.tree-toolbar {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
   gap: 6px;
   padding: 6px 12px;
   border-bottom: 1px solid var(--lena-border-soft);
 }
 
+.tree-template-row,
+.tree-kind-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  padding: 6px 12px;
+  border-bottom: 1px solid var(--lena-border-soft);
+}
+
+.tree-head-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  justify-content: flex-end;
+}
+
 .tree-filter {
-  flex: 1 1 120px;
+  width: 100%;
   min-width: 0;
   background: var(--lena-pane);
-  border: 1px solid var(--lena-border-soft);
+  border: 1px solid var(--lena-border);
   color: var(--lena-text);
   border-radius: 4px;
   padding: 4px 8px;
-  font-size: 12px;
+  font-size: 11px;
 }
 
 .tree-kind-filter {
-  flex: 0 1 auto;
-  max-width: 100%;
+  max-width: 132px;
   background: var(--lena-pane);
-  border: 1px solid var(--lena-border-soft);
+  border: 1px solid var(--lena-border);
   color: var(--lena-text);
   border-radius: 4px;
   padding: 4px 6px;

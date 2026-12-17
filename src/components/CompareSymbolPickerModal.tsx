@@ -1,4 +1,4 @@
-import { useCallback, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { filterWatchlist } from "../feeds/symbolCatalog";
 import { fmtPrice } from "../lib/format";
 import { symbolColor } from "../lib/symbolColor";
@@ -16,11 +16,25 @@ export function CompareSymbolPickerModal({ desk }: Props) {
   const { backdropProps, dialogProps } = useModalDialog(close);
 
   const [q, setQ] = useState("");
+  const [activeIndex, setActiveIndex] = useState(0);
+  const rowRefs = useRef<(HTMLDivElement | null)[]>([]);
   const rows = useMemo(
     () =>
       filterWatchlist(desk.watchlist, q).filter((w) => w.symbol !== desk.symbol.symbol),
     [q, desk.watchlist, desk.symbol.symbol],
   );
+
+  useEffect(() => {
+    setActiveIndex(0);
+  }, [q]);
+
+  const clampedIndex = rows.length ? Math.min(activeIndex, rows.length - 1) : -1;
+
+  useEffect(() => {
+    if (clampedIndex >= 0) {
+      rowRefs.current[clampedIndex]?.scrollIntoView({ block: "nearest" });
+    }
+  }, [clampedIndex]);
 
   return (
     <div className="backdrop" {...backdropProps}>
@@ -42,13 +56,22 @@ export function CompareSymbolPickerModal({ desk }: Props) {
           <input
             autoFocus
             placeholder="Search symbol"
+            aria-label="Search compare symbol"
             maxLength={64}
             value={q}
             onChange={(e) => setQ(e.target.value)}
             onKeyDown={(e) => {
-              if (e.key === "Enter" && rows.length === 1) {
+              if (!rows.length) return;
+              if (e.key === "ArrowDown") {
                 e.preventDefault();
-                desk.toggleCompareSymbol(rows[0]!.symbol);
+                setActiveIndex((i) => (i + 1) % rows.length);
+              } else if (e.key === "ArrowUp") {
+                e.preventDefault();
+                setActiveIndex((i) => (i - 1 + rows.length) % rows.length);
+              } else if (e.key === "Enter") {
+                e.preventDefault();
+                const target = rows[clampedIndex] ?? rows[0];
+                if (target) desk.toggleCompareSymbol(target.symbol);
               }
             }}
           />
@@ -57,15 +80,21 @@ export function CompareSymbolPickerModal({ desk }: Props) {
           {!rows.length ? (
             <div className="tree-empty">No matching symbols</div>
           ) : (
-            <div className="watch-grid">
-              {rows.map((w) => {
+            <div className="watch-grid" role="listbox" aria-label="Compare symbols">
+              {rows.map((w, idx) => {
                 const active = desk.compare.includes(w.symbol);
+                const focused = idx === clampedIndex;
                 return (
                   <div
                     key={w.symbol}
-                    className={`watch-row${active ? " active" : ""}`}
+                    ref={(el) => {
+                      rowRefs.current[idx] = el;
+                    }}
+                    className={`watch-row${active || focused ? " active" : ""}`}
                     onClick={() => desk.toggleCompareSymbol(w.symbol)}
-                    role="button"
+                    onMouseEnter={() => setActiveIndex(idx)}
+                    role="option"
+                    aria-selected={active}
                     tabIndex={0}
                     onKeyDown={(e) => {
                       if (e.key === "Enter" || e.key === " ") {

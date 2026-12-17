@@ -171,6 +171,8 @@ function pointInQuad(p: ScreenPoint, q: ScreenPoint[]): boolean {
   if (q.length < 4) return false;
   const sign = (p1: ScreenPoint, p2: ScreenPoint, p3: ScreenPoint) =>
     (p1.x - p3.x) * (p2.y - p3.y) - (p2.x - p3.x) * (p1.y - p3.y);
+  const area2 = Math.abs(sign(q[0], q[1], q[2])) + Math.abs(sign(q[0], q[2], q[3]));
+  if (area2 < 1e-6) return false;
   const d1 = sign(p, q[0], q[1]);
   const d2 = sign(p, q[1], q[2]);
   const d3 = sign(p, q[2], q[3]);
@@ -187,6 +189,9 @@ export function hitTestRotatedRect(
   pad: number,
 ): boolean {
   const safePad = Number.isFinite(pad) ? Math.max(0, pad) : 0;
+  if (Math.hypot(b.x - a.x, b.y - a.y) < 1e-6) {
+    return distSqToSegment(p, a, b) <= safePad * safePad;
+  }
   const corners = rotatedRectCorners(a, b);
   const inflated = corners.map((c, i) => {
     const prev = corners[(i + 3) % 4]!;

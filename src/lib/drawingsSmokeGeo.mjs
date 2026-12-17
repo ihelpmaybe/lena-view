@@ -234,14 +234,47 @@ export function runDrawingGeoSmokes() {
     b: { time: i + 1, price: i },
     color: "#fff",
   }));
+  many.push({
+    id: "vfar",
+    kind: "vert",
+    a: { time: 300, price: 10 },
+    b: { time: 300, price: 20 },
+    color: "#fff",
+  });
   assert.equal(
     pickDrawingAt(many, 55, 110, (d) => {
+      if (d.id === "vfar") return { a: { x: 420, y: 10 }, b: { x: 420, y: 20 } };
       const n = Number(d.id.slice(1));
       const y = n * 30 + 50;
       return { a: { x: 0, y }, b: { x: 200, y } };
     }),
     "m2",
   );
+  assert.equal(
+    pickDrawingAt(many, 420, 480, (d) => {
+      if (d.id === "vfar") return { a: { x: 420, y: 10 }, b: { x: 420, y: 20 } };
+      const n = Number(d.id.slice(1));
+      const y = n * 30 + 50;
+      return { a: { x: 0, y }, b: { x: 200, y } };
+    }),
+    "vfar",
+  );
+  assert.equal(
+    pickDrawingAt(
+      [{ ...sample[1], hidden: true }, sample[0]],
+      50,
+      48,
+      (d) =>
+        d.id === "b"
+          ? { a: { x: 0, y: 50 }, b: { x: 100, y: 50 } }
+          : { a: { x: 0, y: 0 }, b: { x: 10, y: 10 } },
+    ),
+    null,
+  );
+  assert.equal(hitTestDrawing("triangle", { x: 50, y: 50 }, { x: 50, y: 50 }, 500, 500), false);
+  assert.equal(hitTestDrawing("triangle", { x: 50, y: 50 }, { x: 50, y: 50 }, 52, 52), true);
+  assert.equal(hitTestDrawing("rotatedRect", { x: 50, y: 50 }, { x: 50, y: 50 }, 500, 500), false);
+  assert.equal(hitTestDrawing("rotatedRect", { x: 50, y: 50 }, { x: 50, y: 50 }, 52, 52), true);
 
   assert.equal(parsePositionMeta(undefined).r, 1);
   assert.equal(parsePositionMeta("@lena:pos:r=2.5").r, 2.5);

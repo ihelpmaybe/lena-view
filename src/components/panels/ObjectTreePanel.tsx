@@ -1,5 +1,5 @@
 ﻿import { DrawingPropertiesPanel } from "../DrawingPropertiesPanel";
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { drawingLabel } from "../../lib/drawings";
 import type { DrawingKind } from "../../chart/types";
 import {
@@ -7,30 +7,35 @@ import {
   removeDrawingTemplate,
   templateFromDrawing,
 } from "../../lib/drawingTemplates";
-import {
-  clampPositionR,
-  encodePositionMeta,
-  parsePositionMeta,
-  POSITION_R_MAX,
-  POSITION_R_MIN,
-} from "../../lib/positionTools";
-import {
-  clampStrokeOpacity,
-  clampStrokeWidth,
-  encodeFreehandStroke,
-  parseFreehandStroke,
-} from "../../lib/freehandStroke";
 import { safeStorageRead, safeStorageWrite } from "../../hooks/deskTypes";
 import type { DeskState } from "../../hooks/useDeskState";
+import { ObjectTreeDrawingExtras } from "./ObjectTreeDrawingExtras";
 
 type Props = { desk: DeskState };
 
 export function ObjectTreePanel({ desk }: Props) {
   const [filter, setFilter] = useState("");
   const [kindFilter, setKindFilter] = useState<DrawingKind | "all">("all");
+  const [clipNote, setClipNote] = useState<string | null>(null);
+  const clipTimerRef = useRef<number | null>(null);
   const [templates, setTemplates] = useState(() =>
     safeStorageRead(() => listDrawingTemplates(), []),
   );
+
+  useEffect(() => {
+    return () => {
+      if (clipTimerRef.current != null) window.clearTimeout(clipTimerRef.current);
+    };
+  }, []);
+
+  const flashClip = (msg: string) => {
+    setClipNote(msg);
+    if (clipTimerRef.current != null) window.clearTimeout(clipTimerRef.current);
+    clipTimerRef.current = window.setTimeout(() => {
+      clipTimerRef.current = null;
+      setClipNote(null);
+    }, 3000);
+  };
 
   const drawingKinds = useMemo(() => {
     const kinds = new Set(desk.drawings.map((d) => d.kind));
@@ -51,6 +56,10 @@ export function ObjectTreePanel({ desk }: Props) {
   }, [desk.drawings, filter, effectiveKindFilter]);
 
   const selected = desk.drawings.find((d) => d.id === desk.selectedDrawing);
+  const selectedLocked = Boolean(selected && (desk.lockDrawings || selected.locked));
+  const hasUnlockedDrawings =
+    !desk.lockDrawings && desk.drawings.some((d) => !d.locked);
+  const hasLockedState = desk.lockDrawings || desk.drawings.some((d) => d.locked);
 
   const refreshTemplates = () =>
     setTemplates(safeStorageRead(() => listDrawingTemplates(), []));
@@ -60,13 +69,29 @@ export function ObjectTreePanel({ desk }: Props) {
       <div className="watch-head">
         <span>Sources & drawings</span>
         <span className="tree-head-actions">
-          <button type="button" className="hdr-btn" onClick={() => desk.setAllDrawingsLocked(true)}>
+          <button
+            type="button"
+            className="hdr-btn"
+            disabled={!desk.drawings.length && desk.lockDrawings}
+            onClick={() => desk.setAllDrawingsLocked(true)}
+          >
             Lock all
           </button>
-          <button type="button" className="hdr-btn" onClick={() => desk.setAllDrawingsLocked(false)}>
+          <button
+            type="button"
+            className="hdr-btn"
+            disabled={!hasLockedState}
+            onClick={() => desk.setAllDrawingsLocked(false)}
+          >
             Unlock all
           </button>
-          <button type="button" className="hdr-btn" onClick={() => desk.clearDrawings()}>
+          <button
+            type="button"
+            className="hdr-btn"
+            disabled={!hasUnlockedDrawings}
+            title={hasUnlockedDrawings ? "Clear unlocked drawings" : "No unlocked drawings to clear"}
+            onClick={() => desk.clearDrawings()}
+          >
             Clear
           </button>
         </span>
@@ -184,7 +209,14 @@ export function ObjectTreePanel({ desk }: Props) {
           className="hdr-btn"
           disabled={!desk.drawings.length}
           title="Copy drawings JSON to clipboard"
-          onClick={() => void desk.exportDrawingsClipboard().catch(() => undefined)}
+          onClick={() => {
+            void desk
+              .exportDrawingsClipboard()
+              .then(() => flashClip(`Copied ${desk.drawings.length} drawing(s).`))
+              .catch((e: unknown) =>
+                flashClip(e instanceof Error ? e.message : "Clipboard copy failed."),
+              );
+          }}
         >
           Copy JSON
         </button>
@@ -192,124 +224,56 @@ export function ObjectTreePanel({ desk }: Props) {
           type="button"
           className="hdr-btn"
           title="Paste drawings JSON from clipboard"
-          onClick={() => void desk.importDrawingsClipboard().catch(() => undefined)}
+          onClick={() => {
+            void desk
+              .importDrawingsClipboard()
+              .then((count) =>
+                flashClip(count ? `Pasted ${count} drawing(s).` : "No drawings found in clipboard."),
+              )
+              .catch((e: unknown) =>
+                flashClip(e instanceof Error ? e.message : "Clipboard paste failed."),
+              );
+          }}
         >
           Paste JSON
         </button>
       </div>
+      {clipNote && (
+        <div role="status" aria-live="polite" style={{ fontSize: 11, color: "var(--lena-muted)" }}>
+          {clipNote}
+        </div>
+      )}
 
       {selected && <DrawingPropertiesPanel desk={desk} drawing={selected} />}
 
       <div className="tree-group">
         <div className="tree-label">{desk.symbol.symbol}</div>
+        {!desk.indicators.length && <div className="tree-empty">No indicators active</div>}
         {desk.indicators.map((ind) => (
           <div key={ind.id} className={`tree-row${ind.visible === false ? " dim" : ""}`}>
             <button
               type="button"
               className="tree-eye"
               title={ind.visible === false ? "Show" : "Hide"}
+              aria-label={ind.visible === false ? `Show ${ind.name}` : `Hide ${ind.name}`}
               onClick={() => desk.toggleIndicatorVisible(ind.id)}
             >
               {ind.visible === false ? "○" : "●"}
             </button>
             <span>{ind.name}</span>
-            <button type="button" title="Remove" onClick={() => desk.removeIndicator(ind.id)}>
+            <button
+              type="button"
+              title={`Remove ${ind.name}`}
+              aria-label={`Remove ${ind.name}`}
+              onClick={() => desk.removeIndicator(ind.id)}
+            >
               ×
             </button>
           </div>
         ))}
       </div>
-      {selected && (selected.kind === "long" || selected.kind === "short") && (
-        <div className="tree-group">
-          <div className="tree-label">Risk / reward</div>
-          <label className="tree-row" style={{ gap: 8 }}>
-            <span className="tree-drawing-label">R multiple</span>
-            <input
-              type="number"
-              className="tree-filter"
-              style={{ width: 72 }}
-              min={POSITION_R_MIN}
-              max={POSITION_R_MAX}
-              step={0.25}
-              value={parsePositionMeta(selected.text).r}
-              aria-label="Position R multiple"
-              onChange={(e) => {
-                const raw = e.target.value.trim();
-                if (!raw) return;
-                const val = Number(raw);
-                if (!Number.isFinite(val)) return;
-                const meta = parsePositionMeta(selected.text);
-                const next = encodePositionMeta({
-                  ...meta,
-                  r: clampPositionR(val),
-                });
-                desk.updateDrawing(selected.id, { text: next });
-              }}
-            />
-          </label>
-        </div>
-      )}
-
-      {selected && selected.kind === "highlight" && (
-        <div className="tree-group">
-          <div className="tree-label">Stroke</div>
-          {(() => {
-            const stroke = parseFreehandStroke(selected.text);
-            const patch = (width: number, opacity: number) => {
-              desk.updateDrawing(selected.id, {
-                text: encodeFreehandStroke({
-                  kind: stroke.kind,
-                  width,
-                  opacity,
-                }),
-              });
-            };
-            return (
-              <>
-                <label className="tree-row" style={{ gap: 8 }}>
-                  <span className="tree-drawing-label">Width</span>
-                  <input
-                    type="number"
-                    className="tree-filter"
-                    style={{ width: 72 }}
-                    min={1}
-                    max={48}
-                    step={0.5}
-                    value={stroke.width}
-                    aria-label="Brush stroke width"
-                    onChange={(e) => {
-                      const raw = e.target.value.trim();
-                      if (!raw) return;
-                      const val = Number(raw);
-                      if (!Number.isFinite(val)) return;
-                      patch(clampStrokeWidth(val), stroke.opacity);
-                    }}
-                  />
-                </label>
-                <label className="tree-row" style={{ gap: 8 }}>
-                  <span className="tree-drawing-label">Opacity</span>
-                  <input
-                    type="number"
-                    className="tree-filter"
-                    style={{ width: 72 }}
-                    min={0.05}
-                    max={1}
-                    step={0.05}
-                    value={stroke.opacity}
-                    aria-label="Brush stroke opacity"
-                    onChange={(e) => {
-                      const raw = e.target.value.trim();
-                      if (!raw) return;
-                      const val = Number(raw);
-                      if (!Number.isFinite(val)) return;
-                      patch(stroke.width, clampStrokeOpacity(val));
-                    }}
-                  />
-                </label>
-              </>
-            );
-          })()}
-        </div>
+      {selected && (
+        <ObjectTreeDrawingExtras desk={desk} selected={selected} locked={selectedLocked} />
       )}
 
       <div className="tree-group">
@@ -321,61 +285,69 @@ export function ObjectTreePanel({ desk }: Props) {
             {desk.drawings.length ? "No drawings match filter" : "No drawings on this chart"}
           </div>
         )}
-        {filteredDrawings.map((d) => (
-          <div
-            key={d.id}
-            className={`tree-row${desk.selectedDrawing === d.id ? " active" : ""}${d.hidden ? " dim" : ""}${d.locked ? " is-locked" : ""}`}
-            onClick={() => desk.setSelectedDrawing(d.id)}
-            onKeyDown={(e) => {
-              if (e.target !== e.currentTarget) return;
-              if (e.key === "Enter" || e.key === " ") {
-                e.preventDefault();
-                desk.setSelectedDrawing(d.id);
-              } else if (e.key === "Delete") {
-                e.preventDefault();
-                desk.removeDrawing(d.id);
-              }
-            }}
-            role="button"
-            tabIndex={0}
-          >
-            <button
-              type="button"
-              className="tree-eye"
-              title={d.hidden ? "Show" : "Hide"}
-              onClick={(e) => {
-                e.stopPropagation();
-                desk.toggleDrawingHidden(d.id);
+        {filteredDrawings.map((d) => {
+          const isLocked = desk.lockDrawings || Boolean(d.locked);
+          const label = drawingLabel(d.kind, d.text);
+          return (
+            <div
+              key={d.id}
+              className={`tree-row${desk.selectedDrawing === d.id ? " active" : ""}${d.hidden ? " dim" : ""}${d.locked ? " is-locked" : ""}`}
+              onClick={() => desk.setSelectedDrawing(d.id)}
+              onKeyDown={(e) => {
+                if (e.target !== e.currentTarget) return;
+                if (e.key === "Enter" || e.key === " ") {
+                  e.preventDefault();
+                  desk.setSelectedDrawing(d.id);
+                } else if (e.key === "Delete" && !isLocked) {
+                  e.preventDefault();
+                  desk.removeDrawing(d.id);
+                }
               }}
+              role="button"
+              tabIndex={0}
             >
-              {d.hidden ? "○" : "●"}
-            </button>
-            <button
-              type="button"
-              className="tree-lock"
-              title={d.locked ? "Unlock" : "Lock"}
-              onClick={(e) => {
-                e.stopPropagation();
-                desk.toggleDrawingLocked(d.id);
-              }}
-            >
-              {d.locked ? "L" : "l"}
-            </button>
-            <span className="tree-drawing-label">
-              {drawingLabel(d.kind, d.text)} @{" "}
-              {Number.isFinite(d.a?.price) ? d.a.price.toPrecision(4) : "—"}
-            </span>
-            <button
-              type="button"
-              onClick={(e) => {
-                e.stopPropagation();
-                desk.removeDrawing(d.id);
-              }}
-            >
-              ×
-            </button>
-          </div>
-        ))}
+              <button
+                type="button"
+                className="tree-eye"
+                title={d.hidden ? "Show" : "Hide"}
+                aria-label={d.hidden ? `Show ${label}` : `Hide ${label}`}
+                onClick={(e) => {
+                  e.stopPropagation();
+                  desk.toggleDrawingHidden(d.id);
+                }}
+              >
+                {d.hidden ? "○" : "●"}
+              </button>
+              <button
+                type="button"
+                className="tree-lock"
+                title={d.locked ? "Unlock" : "Lock"}
+                aria-label={d.locked ? `Unlock ${label}` : `Lock ${label}`}
+                onClick={(e) => {
+                  e.stopPropagation();
+                  desk.toggleDrawingLocked(d.id);
+                }}
+              >
+                {d.locked ? "L" : "l"}
+              </button>
+              <span className="tree-drawing-label">
+                {label} @ {Number.isFinite(d.a?.price) ? d.a.price.toPrecision(4) : "—"}
+              </span>
+              <button
+                type="button"
+                disabled={isLocked}
+                title={isLocked ? "Unlock drawing to remove" : `Remove ${label}`}
+                aria-label={isLocked ? `Locked ${label}` : `Remove ${label}`}
+                onClick={(e) => {
+                  e.stopPropagation();
+                  if (!isLocked) desk.removeDrawing(d.id);
+                }}
+              >
+                ×
+              </button>
+            </div>
+          );
+        })}
       </div>
     </div>
   );

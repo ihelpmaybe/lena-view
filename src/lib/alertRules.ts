@@ -34,9 +34,9 @@ export function evaluatePriceCross(rule: PriceCrossRule, bars: Bar[]): boolean {
   if (!pair) return false;
   const [prev, cur] = pair;
   if (rule.type === "price_cross_above") {
-    return prev < rule.level && cur >= rule.level;
+    return prev <= rule.level && cur > rule.level;
   }
-  return prev > rule.level && cur <= rule.level;
+  return prev >= rule.level && cur < rule.level;
 }
 
 export function evaluateIndicatorCross(rule: IndicatorCrossRule, bars: Bar[]): boolean {
@@ -49,9 +49,9 @@ export function evaluateIndicatorCross(rule: IndicatorCrossRule, bars: Bar[]): b
   const cur = line[line.length - 1]!.value;
   if (!Number.isFinite(prev) || !Number.isFinite(cur)) return false;
   if (rule.type === "rsi_cross_above") {
-    return prev < rule.level && cur >= rule.level;
+    return prev <= rule.level && cur > rule.level;
   }
-  return prev > rule.level && cur <= rule.level;
+  return prev >= rule.level && cur < rule.level;
 }
 
 export function evaluateAlertRule(rule: AlertRule, ctx: AlertEvalContext): boolean {

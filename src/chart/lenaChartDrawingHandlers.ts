@@ -21,12 +21,45 @@ import {
 } from "../lib/patternTools";
 import { encodeChannelVariant, regressionLineChartPoints } from "../lib/channelTools";
 import { readVolHeightRatio, saveVolPaneHeightRatio } from "./volumePane";
-import { colorForDrawingKind, variantTextForTool } from "./lenaChartHints";
 import type {
   DraftScreenState,
   LenaChartRefs,
   PendingDrawing,
 } from "./lenaChartTypes";
+
+const TOOL_VARIANTS: Record<string, string> = {
+  disjoint: "lena-channel:disjoint",
+  flatTop: "lena-channel:flatTop",
+  regres: "lena-channel:regres",
+  schiff: "lena-pitchfork:schiff",
+  modifiedSchiff: "lena-pitchfork:modifiedSchiff",
+  insidePitchfork: "lena-pitchfork:inside",
+  pitchfork: "lena-pitchfork:andrews",
+  fibTrendTime: "lena-fibtime:trendBased",
+};
+
+export function colorForDrawingKind(
+  kind: Drawing["kind"],
+  placementColor?: string | null,
+): string {
+  if (placementColor) return placementColor;
+  if (kind === "measure" || kind === "highlight" || kind === "pitchfan") return "#f0b90b";
+  if (kind === "long") return "#089981";
+  if (kind === "short") return "#f23645";
+  if (
+    kind === "fib" || kind === "fibExt" || kind === "fibChannel" ||
+    kind === "fibCircles" || kind === "fibSpeedArcs" || kind === "fibSpiral" || kind === "fibWedge"
+  ) {
+    return "#9e9e9e";
+  }
+  return "#7c4dff";
+}
+
+export function variantTextForTool(toolId: string): string | undefined {
+  return Object.prototype.hasOwnProperty.call(TOOL_VARIANTS, toolId)
+    ? TOOL_VARIANTS[toolId]
+    : undefined;
+}
 import {
   newDrawingId,
   type ChartPoint,
@@ -346,7 +379,11 @@ export function createPointerStrokeHandlers(
       refs.dragRef.current = null;
       const p = refs.propsRef.current;
       const cur = p.drawings;
-      if (p.onReplaceDrawings && JSON.stringify(drag.undoBase) !== JSON.stringify(cur)) {
+      if (
+        p.onReplaceDrawings &&
+        drag.undoBase !== cur &&
+        JSON.stringify(drag.undoBase) !== JSON.stringify(cur)
+      ) {
         p.onReplaceDrawings(cur, { undoBase: drag.undoBase });
       }
     }

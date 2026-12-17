@@ -1,11 +1,11 @@
-import type { BarFeed, FeedSymbolMeta } from "./types";
+import type { BarFeed, FeedSymbolMeta } from "./types.ts";
 
 export type BarFeedWithSymbols = BarFeed & { symbols?: FeedSymbolMeta[] };
 
-/** Attach a symbol catalog to a BarFeed without mutating the underlying feed reference. */
+/** Attach a deduplicated symbol catalog to a BarFeed without mutating the underlying feed reference. */
 export function withFeedSymbols(feed: BarFeed, symbols: FeedSymbolMeta[]): BarFeed {
   const out: BarFeedWithSymbols = (req) => feed(req);
-  out.symbols = symbols.map((s) => ({ ...s }));
+  out.symbols = mergeFeedSymbolCatalogs(symbols);
   return out;
 }
 

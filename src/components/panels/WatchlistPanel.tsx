@@ -17,13 +17,16 @@ export function WatchlistPanel({ desk }: Props) {
       </div>
       <p className="watch-drag-hint">Drag a row onto the chart to compare</p>
       <div className="watch-grid peer-layout">
+        {!rows.length && <div className="tree-empty">No symbols loaded</div>}
         {rows.map((w) => {
           const chg = Number.isFinite(w.changePct) ? w.changePct : 0;
           const up = chg >= 0;
+          const active = desk.symbol.symbol === w.symbol;
           return (
             <div
               key={w.symbol}
-              className={`watch-row${desk.symbol.symbol === w.symbol ? " active" : ""}`}
+              className={`watch-row${active ? " active" : ""}`}
+              aria-current={active ? "true" : undefined}
               draggable
               onDragStart={(e) => {
                 setCompareDragData(e.dataTransfer, w.symbol);

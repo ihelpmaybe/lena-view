@@ -1,5 +1,7 @@
 import type { Bar } from "../data/ohlc";
-import { bollinger, ichimoku, macd, rsi } from "./indicators.ts";
+import { bollinger } from "./indicatorsCore.ts";
+import { ichimoku } from "./indicatorsTrend.ts";
+import { macd, rsi } from "./indicatorsOscCore.ts";
 import type {
   IndicatorWorkerRequest,
   IndicatorWorkerResponse,

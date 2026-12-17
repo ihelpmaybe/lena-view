@@ -8,15 +8,42 @@ type ScaleSetters = {
   setLogScale: (v: boolean) => void;
 };
 
+function normSym(sym: string): string {
+  return sym.trim().toUpperCase();
+}
+
+function uniqueCompareSymbols(list: string[], mainSymbol: string): string[] {
+  const mainKey = normSym(mainSymbol);
+  const seen = new Set<string>();
+  const out: string[] = [];
+  for (const raw of list) {
+    const trimmed = raw.trim();
+    const key = trimmed.toUpperCase();
+    if (!key || key === mainKey || seen.has(key)) continue;
+    seen.add(key);
+    out.push(trimmed);
+  }
+  return out;
+}
+
 /**
- * Compare overlay symbol list with pure React 19 state updaters
- * and quota-safe localStorage persistence.
+ * Compare overlay symbol list with pure React 19 state updaters,
+ * duplicate/self-compare prevention, and quota-safe localStorage persistence.
  */
 export function useDeskCompare({ mainSymbol, setPctScale, setLogScale }: ScaleSetters) {
   const [compare, setCompareRaw] = useState<string[]>([]);
   const compareRef = useRef(compare);
   compareRef.current = compare;
   const persistDirtyRef = useRef(false);
+
+  // Drop mainSymbol from compare overlays if the user switches the chart onto it.
+  useEffect(() => {
+    const mainKey = normSym(mainSymbol);
+    setCompareRaw((prev) => {
+      const next = prev.filter((s) => normSym(s) !== mainKey);
+      return next.length === prev.length ? prev : next;
+    });
+  }, [mainSymbol]);
 
   useEffect(() => {
     if (!persistDirtyRef.current) return;
@@ -27,27 +54,30 @@ export function useDeskCompare({ mainSymbol, setPctScale, setLogScale }: ScaleSe
   const commitCompare = useCallback(
     (build: (prev: string[]) => string[]) => {
       persistDirtyRef.current = true;
-      setCompareRaw((prev) =>
-        safeStorageRead(() => sortCompareSymbols(mainSymbol, build(prev)), build(prev)),
-      );
+      setCompareRaw((prev) => {
+        const cleaned = uniqueCompareSymbols(build(prev), mainSymbol);
+        return safeStorageRead(() => sortCompareSymbols(mainSymbol, cleaned), cleaned);
+      });
     },
     [mainSymbol],
   );
 
   const setCompare = useCallback(
     (next: string[]) => {
-      commitCompare(() => next.filter((s) => s && s !== mainSymbol));
+      commitCompare(() => next);
     },
-    [commitCompare, mainSymbol],
+    [commitCompare],
   );
 
   const toggleCompareSymbol = useCallback(
     (sym: string) => {
-      if (!sym || sym === mainSymbol) return;
-      const wasOn = compareRef.current.includes(sym);
+      const trimmed = sym.trim();
+      const key = normSym(trimmed);
+      if (!key || key === normSym(mainSymbol)) return;
+      const wasOn = compareRef.current.some((x) => normSym(x) === key);
       commitCompare((prev) => {
-        const on = prev.includes(sym);
-        return on ? prev.filter((x) => x !== sym) : [...prev, sym];
+        const on = prev.some((x) => normSym(x) === key);
+        return on ? prev.filter((x) => normSym(x) !== key) : [...prev, trimmed];
       });
       if (!wasOn) {
         setPctScale(true);
@@ -59,16 +89,22 @@ export function useDeskCompare({ mainSymbol, setPctScale, setLogScale }: ScaleSe
 
   const removeCompareSymbol = useCallback(
     (sym: string) => {
-      commitCompare((prev) => prev.filter((x) => x !== sym));
+      const key = normSym(sym);
+      if (!key) return;
+      commitCompare((prev) => prev.filter((x) => normSym(x) !== key));
     },
     [commitCompare],
   );
 
   const addCompareSymbol = useCallback(
     (sym: string) => {
-      if (!sym || sym === mainSymbol) return;
-      if (compareRef.current.includes(sym)) return;
-      commitCompare((prev) => (prev.includes(sym) ? prev : [...prev, sym]));
+      const trimmed = sym.trim();
+      const key = normSym(trimmed);
+      if (!key || key === normSym(mainSymbol)) return;
+      if (compareRef.current.some((x) => normSym(x) === key)) return;
+      commitCompare((prev) =>
+        prev.some((x) => normSym(x) === key) ? prev : [...prev, trimmed],
+      );
       setPctScale(true);
       setLogScale(false);
     },
@@ -77,10 +113,10 @@ export function useDeskCompare({ mainSymbol, setPctScale, setLogScale }: ScaleSe
 
   const reorderCompareSymbols = useCallback(
     (fromSym: string, toSym: string) => {
-      if (fromSym === toSym) return;
+      if (normSym(fromSym) === normSym(toSym)) return;
       commitCompare((prev) => {
-        const from = prev.indexOf(fromSym);
-        const to = prev.indexOf(toSym);
+        const from = prev.findIndex((x) => normSym(x) === normSym(fromSym));
+        const to = prev.findIndex((x) => normSym(x) === normSym(toSym));
         if (from < 0 || to < 0) return prev;
         const next = [...prev];
         const [item] = next.splice(from, 1);

@@ -29,19 +29,23 @@ export function DetailsPanel({ desk }: Props) {
         </div>
         <div className="detail-cell">
           <label>Open</label>
-          <div>{fmtPrice(desk.ohlc.o || s.last)}</div>
+          <div>{fmtPrice(Number.isFinite(desk.ohlc.o) && desk.ohlc.o > 0 ? desk.ohlc.o : s.last)}</div>
         </div>
         <div className="detail-cell">
           <label>High</label>
-          <div>{fmtPrice(desk.ohlc.h || s.last)}</div>
+          <div>{fmtPrice(Number.isFinite(desk.ohlc.h) && desk.ohlc.h > 0 ? desk.ohlc.h : s.last)}</div>
         </div>
         <div className="detail-cell">
           <label>Low</label>
-          <div>{fmtPrice(desk.ohlc.l || s.last)}</div>
+          <div>{fmtPrice(Number.isFinite(desk.ohlc.l) && desk.ohlc.l > 0 ? desk.ohlc.l : s.last)}</div>
         </div>
         <div className="detail-cell">
           <label>Volume</label>
-          <div>{desk.ohlc.v ? desk.ohlc.v.toLocaleString() : "—"}</div>
+          <div>
+            {Number.isFinite(desk.ohlc.v) && desk.ohlc.v > 0
+              ? desk.ohlc.v.toLocaleString()
+              : "—"}
+          </div>
         </div>
         <div className="detail-cell">
           <label>Exchange</label>

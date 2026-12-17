@@ -61,12 +61,9 @@ export {
   toHeikinAshi,
   barsForInterval,
   seriesSeed,
-  INTERVAL_SECONDS,
-  listKnownIntervals,
 } from "./data/ohlc";
 export type { Bar, KnownInterval } from "./data/ohlc";
 export type { WatchItem, IntervalId, ChartStyleId } from "./data/markets";
-export { DRAW_TOOLS, LEFT_RAIL_PRIMARY, LEFT_RAIL_OPTIONS } from "./data/tools";
 export type { DrawToolId, ToolDef } from "./data/tools";
 
 export {
@@ -75,30 +72,11 @@ export {
   createHttpBarFeed,
   createCachedHttpBarFeed,
   createSyntheticBarFeed,
-  createRecordedHttpBarFeed,
-  createPulseBarFeed,
-  createCsvBarFeed,
-  parseOhlcCsv,
-  createMockWebsocketTickFeeder,
-  createTickBarBucket,
-  bucketTicksIntoBars,
-  alignBarOpenTime,
   defaultBarFeed,
-  barsApiUrl,
-  normalizeHttpBody,
-  barsFromJson,
-  feedKey,
   filterBarsByRange,
-  barFeedRequestCacheKey,
-  HttpBarFeedMemoryCache,
-  parseCacheControlMaxAge,
-  fixtureBarsFor,
-  listFixtureKeys,
-  listFixtureSymbolMetas,
-  validateFixtureDocument,
   withFixtureFallback,
-  PULSE_BAR_FEED_STUB_NOTE,
 } from "./feeds";
+export { listFixtureKeys } from "./feeds/fixtureLoader";
 export type {
   BarFeed,
   BarFeedRequest,
@@ -127,7 +105,6 @@ export {
   feedMetaToWatchItem,
   filterWatchlist,
   getFeedSymbols,
-  mergeFeedSymbolCatalogs,
   watchlistFromFeed,
   watchlistToFeedMeta,
   withFeedSymbols,
@@ -137,14 +114,16 @@ export {
   anchoredVwap,
   bollinger,
   ema,
-  macd,
-  rsi,
   sma,
-  stochastic,
-  stochasticRsi,
   typicalPrice,
   vwap,
-} from "./lib/indicators";
+} from "./lib/indicatorsCore";
+export {
+  macd,
+  rsi,
+  stochastic,
+  stochasticRsi,
+} from "./lib/indicatorsOscCore";
 export {
   canTunePeriod,
   defaultPeriod,

@@ -1,20 +1,22 @@
 import { useEffect, useRef } from "react";
-import { AboutModal } from "./components/AboutModal";
-import { BottomDock } from "./components/BottomDock";
 import { ChartStage } from "./components/ChartStage";
 import { HeaderBar } from "./components/HeaderBar";
-import { IndicatorModal } from "./components/IndicatorModal";
 import { LeftToolbar } from "./components/LeftToolbar";
 import { RightSidebar } from "./components/RightSidebar";
-import { SettingsModal } from "./components/SettingsModal";
 import { StatusBar } from "./components/StatusBar";
-import { CompareSymbolPickerModal } from "./components/CompareSymbolPickerModal";
-import { SymbolSearchModal } from "./components/SymbolSearchModal";
-import { ToolsCatalogModal } from "./components/ToolsCatalogModal";
 import { TopToolbar } from "./components/TopToolbar";
-import { TweetPasteModal } from "./components/TweetPasteModal";
-import { HotkeyHelpModal } from "./components/HotkeyHelpModal";
-import { GoToDateModal } from "./components/GoToDateModal";
+import {
+  AboutModal,
+  BottomDock,
+  CompareSymbolPickerModal,
+  GoToDateModal,
+  HotkeyHelpModal,
+  IndicatorModal,
+  SettingsModal,
+  SymbolSearchModal,
+  ToolsCatalogModal,
+  TweetPasteModal,
+} from "./components/lazyComponents";
 import { useDeskState, type DeskState } from "./hooks/useDeskState";
 import { useSeriesBars } from "./hooks/useSeriesBars";
 
@@ -52,6 +54,7 @@ export function App() {
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
+      if (e.defaultPrevented) return;
       const d = deskRef.current;
       const typing = isEditableTarget(e.target);
 
@@ -71,6 +74,10 @@ export function App() {
           d.setShowGoToDate(false);
           return;
         }
+        if (d.mobileLeftRailOpen) {
+          d.setMobileLeftRailOpen(false);
+          return;
+        }
         if (!typing) {
           d.setTool("cursor");
           d.setSelectedDrawing(null);
@@ -84,7 +91,7 @@ export function App() {
 
       if ((e.ctrlKey || e.metaKey) && key === "k") {
         e.preventDefault();
-        d.setShowSymbolSearch(true);
+        d.openSymbolSearch("main");
         return;
       }
 
@@ -146,7 +153,7 @@ export function App() {
         x: () => d.setTool("text"),
         m: () => d.setTool("measure"),
         a: () => d.setShowIndicatorMenu(true),
-        "/": () => d.setShowSymbolSearch(true),
+        "/": () => d.openSymbolSearch("main"),
       };
       const fn = map[key];
       if (fn) {
@@ -164,8 +171,13 @@ export function App() {
     >
       <HeaderBar
         layoutName={desk.layoutName}
-        onSearch={() => desk.setShowSymbolSearch(true)}
+        onSearch={() => desk.openSymbolSearch("main")}
         onAbout={() => desk.setShowAbout(true)}
+        onLayoutClick={() => {
+          desk.setShowIntervalMenu(false);
+          desk.setShowStyleMenu(false);
+          desk.setShowLayoutMenu((v) => !v);
+        }}
       />
       <TopToolbar desk={desk} />
 
@@ -176,6 +188,7 @@ export function App() {
             type="button"
             className="mobile-rail-toggle"
             aria-label={desk.mobileLeftRailOpen ? "Hide drawing tools" : "Show drawing tools"}
+            aria-expanded={desk.mobileLeftRailOpen}
             onClick={() => desk.setMobileLeftRailOpen((v) => !v)}
           >
             {desk.mobileLeftRailOpen ? "✕" : "⚒"}

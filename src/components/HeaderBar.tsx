@@ -6,9 +6,10 @@ type Props = {
   layoutName: string;
   onSearch: () => void;
   onAbout: () => void;
+  onLayoutClick?: () => void;
 };
 
-export function HeaderBar({ layoutName, onSearch, onAbout }: Props) {
+export function HeaderBar({ layoutName, onSearch, onAbout, onLayoutClick }: Props) {
   const [open, setOpen] = useState(false);
   const rootRef = useRef<HTMLDivElement | null>(null);
 
@@ -18,13 +19,16 @@ export function HeaderBar({ layoutName, onSearch, onAbout }: Props) {
       if (!rootRef.current?.contains(e.target as Node)) setOpen(false);
     };
     const onKey = (e: KeyboardEvent) => {
-      if (e.key === "Escape") setOpen(false);
+      if (e.key === "Escape") {
+        e.preventDefault();
+        setOpen(false);
+      }
     };
     document.addEventListener("mousedown", onDown);
-    window.addEventListener("keydown", onKey);
+    window.addEventListener("keydown", onKey, true);
     return () => {
       document.removeEventListener("mousedown", onDown);
-      window.removeEventListener("keydown", onKey);
+      window.removeEventListener("keydown", onKey, true);
     };
   }, [open]);
 
@@ -82,7 +86,13 @@ export function HeaderBar({ layoutName, onSearch, onAbout }: Props) {
       </div>
 
       <div className="lena-header-actions">
-        <button type="button" className="hdr-btn ghost" title={layoutName}>
+        <button
+          type="button"
+          className="hdr-btn ghost"
+          title={`Layout: ${layoutName}`}
+          aria-label={`Chart layout: ${layoutName}`}
+          onClick={onLayoutClick}
+        >
           {layoutName}
         </button>
         <span className="hdr-local" title="Local frontend — no account">

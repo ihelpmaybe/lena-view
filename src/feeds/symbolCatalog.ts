@@ -1,6 +1,6 @@
-import { WATCHLIST, type WatchItem } from "../data/markets";
-import type { BarFeed, FeedSymbolMeta } from "./types";
-import { getFeedSymbols } from "./feedSymbols";
+import { WATCHLIST, type WatchItem } from "../data/markets.ts";
+import type { BarFeed, FeedSymbolMeta } from "./types.ts";
+import { getFeedSymbols, mergeFeedSymbolCatalogs } from "./feedSymbols.ts";
 
 export function watchlistToFeedMeta(list: WatchItem[]): FeedSymbolMeta[] {
   return list.map((w) => ({
@@ -25,8 +25,8 @@ export function feedMetaToWatchItem(meta: FeedSymbolMeta): WatchItem {
       : (known?.changePct ?? 0);
   return {
     symbol,
-    name: meta.name ?? known?.name ?? symbol,
-    exchange: meta.exchange ?? known?.exchange ?? "—",
+    name: meta.name?.trim() || known?.name || symbol,
+    exchange: meta.exchange?.trim() || known?.exchange || "—",
     last,
     changePct,
   };
@@ -36,16 +36,17 @@ export function feedMetaToWatchItem(meta: FeedSymbolMeta): WatchItem {
 export function watchlistFromFeed(feed?: BarFeed): WatchItem[] {
   const meta = getFeedSymbols(feed);
   if (!meta?.length) return WATCHLIST;
-  return meta.map(feedMetaToWatchItem);
+  const deduped = mergeFeedSymbolCatalogs(meta);
+  return deduped.length ? deduped.map(feedMetaToWatchItem) : WATCHLIST;
 }
 
 export function filterWatchlist(rows: WatchItem[], query: string): WatchItem[] {
-  const s = query.trim().toLowerCase();
+  const s = (query ?? "").trim().toLowerCase();
   if (!s) return rows;
   return rows.filter(
     (w) =>
-      w.symbol.toLowerCase().includes(s) ||
-      w.name.toLowerCase().includes(s) ||
-      w.exchange.toLowerCase().includes(s),
+      (w.symbol ?? "").toLowerCase().includes(s) ||
+      (w.name ?? "").toLowerCase().includes(s) ||
+      (w.exchange ?? "").toLowerCase().includes(s),
   );
 }

@@ -89,7 +89,7 @@ export function ema(bars: Bar[], period: number): IndicatorPoint[] {
 
 export function bollinger(bars: Bar[], period = 20, mult = 2) {
   const p = toValidPeriod(period);
-  if (p == null || !Number.isFinite(mult) || bars.length < p) {
+  if (p == null || !Number.isFinite(mult) || mult < 0 || bars.length < p) {
     return {
       mid: [] as IndicatorPoint[],
       upper: [] as IndicatorPoint[],
@@ -103,6 +103,8 @@ export function bollinger(bars: Bar[], period = 20, mult = 2) {
 
   for (let i = p - 1; i < bars.length; i++) {
     let sum = 0;
+    let minC = Infinity;
+    let maxC = -Infinity;
     let valid = true;
     for (let j = i - p + 1; j <= i; j++) {
       const c = bars[j]!.close;
@@ -111,16 +113,22 @@ export function bollinger(bars: Bar[], period = 20, mult = 2) {
         break;
       }
       sum += c;
+      if (c < minC) minC = c;
+      if (c > maxC) maxC = c;
     }
     if (!valid) continue;
 
-    const mean = sum / p;
-    let variance = 0;
-    for (let j = i - p + 1; j <= i; j++) {
-      const d = bars[j]!.close - mean;
-      variance += d * d;
+    const flat = minC === maxC;
+    const mean = flat ? minC : sum / p;
+    let sd = 0;
+    if (!flat) {
+      let variance = 0;
+      for (let j = i - p + 1; j <= i; j++) {
+        const d = bars[j]!.close - mean;
+        variance += d * d;
+      }
+      sd = Math.sqrt(Math.max(0, variance / p));
     }
-    const sd = Math.sqrt(Math.max(0, variance / p));
     const t = bars[i]!.time;
     mid.push({ time: t, value: mean });
     upper.push({ time: t, value: mean + mult * sd });
@@ -207,7 +215,12 @@ export function keltner(bars: Bar[], period = 20, atrPeriod = 10, mult = 1.5) {
     upper: [] as IndicatorPoint[],
     lower: [] as IndicatorPoint[],
   };
-  if (toValidPeriod(period) == null || toValidPeriod(atrPeriod) == null || !Number.isFinite(mult)) {
+  if (
+    toValidPeriod(period) == null ||
+    toValidPeriod(atrPeriod) == null ||
+    !Number.isFinite(mult) ||
+    mult < 0
+  ) {
     return empty;
   }
   const mid = ema(bars, period);

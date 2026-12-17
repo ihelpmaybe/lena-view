@@ -1,152 +1,11 @@
 import type { Bar } from "../data/ohlc";
 import {
-  ema,
   medianPrice,
   sma,
   toValidPeriod,
   typicalPrice,
   type IndicatorPoint,
 } from "./indicatorsCore.ts";
-
-function rsiFromAvgs(avgGain: number, avgLoss: number): number {
-  if (avgLoss === 0) return avgGain === 0 ? 50 : 100;
-  return 100 - 100 / (1 + avgGain / avgLoss);
-}
-
-export function rsi(bars: Bar[], period = 14): IndicatorPoint[] {
-  const out: IndicatorPoint[] = [];
-  const p = toValidPeriod(period);
-  if (p == null || bars.length < p + 1) return out;
-
-  let avgGain = 0;
-  let avgLoss = 0;
-  for (let i = 1; i <= p; i++) {
-    const d = bars[i]!.close - bars[i - 1]!.close;
-    if (!Number.isFinite(d)) continue;
-    if (d >= 0) avgGain += d;
-    else avgLoss -= d;
-  }
-  avgGain /= p;
-  avgLoss /= p;
-  out.push({ time: bars[p]!.time, value: rsiFromAvgs(avgGain, avgLoss) });
-
-  for (let i = p + 1; i < bars.length; i++) {
-    const d = bars[i]!.close - bars[i - 1]!.close;
-    const gain = Number.isFinite(d) && d > 0 ? d : 0;
-    const loss = Number.isFinite(d) && d < 0 ? -d : 0;
-    avgGain = (avgGain * (p - 1) + gain) / p;
-    avgLoss = (avgLoss * (p - 1) + loss) / p;
-    out.push({ time: bars[i]!.time, value: rsiFromAvgs(avgGain, avgLoss) });
-  }
-  return out;
-}
-
-export function macd(bars: Bar[], fast = 12, slow = 26, signal = 9) {
-  const empty = {
-    macd: [] as IndicatorPoint[],
-    signal: [] as IndicatorPoint[],
-    hist: [] as { time: Bar["time"]; value: number; color: string }[],
-  };
-  const fp = toValidPeriod(fast);
-  const sp = toValidPeriod(slow);
-  const sigp = toValidPeriod(signal);
-  if (fp == null || sp == null || sigp == null) return empty;
-
-  const eFast = ema(bars, fp);
-  const eSlow = ema(bars, sp);
-  const byTime = new Map(eFast.map((x) => [x.time as number, x.value]));
-  const line: IndicatorPoint[] = [];
-  for (const s of eSlow) {
-    const f = byTime.get(s.time as number);
-    if (f == null || !Number.isFinite(f) || !Number.isFinite(s.value)) continue;
-    line.push({ time: s.time, value: f - s.value });
-  }
-  const fakeBars: Bar[] = line.map((x) => ({
-    time: x.time,
-    open: x.value,
-    high: x.value,
-    low: x.value,
-    close: x.value,
-    volume: 0,
-  }));
-  const sig = ema(fakeBars, sigp);
-  const sigMap = new Map(sig.map((x) => [x.time as number, x.value]));
-  const hist: { time: Bar["time"]; value: number; color: string }[] = [];
-  for (const m of line) {
-    const s = sigMap.get(m.time as number);
-    if (s == null) continue;
-    const v = m.value - s;
-    hist.push({
-      time: m.time,
-      value: v,
-      color: v >= 0 ? "rgba(8,153,129,0.55)" : "rgba(242,54,69,0.55)",
-    });
-  }
-  return { macd: line, signal: sig, hist };
-}
-
-/** Classic Stochastic: %K over highs/lows, %D = SMA of %K. */
-export function stochastic(bars: Bar[], kPeriod = 14, dPeriod = 3) {
-  const k: IndicatorPoint[] = [];
-  const d: IndicatorPoint[] = [];
-  const kp = toValidPeriod(kPeriod);
-  const dp = toValidPeriod(dPeriod);
-  if (kp == null || dp == null || bars.length < kp) return { k, d };
-
-  const kRaw: IndicatorPoint[] = [];
-  for (let i = kp - 1; i < bars.length; i++) {
-    let low = Infinity;
-    let high = -Infinity;
-    for (let j = i - kp + 1; j <= i; j++) {
-      const bj = bars[j]!;
-      if (Number.isFinite(bj.low)) low = Math.min(low, bj.low);
-      if (Number.isFinite(bj.high)) high = Math.max(high, bj.high);
-    }
-    const close = bars[i]!.close;
-    if (!Number.isFinite(low) || !Number.isFinite(high) || !Number.isFinite(close)) continue;
-    const range = high - low;
-    const v = range <= 0 ? 50 : (100 * (close - low)) / range;
-    kRaw.push({ time: bars[i]!.time, value: v });
-  }
-  k.push(...kRaw);
-
-  for (let i = dp - 1; i < kRaw.length; i++) {
-    let sum = 0;
-    for (let j = i - dp + 1; j <= i; j++) sum += kRaw[j]!.value;
-    d.push({ time: kRaw[i]!.time, value: sum / dp });
-  }
-  return { k, d };
-}
-
-/**
- * Stochastic RSI: stochastic oscillator applied to RSI (classic %K / %D pane).
- * `rsiPeriod` — RSI length; `stochPeriod` — lookback on RSI; `dPeriod` — %D SMA of %K.
- */
-export function stochasticRsi(
-  bars: Bar[],
-  rsiPeriod = 14,
-  stochPeriod = 14,
-  dPeriod = 3,
-) {
-  const rp = toValidPeriod(rsiPeriod);
-  const sp = toValidPeriod(stochPeriod);
-  const dp = toValidPeriod(dPeriod);
-  if (rp == null || sp == null || dp == null) {
-    return { k: [] as IndicatorPoint[], d: [] as IndicatorPoint[] };
-  }
-  const rsiLine = rsi(bars, rp);
-  if (rsiLine.length < sp) return { k: [] as IndicatorPoint[], d: [] as IndicatorPoint[] };
-
-  const fakeBars: Bar[] = rsiLine.map((x) => ({
-    time: x.time,
-    open: x.value,
-    high: x.value,
-    low: x.value,
-    close: x.value,
-    volume: 0,
-  }));
-  return stochastic(fakeBars, sp, dp);
-}
 
 /** Commodity Channel Index. */
 export function cci(bars: Bar[], period = 20): IndicatorPoint[] {
@@ -156,20 +15,30 @@ export function cci(bars: Bar[], period = 20): IndicatorPoint[] {
   const tp = bars.map(typicalPrice);
   for (let i = p - 1; i < bars.length; i++) {
     let sum = 0;
+    let minTp = Infinity;
+    let maxTp = -Infinity;
     let valid = true;
     for (let j = i - p + 1; j <= i; j++) {
-      if (!Number.isFinite(tp[j]!)) {
+      const v = tp[j]!;
+      if (!Number.isFinite(v)) {
         valid = false;
         break;
       }
-      sum += tp[j]!;
+      sum += v;
+      if (v < minTp) minTp = v;
+      if (v > maxTp) maxTp = v;
     }
     if (!valid) continue;
+    if (maxTp === minTp) {
+      out.push({ time: bars[i]!.time, value: 0 });
+      continue;
+    }
     const mean = sum / p;
     let devSum = 0;
     for (let j = i - p + 1; j <= i; j++) devSum += Math.abs(tp[j]! - mean);
     const md = devSum / p;
-    const v = md > 0 ? (tp[i]! - mean) / (0.015 * md) : 0;
+    const eps = Math.abs(mean) * 1e-12;
+    const v = md > eps ? (tp[i]! - mean) / (0.015 * md) : 0;
     out.push({ time: bars[i]!.time, value: v });
   }
   return out;
@@ -185,7 +54,7 @@ export function obv(bars: Bar[]): IndicatorPoint[] {
     const c = bars[i]!.close;
     const prev = bars[i - 1]!.close;
     const vol = bars[i]!.volume;
-    if (Number.isFinite(c) && Number.isFinite(prev) && Number.isFinite(vol)) {
+    if (Number.isFinite(c) && Number.isFinite(prev) && Number.isFinite(vol) && vol > 0) {
       if (c > prev) cum += vol;
       else if (c < prev) cum -= vol;
     }
@@ -203,10 +72,10 @@ export function awesomeOscillator(bars: Bar[]) {
   });
   const fast = sma(mpBars, 5);
   const slow = sma(mpBars, 34);
-  const slowMap = new Map(slow.map((x) => [x.time as number, x.value]));
+  const slowMap = new Map<Bar["time"], number>(slow.map((x) => [x.time, x.value]));
   const hist: { time: Bar["time"]; value: number; color: string }[] = [];
   for (const f of fast) {
-    const s = slowMap.get(f.time as number);
+    const s = slowMap.get(f.time);
     if (s == null) continue;
     const v = f.value - s;
     hist.push({
@@ -311,9 +180,17 @@ export function chaikinMoneyFlow(bars: Bar[], period = 20): IndicatorPoint[] {
   const out: IndicatorPoint[] = [];
   const p = toValidPeriod(period);
   if (p == null || bars.length < p) return out;
+  const validVol: number[] = [];
   const mfv = bars.map((b) => {
-    if (!Number.isFinite(b.high) || !Number.isFinite(b.low) || !Number.isFinite(b.close)) return 0;
-    if (!Number.isFinite(b.volume) || b.volume <= 0) return 0;
+    if (!Number.isFinite(b.high) || !Number.isFinite(b.low) || !Number.isFinite(b.close)) {
+      validVol.push(0);
+      return 0;
+    }
+    if (!Number.isFinite(b.volume) || b.volume <= 0) {
+      validVol.push(0);
+      return 0;
+    }
+    validVol.push(b.volume);
     const range = b.high - b.low;
     const clv = range <= 0 ? 0 : ((b.close - b.low) - (b.high - b.close)) / range;
     return clv * b.volume;
@@ -322,8 +199,8 @@ export function chaikinMoneyFlow(bars: Bar[], period = 20): IndicatorPoint[] {
     let sumMfv = 0;
     let sumVol = 0;
     for (let j = i - p + 1; j <= i; j++) {
-      const v = bars[j]!.volume;
-      if (Number.isFinite(v) && v > 0) {
+      const v = validVol[j]!;
+      if (v > 0) {
         sumMfv += mfv[j]!;
         sumVol += v;
       }
@@ -351,8 +228,13 @@ export function ultimateOscillator(bars: Bar[], p1 = 7, p2 = 14, p3 = 28): Indic
     const high = Math.max(b.high, prevClose);
     const bVal = b.close - low;
     const tVal = high - low;
-    bp.push(Number.isFinite(bVal) ? bVal : 0);
-    tr.push(Number.isFinite(tVal) && tVal > 0 ? tVal : 0);
+    if (Number.isFinite(tVal) && tVal > 0 && Number.isFinite(bVal)) {
+      bp.push(Math.max(0, Math.min(tVal, bVal)));
+      tr.push(tVal);
+    } else {
+      bp.push(0);
+      tr.push(0);
+    }
   }
   const sumRange = (arr: number[], end: number, period: number) => {
     let s = 0;

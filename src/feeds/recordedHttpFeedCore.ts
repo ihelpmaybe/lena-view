@@ -50,6 +50,7 @@ export function createRecordedHttpBarFeed(
     if (rec.status < 200 || rec.status >= 300) {
       throw new Error(`recorded status ${rec.status}`);
     }
+    if (rec.status === 204 || rec.status === 205) return [];
     const rows = normalizeHttpBody(rec.body);
     return filterBarsByRange(rows, req.from, req.to);
   };

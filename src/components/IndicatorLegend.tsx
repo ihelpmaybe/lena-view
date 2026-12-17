@@ -71,13 +71,16 @@ export function IndicatorLegend({
       if (!rootRef.current?.contains(t)) setEditId(null);
     };
     const onKey = (e: KeyboardEvent) => {
-      if (e.key === "Escape") setEditId(null);
+      if (e.key === "Escape") {
+        e.preventDefault();
+        setEditId(null);
+      }
     };
     document.addEventListener("mousedown", onDown);
-    window.addEventListener("keydown", onKey);
+    window.addEventListener("keydown", onKey, true);
     return () => {
       document.removeEventListener("mousedown", onDown);
-      window.removeEventListener("keydown", onKey);
+      window.removeEventListener("keydown", onKey, true);
     };
   }, [activeEditId]);
 
@@ -134,6 +137,7 @@ export function IndicatorLegend({
       </div>
 
       {compareSymbols.map((sym) => {
+        const cmpIdx = compareSymbols.indexOf(sym);
         const isDragging = dragCompare === sym;
         const isDrop =
           dropCompare === sym && dragCompare != null && dragCompare !== sym;
@@ -164,8 +168,18 @@ export function IndicatorLegend({
               <button
                 type="button"
                 className="legend-drag"
-                title="Drag to reorder compare"
+                title="Drag or use Up/Down arrows to reorder compare"
+                aria-label={`Reorder compare symbol ${sym}`}
                 draggable
+                onKeyDown={(e) => {
+                  if (e.key === "ArrowUp" && cmpIdx > 0) {
+                    e.preventDefault();
+                    onReorderCompare(sym, compareSymbols[cmpIdx - 1]!);
+                  } else if (e.key === "ArrowDown" && cmpIdx < compareSymbols.length - 1) {
+                    e.preventDefault();
+                    onReorderCompare(sym, compareSymbols[cmpIdx + 1]!);
+                  }
+                }}
                 onDragStart={(e) => {
                   setDragCompare(sym);
                   e.dataTransfer.effectAllowed = "move";
@@ -188,6 +202,7 @@ export function IndicatorLegend({
                 type="button"
                 className="legend-x"
                 title="Remove compare"
+                aria-label={`Remove compare symbol ${sym}`}
                 onClick={() => onRemoveCompare(sym)}
               >
                 ×
@@ -198,6 +213,7 @@ export function IndicatorLegend({
       })}
 
       {indicators.map((ind) => {
+        const idx = indicators.indexOf(ind);
         const hidden = ind.visible === false;
         const label = legendDisplayLabel(ind);
         const paramHint = legendParamHint(ind);
@@ -231,9 +247,20 @@ export function IndicatorLegend({
                 <button
                   type="button"
                   className="legend-drag"
-                  title="Drag to reorder"
+                  title="Drag or use Up/Down arrows to reorder"
+                  aria-label={`Reorder indicator ${label}`}
                   draggable
+                  onKeyDown={(e) => {
+                    if (e.key === "ArrowUp" && idx > 0) {
+                      e.preventDefault();
+                      onReorder(ind.id, indicators[idx - 1]!.id);
+                    } else if (e.key === "ArrowDown" && idx < indicators.length - 1) {
+                      e.preventDefault();
+                      onReorder(ind.id, indicators[idx + 1]!.id);
+                    }
+                  }}
                   onDragStart={(e) => {
+                    setEditId(null);
                     setDragId(ind.id);
                     e.dataTransfer.effectAllowed = "move";
                     e.dataTransfer.setData("text/plain", ind.id);
@@ -247,6 +274,8 @@ export function IndicatorLegend({
                 type="button"
                 className="legend-eye"
                 title={hidden ? "Show" : "Hide"}
+                aria-label={`${hidden ? "Show" : "Hide"} ${label}`}
+                aria-pressed={!hidden}
                 onClick={(e) => {
                   e.stopPropagation();
                   onToggleVisible(ind.id);
@@ -262,6 +291,8 @@ export function IndicatorLegend({
                   type="button"
                   className="legend-gear"
                   title="Settings"
+                  aria-label={`${label} settings`}
+                  aria-expanded={isEditing}
                   onClick={(e) => {
                     e.stopPropagation();
                     setEditId((id) => (id === ind.id ? null : ind.id));
@@ -274,6 +305,7 @@ export function IndicatorLegend({
                 type="button"
                 className="legend-x"
                 title="Remove"
+                aria-label={`Remove ${label}`}
                 onClick={(e) => {
                   e.stopPropagation();
                   onRemove(ind.id);

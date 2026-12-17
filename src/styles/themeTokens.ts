@@ -9,7 +9,7 @@ export const LENA_THEME_TOKENS = {
   bgElevated: "#2a2e39",
   ink: "#d1d4dc",
   inkMuted: "#787b86",
-  inkDim: "#50535e",
+  inkDim: "#6c707d",
   line: "#2a2e39",
   lineSoft: "rgba(255, 255, 255, 0.06)",
   accent: "#7c4dff",

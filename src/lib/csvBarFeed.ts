@@ -79,6 +79,7 @@ function parseTimeCell(raw: string): number | null {
 
 /** Parse OHLC CSV (header optional). Columns: time,open,high,low,close[,volume]. */
 export function parseOhlcCsv(text: string): CsvParseResult {
+  if (typeof text !== "string" || !text.trim()) return { bars: [], rowCount: 0, skipped: 0 };
   const cleanText = text.charCodeAt(0) === 0xfeff ? text.slice(1) : text;
   const lines = cleanText
     .split(/\r?\n/)
@@ -112,7 +113,7 @@ export function parseOhlcCsv(text: string): CsvParseResult {
       high: idx.high ?? 2,
       low: idx.low ?? 3,
       close: idx.close ?? 4,
-      volume: idx.volume ?? 5,
+      volume: idx.volume ?? -1,
     };
   }
 
@@ -125,7 +126,7 @@ export function parseOhlcCsv(text: string): CsvParseResult {
     const high = parseFiniteCell(cols[map.high]);
     const low = parseFiniteCell(cols[map.low]);
     const close = parseFiniteCell(cols[map.close]);
-    const rawVol = parseFiniteCell(cols[map.volume]);
+    const rawVol = map.volume >= 0 ? parseFiniteCell(cols[map.volume]) : null;
     if (
       t == null ||
       open == null ||
@@ -139,8 +140,8 @@ export function parseOhlcCsv(text: string): CsvParseResult {
     byTime.set(t, {
       time: t as UTCTimestamp,
       open,
-      high: Math.max(high, low),
-      low: Math.min(high, low),
+      high: Math.max(open, high, low, close),
+      low: Math.min(open, high, low, close),
       close,
       volume: rawVol != null && rawVol >= 0 ? rawVol : 0,
     });

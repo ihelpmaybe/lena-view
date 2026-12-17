@@ -28,7 +28,7 @@ function sanitizeTweetUrl(rawUrl: string | null): string | undefined {
 }
 
 function sanitizeSnippet(rawSnippet: string): string {
-  const cleaned = rawSnippet.replace(/[\u0000-\u001f\u007f]/g, " ").trim();
+  const cleaned = rawSnippet.replace(/[\u0000-\u001f\u007f]/g, " ").trim().slice(0, 280);
   return cleaned || "Tweet pin";
 }
 
@@ -38,6 +38,7 @@ export function TweetPasteModal({ bars, onClose, onPlace }: Props) {
   const pasteTimerRef = useRef<number | null>(null);
   const parsed = useMemo(() => parseTweetPaste(raw), [raw]);
   const safeUrl = useMemo(() => sanitizeTweetUrl(parsed.url), [parsed.url]);
+  const canPlace = parsed.ok && bars.length > 0 && parsed.timeSec != null && Number.isFinite(parsed.timeSec);
 
   useEffect(() => {
     return () => {
@@ -49,7 +50,7 @@ export function TweetPasteModal({ bars, onClose, onPlace }: Props) {
   }, []);
 
   const place = () => {
-    if (!parsed.ok || parsed.timeSec == null || !Number.isFinite(parsed.timeSec)) return;
+    if (!canPlace || parsed.timeSec == null) return;
     const t = snapUnixToBars(
       bars.map((b) => ({ time: b.time as number })),
       parsed.timeSec,
@@ -96,6 +97,7 @@ export function TweetPasteModal({ bars, onClose, onPlace }: Props) {
             autoFocus
             rows={5}
             maxLength={MAX_PASTE_CHARS}
+            aria-label="X or Twitter status URL or tweet ID"
             placeholder="https://x.com/user/status/123…&#10;&#10;optional note text…"
             value={raw}
             onChange={(e) => setRaw(e.target.value.slice(0, MAX_PASTE_CHARS))}
@@ -110,14 +112,16 @@ export function TweetPasteModal({ bars, onClose, onPlace }: Props) {
               }
             }}
             onKeyDown={(e) => {
-              if ((e.ctrlKey || e.metaKey) && e.key === "Enter" && parsed.ok) {
+              if ((e.ctrlKey || e.metaKey) && e.key === "Enter" && canPlace) {
                 e.preventDefault();
                 place();
               }
             }}
           />
-          <div className={`tweet-parse${parsed.ok ? " ok" : ""}`}>
-            {parsed.ok ? (
+          <div className={`tweet-parse${canPlace ? " ok" : ""}`} role="status" aria-live="polite">
+            {!bars.length ? (
+              <div className="meta">No chart bars loaded yet — load a series before pinning.</div>
+            ) : parsed.ok ? (
               <>
                 <div>
                   <strong>{parsed.iso}</strong>
@@ -137,7 +141,7 @@ export function TweetPasteModal({ bars, onClose, onPlace }: Props) {
             <button
               type="button"
               className="hdr-btn primary"
-              disabled={!parsed.ok}
+              disabled={!canPlace}
               onClick={place}
             >
               Pin on chart

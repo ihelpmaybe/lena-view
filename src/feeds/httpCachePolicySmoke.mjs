@@ -9,6 +9,7 @@ import {
   HttpBarFeedMemoryCache,
   parseCacheControlMaxAge,
 } from "./httpCachePolicy.ts";
+import { createHttpBarFeed } from "./httpFeed.ts";
 
 assert.equal(barFeedRequestCacheKey({ symbol: "btcusd", interval: "1H" }), "BTCUSD|1H||");
 assert.equal(
@@ -124,5 +125,112 @@ const badBarFeed = createCachedHttpBarFeed("https://example.test", {
   }),
 });
 await assert.rejects(() => badBarFeed({ symbol: "BAD", interval: "1H" }), /OHLC/);
+
+// Already-aborted AbortSignal must fail fast without calling fetch
+let abortedFetchCalls = 0;
+const abortedCtrl = new AbortController();
+abortedCtrl.abort(new Error("pre-aborted"));
+const abortFeed = createHttpBarFeed("https://example.test", {
+  fetch: async () => {
+    abortedFetchCalls += 1;
+    throw new Error("should not be called");
+  },
+});
+await assert.rejects(
+  () => abortFeed({ symbol: "BTCUSD", interval: "1H", signal: abortedCtrl.signal }),
+  /pre-aborted/,
+);
+assert.equal(abortedFetchCalls, 0);
+
+// HTTP 204 and empty body return [] cleanly on both plain and cached feeds
+const noContentPlain = createHttpBarFeed("https://example.test", {
+  timeoutMs: 0,
+  fetch: async () => ({
+    ok: true,
+    status: 204,
+    headers: { get: () => null },
+    json: async () => {
+      throw new Error("204 has no body");
+    },
+  }),
+});
+assert.deepEqual(await noContentPlain({ symbol: "BTCUSD", interval: "1H" }), []);
+
+const emptyRespFeed = createHttpBarFeed("https://example.test", {
+  timeoutMs: -1,
+  fetch: async () => new Response("", { status: 200 }),
+});
+assert.deepEqual(await emptyRespFeed({ symbol: "BTCUSD", interval: "1H" }), []);
+
+const noContentCached = createCachedHttpBarFeed("https://example.test", {
+  timeoutMs: -5,
+  fetch: async () => ({
+    ok: true,
+    status: 204,
+    headers: { get: () => null },
+    json: async () => {
+      throw new Error("204 has no body");
+    },
+  }),
+});
+assert.deepEqual(await noContentCached({ symbol: "BTCUSD", interval: "1H" }), []);
+
+// Custom headers are cloned (never mutated) + Last-Modified / ETag revalidation
+const callerHeaders = { Authorization: "Bearer test-token" };
+let lmHits = 0;
+const lmFeed = createCachedHttpBarFeed("https://example.test", {
+  headers: callerHeaders,
+  fetch: async (_url, init) => {
+    lmHits += 1;
+    assert.equal(init.headers.get("Authorization"), "Bearer test-token");
+    if (lmHits === 1) {
+      assert.equal(init.headers.get("If-Modified-Since"), null);
+      return {
+        ok: true,
+        status: 200,
+        headers: {
+          get: (n) =>
+            n.toLowerCase() === "last-modified"
+              ? "Wed, 21 Oct 2015 07:28:00 GMT"
+              : n.toLowerCase() === "etag"
+                ? '"lm1"'
+                : null,
+        },
+        json: async () => ({ bars: [sampleBar] }),
+      };
+    }
+    assert.equal(init.headers.get("If-Modified-Since"), "Wed, 21 Oct 2015 07:28:00 GMT");
+    assert.equal(init.headers.get("If-None-Match"), '"lm1"');
+    return {
+      ok: true,
+      status: 304,
+      headers: { get: () => null },
+      json: async () => {
+        throw new Error("304 has no body");
+      },
+    };
+  },
+});
+const lmA = await lmFeed({ symbol: "SOLUSD", interval: "1H" });
+const lmB = await lmFeed({ symbol: "SOLUSD", interval: "1H" });
+assert.equal(lmA.length, 1);
+assert.equal(lmB.length, 1);
+assert.deepEqual(callerHeaders, { Authorization: "Bearer test-token" });
+
+// Concurrent requests under small cache cap respect maxEntries
+const concCache = new HttpBarFeedMemoryCache({ maxEntries: 2 });
+const concFeed = createCachedHttpBarFeed("https://example.test", {
+  cache: concCache,
+  fetch: async () => ({
+    ok: true,
+    status: 200,
+    headers: { get: () => null },
+    json: async () => ({ bars: [sampleBar] }),
+  }),
+});
+await Promise.all(
+  ["A", "B", "C", "D", "E"].map((sym) => concFeed({ symbol: sym, interval: "1H" })),
+);
+assert.ok(concCache.size <= 2, `expected cache size <= 2, got ${concCache.size}`);
 
 console.log("httpCachePolicySmoke ok", { hits, cacheKey: barFeedRequestCacheKey({ symbol: "BTCUSD", interval: "1H" }) });

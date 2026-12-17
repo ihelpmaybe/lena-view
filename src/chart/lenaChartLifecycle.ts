@@ -7,13 +7,48 @@ import {
   type Time,
 } from "lightweight-charts";
 import { LENA_CHART_DEFAULTS, mergeChartOptions } from "./chartDefaults";
-import { isPatternDrawTool } from "../lib/patternTools";
-import {
-  commitVertexDrawing,
-  createPointerStrokeHandlers,
-  type PlacementUiCallbacks,
-} from "./lenaChartDrawingHandlers";
+import { readVolHeightRatio, saveVolPaneHeightRatio } from "./volumePane";
+import type { PlacementUiCallbacks } from "./lenaChartDrawingHandlers";
 import type { DraftScreenState, LenaChartRefs } from "./lenaChartTypes";
+
+type DrawEngine = typeof import("./lenaChartDrawEngine");
+type StrokeHandlers = ReturnType<DrawEngine["createPointerStrokeHandlers"]>;
+
+const PATTERN_TOOLS = new Set([
+  "abcdPattern",
+  "xabcdPattern",
+  "cypherPattern",
+  "threeDrives",
+  "headShoulders",
+  "elliottImpulse",
+  "elliottCorrection",
+  "elliottTriangle",
+  "elliottDoubleCombo",
+  "elliottTripleCombo",
+  "timeCycles",
+  "cyclicLines",
+]);
+
+const FREEHAND_TOOLS = new Set(["highlighter", "brush"]);
+
+let cachedDrawEngine: DrawEngine | null = null;
+let drawEnginePromise: Promise<DrawEngine> | null = null;
+
+function loadDrawEngine(): Promise<DrawEngine> {
+  if (cachedDrawEngine) return Promise.resolve(cachedDrawEngine);
+  if (!drawEnginePromise) {
+    drawEnginePromise = import("./lenaChartDrawEngine")
+      .then((m) => {
+        cachedDrawEngine = m;
+        return m;
+      })
+      .catch((err) => {
+        drawEnginePromise = null;
+        throw err;
+      });
+  }
+  return drawEnginePromise;
+}
 
 type MountChartArgs = {
   el: HTMLDivElement;
@@ -106,30 +141,136 @@ export function mountLenaChart({
   chartEl.addEventListener("wheel", onWheel, { passive: true });
 
   const pressAtRef: { current: { x: number; y: number } | null } = { current: null };
-  const pointerHandlers = createPointerStrokeHandlers(
-    chartEl,
-    refs,
-    setDraftScreen,
-    bumpAfterPaint,
-    pressAtRef,
-  );
-  chartEl.addEventListener("pointerdown", pointerHandlers.onPointerDown);
-  chartEl.addEventListener("pointermove", pointerHandlers.onPointerMoveStroke);
-  chartEl.addEventListener("pointerup", pointerHandlers.onPointerUp);
-  chartEl.addEventListener("pointercancel", pointerHandlers.onPointerCancel);
+  let strokeHandlers: StrokeHandlers | null = null;
+
+  const getStrokeHandlers = (): StrokeHandlers | null => {
+    if (strokeHandlers) return strokeHandlers;
+    if (!cachedDrawEngine) return null;
+    strokeHandlers = cachedDrawEngine.createPointerStrokeHandlers(
+      chartEl,
+      refs,
+      setDraftScreen,
+      bumpAfterPaint,
+      pressAtRef,
+    );
+    return strokeHandlers;
+  };
+
+  const onPointerDown = (e: PointerEvent) => {
+    const sh = getStrokeHandlers();
+    if (sh) {
+      sh.onPointerDown(e);
+      return;
+    }
+    pressAtRef.current = { x: e.clientX, y: e.clientY };
+    const p = refs.propsRef.current;
+    if (FREEHAND_TOOLS.has(p.tool) && !p.lockDrawings) {
+      void loadDrawEngine().then((eng) => {
+        if (disposed) return;
+        const next =
+          strokeHandlers ??
+          (strokeHandlers = eng.createPointerStrokeHandlers(
+            chartEl,
+            refs,
+            setDraftScreen,
+            bumpAfterPaint,
+            pressAtRef,
+          ));
+        next.onPointerDown(e);
+      });
+    }
+  };
+
+  const onPointerMoveStroke = (e: PointerEvent) => {
+    if (!refs.freehandRef.current) return;
+    getStrokeHandlers()?.onPointerMoveStroke(e);
+  };
+
+  const onPointerUp = (e: PointerEvent) => {
+    const sh = getStrokeHandlers();
+    if (sh) {
+      sh.onPointerUp(e);
+      return;
+    }
+    const drag = refs.dragRef.current;
+    if (drag) {
+      refs.dragRef.current = null;
+      const p = refs.propsRef.current;
+      const cur = p.drawings;
+      if (
+        p.onReplaceDrawings &&
+        drag.undoBase !== cur &&
+        JSON.stringify(drag.undoBase) !== JSON.stringify(cur)
+      ) {
+        p.onReplaceDrawings(cur, { undoBase: drag.undoBase });
+      }
+    }
+    bumpAfterPaint();
+    const c = refs.chartRef.current;
+    if (c && refs.volRef.current) {
+      const ratio = readVolHeightRatio(c);
+      if (ratio != null) saveVolPaneHeightRatio(refs.propsRef.current.symbol, ratio);
+    }
+  };
+
+  const onPointerCancel = (e: PointerEvent) => {
+    const sh = getStrokeHandlers();
+    if (sh) {
+      sh.onPointerCancel(e);
+      return;
+    }
+    if (refs.dragRef.current) {
+      const drag = refs.dragRef.current;
+      refs.dragRef.current = null;
+      refs.propsRef.current.onReplaceDrawings?.(drag.undoBase);
+    }
+    pressAtRef.current = null;
+  };
+
+  chartEl.addEventListener("pointerdown", onPointerDown);
+  chartEl.addEventListener("pointermove", onPointerMoveStroke);
+  chartEl.addEventListener("pointerup", onPointerUp);
+  chartEl.addEventListener("pointercancel", onPointerCancel);
 
   const tryFinishOpenPolyline = () => {
-    if (isPatternDrawTool(refs.propsRef.current.tool)) return;
+    if (PATTERN_TOOLS.has(refs.propsRef.current.tool)) return;
     const pend = refs.pendingRef.current;
     if (!pend || pend.kind !== "polyline" || pend.points.length < 2) return;
-    commitVertexDrawing(refs.propsRef.current, pend.kind, pend.points, ui);
+    const propsNow = refs.propsRef.current;
+    const kind = pend.kind;
+    const pts = pend.points;
+    if (cachedDrawEngine) {
+      cachedDrawEngine.commitVertexDrawing(propsNow, kind, pts, ui);
+      return;
+    }
+    void loadDrawEngine().then((eng) => {
+      if (!disposed) eng.commitVertexDrawing(propsNow, kind, pts, ui);
+    });
   };
 
   const onKeyDown = (e: KeyboardEvent) => {
-    if (e.key === "Enter") tryFinishOpenPolyline();
+    const target = e.target as HTMLElement | null;
+    if (
+      target &&
+      (target.tagName === "INPUT" ||
+        target.tagName === "TEXTAREA" ||
+        target.tagName === "SELECT" ||
+        target.isContentEditable)
+    ) {
+      return;
+    }
+    if (e.key === "Enter") {
+      tryFinishOpenPolyline();
+    } else if (e.key === "Escape" && (refs.pendingRef.current || refs.freehandRef.current)) {
+      refs.pendingRef.current = null;
+      refs.freehandRef.current = null;
+      ui.setPending(null);
+      ui.setDraftScreen(null);
+      ui.setHint("");
+    }
   };
   const onDblClick = (e: MouseEvent) => {
-    if (isPatternDrawTool(refs.propsRef.current.tool)) return;
+    if (PATTERN_TOOLS.has(refs.propsRef.current.tool)) return;
     if (refs.pendingRef.current?.kind === "polyline") {
       e.preventDefault();
       tryFinishOpenPolyline();
@@ -157,15 +298,19 @@ export function mountLenaChart({
     ts.unsubscribeVisibleTimeRangeChange(bumpAfterPaint);
     ts.unsubscribeSizeChange(bump);
     chartEl.removeEventListener("wheel", onWheel);
-    chartEl.removeEventListener("pointerdown", pointerHandlers.onPointerDown);
-    chartEl.removeEventListener("pointermove", pointerHandlers.onPointerMoveStroke);
-    chartEl.removeEventListener("pointerup", pointerHandlers.onPointerUp);
-    chartEl.removeEventListener("pointercancel", pointerHandlers.onPointerCancel);
+    chartEl.removeEventListener("pointerdown", onPointerDown);
+    chartEl.removeEventListener("pointermove", onPointerMoveStroke);
+    chartEl.removeEventListener("pointerup", onPointerUp);
+    chartEl.removeEventListener("pointercancel", onPointerCancel);
     window.removeEventListener("keydown", onKeyDown);
     chartEl.removeEventListener("dblclick", onDblClick);
     chart.unsubscribeCrosshairMove(onMove);
     chart.unsubscribeClick(onClick);
-    chart.remove();
+    try {
+      chart.remove();
+    } catch {
+      /* already removed */
+    }
     refs.chartRef.current = null;
     refs.mainRef.current = null;
     refs.volRef.current = null;

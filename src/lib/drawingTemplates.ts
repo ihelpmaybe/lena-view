@@ -66,7 +66,7 @@ export function saveDrawingTemplate(input: {
 }): DrawingTemplate {
   const id = `tpl_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 6)}`;
   const row: DrawingTemplate = { id, ...input };
-  writeAll([...readAll(), row]);
+  writeAll([row, ...readAll()]);
   return row;
 }
 

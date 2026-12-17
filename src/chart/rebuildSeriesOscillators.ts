@@ -1,21 +1,18 @@
 import { HistogramSeries, LineSeries, type IChartApi, type UTCTimestamp } from "lightweight-charts";
+import { atr } from "../lib/indicatorsCore";
+import { adx } from "../lib/indicatorsTrend";
+import { macd, rsi, stochastic, stochasticRsi } from "../lib/indicatorsOscCore";
 import {
-  adx,
-  atr,
   awesomeOscillator,
   cci,
   chaikinMoneyFlow,
   fisherTransform,
-  macd,
   mfi,
   momentum,
   obv,
-  rsi,
-  stochastic,
-  stochasticRsi,
   ultimateOscillator,
   williamsR,
-} from "../lib/indicators";
+} from "../lib/indicatorsOscillators";
 import type { Bar } from "../data/ohlc";
 import type { ActiveIndicator } from "./types";
 import type { IndicatorPrecompute } from "../lib/indicatorPrecompute";
@@ -23,6 +20,10 @@ import type { ExtraSeries } from "./rebuildSeriesMain";
 import { sanitizeSeriesPoints } from "./rebuildSeriesSanitize";
 
 type LinePoint = { time: UTCTimestamp; value: number };
+
+function posInt(v: number | undefined, fallback: number): number {
+  return typeof v === "number" && Number.isFinite(v) && v >= 1 ? Math.floor(v) : fallback;
+}
 
 function addScaledLine(
   chart: IChartApi,
@@ -67,14 +68,16 @@ export function attachOscillatorIndicator(
   if (/^momentum$/i.test(name)) {
     const scaleId = nextScaleId("mom");
     configureOscillatorScale(chart, scaleId);
-    extras.push(addScaledLine(chart, scaleId, "#42a5f5", momentum(bars, ind.period ?? 10)));
+    extras.push(addScaledLine(chart, scaleId, "#42a5f5", momentum(bars, posInt(ind.period, 10))));
     return true;
   }
 
   if (/chaikin/i.test(name)) {
     const scaleId = nextScaleId("cmf");
     configureOscillatorScale(chart, scaleId);
-    extras.push(addScaledLine(chart, scaleId, "#ff7043", chaikinMoneyFlow(bars, ind.period ?? 20)));
+    extras.push(
+      addScaledLine(chart, scaleId, "#ff7043", chaikinMoneyFlow(bars, posInt(ind.period, 20))),
+    );
     return true;
   }
 
@@ -86,7 +89,12 @@ export function attachOscillatorIndicator(
         chart,
         scaleId,
         "#7e57c2",
-        ultimateOscillator(bars, ind.period ?? 7, ind.period2 ?? 14, ind.signalPeriod ?? 28),
+        ultimateOscillator(
+          bars,
+          posInt(ind.period, 7),
+          posInt(ind.period2, 14),
+          posInt(ind.signalPeriod, 28),
+        ),
       ),
     );
     return true;
@@ -94,7 +102,12 @@ export function attachOscillatorIndicator(
 
   if (/stochastic rsi/i.test(name)) {
     const scaleId = nextScaleId("stochrsi");
-    const st = stochasticRsi(bars, ind.period ?? 14, ind.signalPeriod ?? 14, ind.period2 ?? 3);
+    const st = stochasticRsi(
+      bars,
+      posInt(ind.period, 14),
+      posInt(ind.signalPeriod, 14),
+      posInt(ind.period2, 3),
+    );
     configureOscillatorScale(chart, scaleId);
     extras.push(
       addScaledLine(chart, scaleId, "#26c6da", st.k, { lineWidth: 2, title: "%K" }),
@@ -106,7 +119,7 @@ export function attachOscillatorIndicator(
   if (/^rsi$/i.test(name)) {
     const scaleId = nextScaleId("rsi");
     const pre = indicatorPre?.byId.get(ind.id);
-    const data = pre?.kind === "rsi" ? pre.data : rsi(bars, ind.period ?? 14);
+    const data = pre?.kind === "rsi" ? pre.data : rsi(bars, posInt(ind.period, 14));
     const line = addScaledLine(chart, scaleId, "#e040fb", data);
     configureOscillatorScale(chart, scaleId);
     extras.push(line);
@@ -115,7 +128,7 @@ export function attachOscillatorIndicator(
 
   if (/stochastic/i.test(name) && !/stochastic rsi/i.test(name)) {
     const scaleId = nextScaleId("stoch");
-    const st = stochastic(bars, ind.period ?? 14, ind.period2 ?? 3);
+    const st = stochastic(bars, posInt(ind.period, 14), posInt(ind.period2, 3));
     configureOscillatorScale(chart, scaleId);
     extras.push(
       addScaledLine(chart, scaleId, "#26c6da", st.k, { lineWidth: 2, title: "%K" }),
@@ -126,7 +139,7 @@ export function attachOscillatorIndicator(
 
   if (/^atr$/i.test(name)) {
     const scaleId = nextScaleId("atr");
-    const line = addScaledLine(chart, scaleId, "#ff9800", atr(bars, ind.period ?? 14));
+    const line = addScaledLine(chart, scaleId, "#ff9800", atr(bars, posInt(ind.period, 14)));
     configureOscillatorScale(chart, scaleId);
     extras.push(line);
     return true;
@@ -134,7 +147,7 @@ export function attachOscillatorIndicator(
 
   if (/^adx$/i.test(name)) {
     const scaleId = nextScaleId("adx");
-    const d = adx(bars, ind.period ?? 14);
+    const d = adx(bars, posInt(ind.period, 14));
     configureOscillatorScale(chart, scaleId);
     extras.push(
       addScaledLine(chart, scaleId, "#089981", d.plusDi, { lineWidth: 1, title: "+DI" }),
@@ -146,7 +159,7 @@ export function attachOscillatorIndicator(
 
   if (/^cci$/i.test(name)) {
     const scaleId = nextScaleId("cci");
-    const line = addScaledLine(chart, scaleId, "#26c6da", cci(bars, ind.period ?? 20));
+    const line = addScaledLine(chart, scaleId, "#26c6da", cci(bars, posInt(ind.period, 20)));
     configureOscillatorScale(chart, scaleId);
     extras.push(line);
     return true;
@@ -162,7 +175,7 @@ export function attachOscillatorIndicator(
 
   if (/money flow index/i.test(name)) {
     const scaleId = nextScaleId("mfi");
-    const line = addScaledLine(chart, scaleId, "#e040fb", mfi(bars, ind.period ?? 14));
+    const line = addScaledLine(chart, scaleId, "#e040fb", mfi(bars, posInt(ind.period, 14)));
     configureOscillatorScale(chart, scaleId);
     extras.push(line);
     return true;
@@ -183,7 +196,7 @@ export function attachOscillatorIndicator(
 
   if (/williams\s*%?\s*r/i.test(name)) {
     const scaleId = nextScaleId("willr");
-    const line = addScaledLine(chart, scaleId, "#ab47bc", williamsR(bars, ind.period ?? 14));
+    const line = addScaledLine(chart, scaleId, "#ab47bc", williamsR(bars, posInt(ind.period, 14)));
     configureOscillatorScale(chart, scaleId);
     extras.push(line);
     return true;
@@ -191,7 +204,12 @@ export function attachOscillatorIndicator(
 
   if (/fisher transform/i.test(name)) {
     const scaleId = nextScaleId("fisher");
-    const line = addScaledLine(chart, scaleId, "#00bcd4", fisherTransform(bars, ind.period ?? 9));
+    const line = addScaledLine(
+      chart,
+      scaleId,
+      "#00bcd4",
+      fisherTransform(bars, posInt(ind.period, 9)),
+    );
     configureOscillatorScale(chart, scaleId);
     extras.push(line);
     return true;
@@ -199,9 +217,9 @@ export function attachOscillatorIndicator(
 
   if (/macd/i.test(name)) {
     const scaleId = nextScaleId("macd");
-    const fast = ind.period ?? 12;
-    const slow = ind.period2 ?? 26;
-    const signal = ind.signalPeriod ?? 9;
+    const fast = posInt(ind.period, 12);
+    const slow = posInt(ind.period2, 26);
+    const signal = posInt(ind.signalPeriod, 9);
     const pre = indicatorPre?.byId.get(ind.id);
     const m = pre?.kind === "macd" ? pre.data : macd(bars, fast, slow, signal);
     const hist = chart.addSeries(HistogramSeries, {

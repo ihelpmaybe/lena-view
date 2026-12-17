@@ -1,15 +1,15 @@
-type Props = {
+import { TIME_RANGES } from "./timeRanges";
+
+export type TimeRangeBarProps = {
   active: string;
   onPick: (key: string) => void;
 };
 
-const RANGES = ["1D", "5D", "1M", "3M", "6M", "YTD", "1Y", "5Y", "All"] as const;
-
 /** Bottom time-range chips over the chart time axis. */
-export function TimeRangeBar({ active, onPick }: Props) {
+export function TimeRangeBar({ active, onPick }: TimeRangeBarProps) {
   return (
     <div className="time-axis-bar">
-      {RANGES.map((t) => (
+      {TIME_RANGES.map((t) => (
         <button
           key={t}
           type="button"
@@ -23,4 +23,4 @@ export function TimeRangeBar({ active, onPick }: Props) {
   );
 }
 
-export { RANGES as TIME_RANGES };
+export { TIME_RANGES, type TimeRangeKey } from "./timeRanges";

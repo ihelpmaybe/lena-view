@@ -58,3 +58,13 @@ input:focus {
   z-index: 9999;
 }
 
+.right-body,
+.bottom-body,
+.modal-body,
+.menu,
+.ctx-menu,
+.flyout {
+  scrollbar-width: thin;
+  scrollbar-color: var(--lena-border) transparent;
+}
+

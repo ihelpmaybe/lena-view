@@ -1,4 +1,4 @@
-﻿import { useCallback, useMemo, useState } from "react";
+﻿import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { filterWatchlist } from "../feeds/symbolCatalog";
 import type { WatchItem } from "../data/markets";
 import { fmtPrice } from "../lib/format";
@@ -7,13 +7,28 @@ import { useModalDialog } from "../hooks/useModalDialog";
 
 type Props = { desk: DeskState };
 
-function SymbolRow({ w, onPick }: { w: WatchItem; onPick: () => void }) {
+function SymbolRow({
+  w,
+  focused,
+  rowRef,
+  onHover,
+  onPick,
+}: {
+  w: WatchItem;
+  focused: boolean;
+  rowRef: (el: HTMLDivElement | null) => void;
+  onHover: () => void;
+  onPick: () => void;
+}) {
   const chg = Number.isFinite(w.changePct) ? w.changePct : 0;
   return (
     <div
-      className="watch-row"
+      ref={rowRef}
+      className={`watch-row${focused ? " active" : ""}`}
       onClick={onPick}
-      role="button"
+      onMouseEnter={onHover}
+      role="option"
+      aria-selected={focused}
       tabIndex={0}
       onKeyDown={(e) => {
         if (e.key === "Enter" || e.key === " ") {
@@ -37,6 +52,13 @@ function SymbolRow({ w, onPick }: { w: WatchItem; onPick: () => void }) {
   );
 }
 
+function targetLabel(target: DeskState["symbolPickTarget"]): string {
+  if (target === "pane2") return " · Pane 2";
+  if (target === "pane3") return " · Pane 3";
+  if (target === "pane4") return " · Pane 4";
+  return "";
+}
+
 export function SymbolSearchModal({ desk }: Props) {
   const close = useCallback(
     () => desk.setShowSymbolSearch(false),
@@ -45,6 +67,8 @@ export function SymbolSearchModal({ desk }: Props) {
   const { backdropProps, dialogProps } = useModalDialog(close);
 
   const [q, setQ] = useState("");
+  const [activeIndex, setActiveIndex] = useState(0);
+  const rowRefs = useRef<(HTMLDivElement | null)[]>([]);
   const rows = useMemo(() => filterWatchlist(desk.watchlist, q), [q, desk.watchlist]);
   const recentRows = useMemo(() => {
     if (q.trim()) return [];
@@ -54,6 +78,23 @@ export function SymbolSearchModal({ desk }: Props) {
       .filter((w): w is NonNullable<typeof w> => Boolean(w));
   }, [desk.symbolRecent, desk.watchlist, q]);
 
+  const flatRows = useMemo(
+    () => [...recentRows, ...rows],
+    [recentRows, rows],
+  );
+
+  useEffect(() => {
+    setActiveIndex(0);
+  }, [q]);
+
+  const clampedIndex = flatRows.length ? Math.min(activeIndex, flatRows.length - 1) : -1;
+
+  useEffect(() => {
+    if (clampedIndex >= 0) {
+      rowRefs.current[clampedIndex]?.scrollIntoView({ block: "nearest" });
+    }
+  }, [clampedIndex]);
+
   return (
     <div className="backdrop" {...backdropProps}>
       <div
@@ -62,7 +103,7 @@ export function SymbolSearchModal({ desk }: Props) {
         {...dialogProps}
       >
         <div className="modal-head">
-          <span>Symbol Search</span>
+          <span>Symbol Search{targetLabel(desk.symbolPickTarget)}</span>
           <button type="button" className="hdr-btn" aria-label="Close" onClick={close}>
             ✕
           </button>
@@ -71,24 +112,42 @@ export function SymbolSearchModal({ desk }: Props) {
           <input
             autoFocus
             placeholder="Search"
+            aria-label="Search symbol"
             maxLength={64}
             value={q}
             onChange={(e) => setQ(e.target.value)}
             onKeyDown={(e) => {
-              if (e.key === "Enter" && rows.length > 0) {
+              if (!flatRows.length) return;
+              if (e.key === "ArrowDown") {
                 e.preventDefault();
-                desk.pickSymbol(rows[0]!);
+                setActiveIndex((i) => (i + 1) % flatRows.length);
+              } else if (e.key === "ArrowUp") {
+                e.preventDefault();
+                setActiveIndex((i) => (i - 1 + flatRows.length) % flatRows.length);
+              } else if (e.key === "Enter") {
+                e.preventDefault();
+                const target = flatRows[clampedIndex] ?? flatRows[0];
+                if (target) desk.pickSymbol(target);
               }
             }}
           />
         </div>
-        <div className="modal-body">
+        <div className="modal-body" role="listbox" aria-label="Symbols">
           {!!recentRows.length && (
             <>
               <div className="modal-section">Recent</div>
               <div className="watch-grid">
-                {recentRows.map((w) => (
-                  <SymbolRow key={`recent-${w.symbol}`} w={w} onPick={() => desk.pickSymbol(w)} />
+                {recentRows.map((w, idx) => (
+                  <SymbolRow
+                    key={`recent-${w.symbol}`}
+                    w={w}
+                    focused={idx === clampedIndex}
+                    rowRef={(el) => {
+                      rowRefs.current[idx] = el;
+                    }}
+                    onHover={() => setActiveIndex(idx)}
+                    onPick={() => desk.pickSymbol(w)}
+                  />
                 ))}
               </div>
             </>
@@ -98,9 +157,21 @@ export function SymbolSearchModal({ desk }: Props) {
             <div className="tree-empty">No matching symbols</div>
           ) : (
             <div className="watch-grid">
-              {rows.map((w) => (
-                <SymbolRow key={w.symbol} w={w} onPick={() => desk.pickSymbol(w)} />
-              ))}
+              {rows.map((w, idx) => {
+                const flatIdx = recentRows.length + idx;
+                return (
+                  <SymbolRow
+                    key={w.symbol}
+                    w={w}
+                    focused={flatIdx === clampedIndex}
+                    rowRef={(el) => {
+                      rowRefs.current[flatIdx] = el;
+                    }}
+                    onHover={() => setActiveIndex(flatIdx)}
+                    onPick={() => desk.pickSymbol(w)}
+                  />
+                );
+              })}
             </div>
           )}
         </div>

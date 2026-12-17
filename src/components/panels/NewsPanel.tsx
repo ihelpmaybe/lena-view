@@ -8,9 +8,10 @@ export function NewsPanel() {
       <p className="stub-banner" role="note">
         Local stub feed — fake headlines for desk chrome. Not live news.
       </p>
-      {NEWS.map((n) => (
+      {!NEWS.length && <div className="tree-empty">No headlines loaded</div>}
+      {NEWS.map((n, idx) => (
         <PeerCard
-          key={n.time + n.title}
+          key={`${n.time}-${n.title}-${idx}`}
           className="news-item"
           title={n.source}
           status={n.time}

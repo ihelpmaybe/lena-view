@@ -33,6 +33,7 @@ export function pointInTri(
 ): boolean {
   const sign = (p1: ScreenPoint, p2: ScreenPoint, p3: ScreenPoint) =>
     (p1.x - p3.x) * (p2.y - p3.y) - (p2.x - p3.x) * (p1.y - p3.y);
+  if (Math.abs(sign(t, u, v)) < 1e-6) return false;
   const d1 = sign(p, t, u);
   const d2 = sign(p, u, v);
   const d3 = sign(p, v, t);

@@ -17,17 +17,19 @@ export {
   supertrend,
 } from "./indicatorsTrend.ts";
 export {
+  macd,
+  rsi,
+  stochastic,
+  stochasticRsi,
+} from "./indicatorsOscCore.ts";
+export {
   awesomeOscillator,
   cci,
   chaikinMoneyFlow,
   fisherTransform,
-  macd,
   mfi,
   momentum,
   obv,
-  rsi,
-  stochastic,
-  stochasticRsi,
   ultimateOscillator,
   williamsR,
 } from "./indicatorsOscillators.ts";

@@ -1,4 +1,4 @@
-import { useEffect } from "react";
+import { useEffect, useRef } from "react";
 import { CrosshairMode, PriceScaleMode, type ISeriesApi } from "lightweight-charts";
 import { intervalToSeconds } from "../data/ohlc";
 import { prepareMainBars, usesClosePointUpdate } from "./chartStyleSeries";
@@ -61,9 +61,14 @@ export function useChartOptionsSync({
   setRange,
   bumpViewTick,
 }: OptionsSyncParams): void {
+  const activeSymbolRef = useRef<string | null>(null);
+
   // Restore per-symbol scale prefs when symbol changes
   useEffect(() => {
-    if (!ready) return;
+    if (!ready) {
+      activeSymbolRef.current = null;
+      return;
+    }
     const prefs = loadScalePrefs(props.symbol);
     setCrosshair(prefs.crosshair);
     setLastPriceLine(prefs.lastPriceLine);
@@ -80,9 +85,13 @@ export function useChartOptionsSync({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [ready, props.symbol]);
 
-  // Persist scale + display toggles per symbol
+  // Persist scale + display toggles per symbol (skip initial render of a symbol switch so stale state never clobbers restored prefs)
   useEffect(() => {
     if (!ready) return;
+    if (activeSymbolRef.current !== props.symbol) {
+      activeSymbolRef.current = props.symbol;
+      return;
+    }
     persistScalePrefs(props.symbol, {
       autoScale: props.autoScale,
       logScale: props.logScale,
@@ -116,7 +125,7 @@ export function useChartOptionsSync({
   // Crosshair visibility
   useEffect(() => {
     const chart = refs.chartRef.current;
-    if (!chart) return;
+    if (!ready || !chart) return;
     chart.applyOptions({
       crosshair: {
         mode: crosshair ? CrosshairMode.Normal : CrosshairMode.Hidden,
@@ -128,7 +137,7 @@ export function useChartOptionsSync({
   // Last price line on main series
   useEffect(() => {
     const s = refs.mainRef.current;
-    if (!s) return;
+    if (!ready || !s) return;
     s.applyOptions({
       lastValueVisible: lastPriceLine,
       priceLineVisible: lastPriceLine,
@@ -138,7 +147,7 @@ export function useChartOptionsSync({
   // Scale mode
   useEffect(() => {
     const chart = refs.chartRef.current;
-    if (!chart) return;
+    if (!ready || !chart) return;
     let mode = PriceScaleMode.Normal;
     if (props.logScale) mode = PriceScaleMode.Logarithmic;
     if (props.pctScale) mode = PriceScaleMode.Percentage;
@@ -181,9 +190,8 @@ export function useChartOptionsSync({
   // Timezone localization
   useEffect(() => {
     const chart = refs.chartRef.current;
-    if (!chart) return;
-    const tz = props.chartTimeZone as ChartTimezone | undefined;
-    if (!tz) return;
+    if (!ready || !chart) return;
+    const tz = (props.chartTimeZone as ChartTimezone | undefined) ?? "local";
     chart.applyOptions({
       localization: localizationForTimezone(tz),
     });
@@ -205,8 +213,13 @@ export function useChartOptionsSync({
       const nextClose = Math.max(1e-12, last.close + wobble);
       if (!Number.isFinite(nextClose)) return;
       last.close = nextClose;
-      last.high = Number.isFinite(last.high) ? Math.max(last.high, last.close) : last.close;
-      last.low = Number.isFinite(last.low) ? Math.min(last.low, last.close) : last.close;
+      last.open = Number.isFinite(last.open) ? last.open : last.close;
+      last.high = Number.isFinite(last.high)
+        ? Math.max(last.high, last.open, last.close)
+        : Math.max(last.open, last.close);
+      last.low = Number.isFinite(last.low)
+        ? Math.min(last.low, last.open, last.close)
+        : Math.min(last.open, last.close);
       last.volume =
         (Number.isFinite(last.volume) && last.volume >= 0 ? last.volume : 0) +
         Math.floor(Math.random() * 50);
@@ -217,7 +230,8 @@ export function useChartOptionsSync({
       const mapped = mapBarsForSessionBreaks(sanitizeOhlcBars(bars), stepSec, sessionBreaks);
       refs.displayBarsRef.current = mapped;
       const display = sanitizeOhlcBars(prepareMainBars(mapped, style));
-      const show = display[display.length - 1] ?? last;
+      const show = display[display.length - 1];
+      if (!show) return;
       try {
         if (usesClosePointUpdate(style)) {
           (main as ISeriesApi<"Line">).update({ time: show.time, value: show.close });
@@ -227,7 +241,7 @@ export function useChartOptionsSync({
         refs.volRef.current?.update({
           time: show.time,
           value: show.volume,
-          color: show.close >= show.open ? "rgba(8,153,129,0.45)" : "rgba(242,54,69,0.45)",
+          color: show.close >= show.open ? "rgba(8,153,129,0.5)" : "rgba(242,54,69,0.5)",
         });
       } catch {
         /* ignore out-of-order tick during symbol transition */

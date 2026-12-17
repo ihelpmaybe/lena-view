@@ -5,7 +5,7 @@ Desk boot **never** requires chain. Core feeds: fixture, synthetic, optional HTT
 ```ts
 import { createPulseBarFeed, PULSE_BAR_FEED_STUB_NOTE } from "lena-view";
 
-const pulse = createPulseBarFeed({ rpcUrl: "http://192.168.1.158:8545" });
+const pulse = createPulseBarFeed({ rpcUrl: "http://127.0.0.1:8545" });
 const bars = await pulse({ symbol: "PLS", interval: "1H" }); // [] in-core
 ```
 

@@ -2,11 +2,10 @@ import { LineSeries, type IChartApi, type ISeriesApi } from "lightweight-charts"
 import { prepareMainBars } from "./chartStyleSeries";
 import { applyComparePriceScale } from "./compareSeries";
 import { symbolColor } from "../lib/symbolColor";
-import type { LenaChartProps } from "./types";
+import type { ActiveIndicator, LenaChartProps } from "./types";
 import { intervalToSeconds } from "../data/ohlc";
 import { mapBarsForSessionBreaks } from "./sessionBreaks";
 import { syncVolumePane } from "./volumePane";
-import type { IndicatorPrecompute } from "../lib/indicatorPrecompute";
 import {
   attachVolumeSeries,
   createMainSeries,
@@ -17,17 +16,42 @@ import {
   type SeriesBundle,
 } from "./rebuildSeriesMain";
 import {
-  attachMovingAverageOverlay,
-  attachOverlayIndicator,
-} from "./rebuildSeriesOverlays";
-import { attachOscillatorIndicator } from "./rebuildSeriesOscillators";
-import {
   safeComparePercentLineData,
   sanitizeOhlcBars,
 } from "./rebuildSeriesSanitize";
+import type { IndicatorPrecompute } from "./rebuildSeriesIndicators";
 
 export type { ExtraSeries, MainSeries, SeriesBundle };
 export { disposeSeriesBundle };
+
+export type IndicatorSeriesModule = typeof import("./rebuildSeriesIndicators");
+
+let cachedIndicatorModule: IndicatorSeriesModule | null = null;
+let indicatorModulePromise: Promise<IndicatorSeriesModule> | null = null;
+
+/** Lazily load and cache indicator math + worker precompute outside the sync chart chunk. */
+export function loadIndicatorSeriesModule(): Promise<IndicatorSeriesModule> {
+  if (cachedIndicatorModule) return Promise.resolve(cachedIndicatorModule);
+  if (!indicatorModulePromise) {
+    indicatorModulePromise = import("./rebuildSeriesIndicators")
+      .then((mod) => {
+        cachedIndicatorModule = mod;
+        return mod;
+      })
+      .catch((err) => {
+        indicatorModulePromise = null;
+        throw err;
+      });
+  }
+  return indicatorModulePromise;
+}
+
+/** True when any visible indicator requires the lazy indicator math module. */
+export function hasNonVolumeIndicators(
+  indicators: readonly Pick<ActiveIndicator, "name" | "visible">[],
+): boolean {
+  return indicators.some((i) => i.visible !== false && !/^volume$/i.test(i.name));
+}
 
 /** Build main + indicator + compare series onto an existing chart. */
 export function rebuildSeries(
@@ -45,7 +69,11 @@ export function rebuildSeries(
     | "invertScale"
     | "autoScale"
     | "compareDualAxis"
-  > & { sessionBreaks?: boolean; indicatorPre?: IndicatorPrecompute },
+  > & {
+    sessionBreaks?: boolean;
+    indicatorPre?: IndicatorPrecompute;
+    indicatorModule?: Pick<IndicatorSeriesModule, "buildIndicatorSeries"> | null;
+  },
   prev?: Partial<SeriesBundle> | null,
 ): SeriesBundle {
   if (prev) disposeSeriesBundle(chart, prev);
@@ -72,15 +100,15 @@ export function rebuildSeries(
       vol = attachVolumeSeries(chart, bars, volPaneIndex);
     }
 
-    let pane = 0;
-    const nextScaleId = (prefix: string) => `${prefix}-${pane++}`;
-    for (const ind of active) {
-      if (/^volume$/i.test(ind.name)) continue;
-      if (attachOverlayIndicator(chart, bars, ind, extras)) continue;
-      if (attachOscillatorIndicator(chart, bars, ind, extras, nextScaleId, p.indicatorPre)) {
-        continue;
+    const indMod = p.indicatorModule ?? cachedIndicatorModule;
+    if (hasNonVolumeIndicators(active)) {
+      if (indMod) {
+        indMod.buildIndicatorSeries(chart, bars, active, extras, p.indicatorPre);
+      } else {
+        void loadIndicatorSeriesModule().catch(() => {
+          /* ignore background preload errors */
+        });
       }
-      attachMovingAverageOverlay(chart, bars, ind, extras);
     }
 
     let attachedCompareCount = 0;

@@ -4,6 +4,7 @@ import { parseChannelVariant, regressionLineChartPoints } from "../lib/channelTo
 import { drawingVertices, isTextAnnotationTool, measureRangeStats } from "../lib/drawings";
 import type { ChartPoint, Drawing, ScreenPoint } from "./types";
 import { chartToScreen } from "./coords";
+import { toolToKind as mapToolToKind } from "./toolToKind";
 import { AnnotationTextDrawing } from "./AnnotationTextDrawing";
 import {
   extendLineEndpoints,
@@ -104,7 +105,14 @@ export function DrawingLayer({
   return (
     <svg
       className={`chart-overlay draw-svg${placing ? " placing" : " pick"}`}
-      onContextMenu={placing ? undefined : onContextMenu}
+      onContextMenu={
+        placing
+          ? undefined
+          : (e) => {
+              e.stopPropagation();
+              onContextMenu(e);
+            }
+      }
     >
       {chart &&
         series &&
@@ -351,76 +359,11 @@ function DrawingNode({
 }
 
 export function toolToKind(tool: string): Drawing["kind"] {
-  if (tool === "horz") return "horz";
   if (tool === "horzRay") return "horzRay";
-  if (tool === "vert") return "vert";
-  if (tool === "crossLine") return "crossLine";
-  if (tool === "ellipse") return "ellipse";
-  if (tool === "triangle") return "triangle";
-  if (tool === "polyline") return "polyline";
-  if (tool === "path") return "path";
-  if (
-    tool === "abcdPattern" ||
-    tool === "xabcdPattern" ||
-    tool === "cypherPattern" ||
-    tool === "threeDrives" ||
-    tool === "headShoulders" ||
-    tool === "elliottImpulse" ||
-    tool === "elliottCorrection" ||
-    tool === "elliottTriangle" ||
-    tool === "elliottDoubleCombo" ||
-    tool === "elliottTripleCombo" ||
-    tool === "timeCycles" ||
-    tool === "cyclicLines"
-  ) {
-    return "polyline";
-  }
-  if (tool === "rect") return "rect";
-  if (tool === "rotatedRect") return "rotatedRect";
-  if (tool === "curve") return "curve";
-  if (tool === "arc") return "arc";
-  if (tool === "doubleCurve") return "doubleCurve";
-  if (tool === "fibExt") return "fibExt";
-  if (tool === "fibChannel") return "fibChannel";
-  if (tool === "fibCircles") return "fibCircles";
-  if (tool === "fibSpiral") return "fibSpiral";
-  if (tool === "fibWedge") return "fibWedge";
-  if (tool === "fibSpeedArcs") return "fibSpeedArcs";
-  if (tool === "fibSpeed") return "fibSpeed";
-  if (tool === "fibTimezone") return "fibTimezone";
-  if (tool.startsWith("fib")) return "fib";
-  if (tool === "sineLine") return "sineLine";
-  if (tool === "sector") return "sector";
-  if (tool === "fixedRangeVp") return "vpFixed";
-  if (tool === "anchoredVp") return "vpAnchored";
-  if (tool === "highlighter" || tool === "brush") return "highlight";
-  if (tool === "pitchfan") return "pitchfan";
-  if (tool === "gannFan") return "gannFan";
-  if (tool === "gannBox") return "gannBox";
-  if (tool === "gannSquare" || tool === "gann") return "gannSquare";
-  if (
-    tool === "pitchfork" ||
-    tool === "schiff" ||
-    tool === "modifiedSchiff" ||
-    tool === "insidePitchfork"
-  ) {
-    return "pitchfork";
-  }
-  if (tool === "parallel" || tool === "disjoint" || tool === "flatTop" || tool === "regres") {
-    return "parallel";
-  }
-  if (tool === "fibTrendTime") return "fibTimezone";
-  if (tool === "info") return "info";
-  if (tool === "trendAngle") return "trendAngle";
-  if (tool === "measure") return "measure";
-  if (tool === "longPosition" || tool === "forecast") return "long";
-  if (tool === "shortPosition") return "short";
-  if (tool === "projection" || tool === "ghostFeed") return "extended";
-  if (tool === "callout") return "callout";
-  if (isTextAnnotationTool(tool)) return "text";
   if (tool === "extended") return "extended";
-  if (tool === "ray") return "ray";
-  if (tool.startsWith("arrow") || tool === "flag") return "arrow";
-  if (tool === "tweetPin") return "tweet";
-  return "trend";
+  if (tool === "ellipse") return "ellipse";
+  if (tool === "polyline") return "polyline";
+  if (tool === "fibExt") return "fibExt";
+  if (isTextAnnotationTool(tool)) return "text";
+  return mapToolToKind(tool);
 }

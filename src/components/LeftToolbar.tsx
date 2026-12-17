@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import {
+  DRAW_TOOLS,
   LEFT_RAIL_OPTIONS,
   LEFT_RAIL_PRIMARY,
   type DrawToolId,
@@ -49,95 +50,15 @@ const GROUP_FLYOUT: Record<string, DrawToolId[]> = {
   zoom: ["zoom"],
 };
 
-const LABELS: Record<string, string> = {
-  cursor: "Cursor",
-  cross: "Cross",
-  dot: "Dot",
-  trend: "Trend Line",
-  ray: "Ray",
-  info: "Info Line",
-  extended: "Extended Line",
-  trendAngle: "Trend Angle",
-  horz: "Horizontal Line",
-  horzRay: "Horizontal Ray",
-  vert: "Vertical Line",
-  crossLine: "Cross Line",
-  fibRetrace: "Fib Retracement",
-  fibExt: "Fib Extension",
-  fibChannel: "Fib Channel",
-  fibCircles: "Fib Circles",
-  fibSpeed: "Fib Speed Fan",
-  fibTimezone: "Fib Time Zone",
-  fibTrendTime: "Trend Fib Time",
-  pitchfork: "Pitchfork",
-  pitchfan: "Pitchfan",
-  schiff: "Schiff Pitchfork",
-  modifiedSchiff: "Modified Schiff",
-  insidePitchfork: "Inside Pitchfork",
-  gannBox: "Gann Box",
-  gannFan: "Gann Fan",
-  gannSquare: "Gann Square",
-  parallel: "Parallel Channel",
-  regres: "Regression Trend",
-  disjoint: "Disjoint Channel",
-  flatTop: "Flat Top/Bottom",
-  rect: "Rectangle",
-  rotatedRect: "Rotated Rectangle",
-  ellipse: "Ellipse",
-  triangle: "Triangle",
-  polyline: "Polyline",
-  path: "Path",
-  arc: "Arc",
-  curve: "Curve",
-  doubleCurve: "Double Curve",
-  text: "Text",
-  anchoredText: "Anchored Text",
-  note: "Note",
-  signpost: "Signpost",
-  callout: "Callout",
-  priceNote: "Price Note",
-  arrowMarker: "Arrow Marker",
-  arrow: "Arrow",
-  arrowMarkUp: "Arrow Up",
-  arrowMarkDown: "Arrow Down",
-  flag: "Flag",
-  icon: "Icons",
-  emoji: "Emoji",
-  sticker: "Sticker",
-  longPosition: "Long Position",
-  shortPosition: "Short Position",
-  forecast: "Forecast",
-  barsPattern: "Bars Pattern",
-  ghostFeed: "Ghost Feed",
-  projection: "Projection",
-  abcdPattern: "ABCD Pattern",
-  xabcdPattern: "XABCD Pattern",
-  cypherPattern: "Cypher Pattern",
-  threeDrives: "Three Drives",
-  headShoulders: "Head and Shoulders",
-  elliottImpulse: "Elliott Impulse (12345)",
-  elliottCorrection: "Elliott Correction (ABC)",
-  elliottTriangle: "Elliott Triangle (ABCDE)",
-  elliottDoubleCombo: "Elliott Double Combo (WXY)",
-  elliottTripleCombo: "Elliott Triple Combo (WXYXZ)",
-  timeCycles: "Time Cycles",
-  cyclicLines: "Cyclic Lines",
-  measure: "Measure",
-  fixedRangeVp: "Fixed Range VP",
-  anchoredVp: "Anchored VP",
-  zoom: "Zoom In",
-  tweetPin: "Tweet pin",
-  magnetWeak: "Magnet",
-  stay: "Stay in Drawing Mode",
-  lock: "Lock All Drawings",
-  hide: "Hide All Drawings",
-  remove: "Remove Drawings",
-};
+const LABEL_BY_ID: Record<string, string> = Object.fromEntries(
+  DRAW_TOOLS.map((t) => [t.id, t.label]),
+);
 
 type Props = { desk: DeskState };
 
 export function LeftToolbar({ desk }: Props) {
   const [fly, setFly] = useState<DrawToolId | null>(null);
+  const [flyUp, setFlyUp] = useState(false);
   const rootRef = useRef<HTMLElement | null>(null);
 
   useEffect(() => {
@@ -146,15 +67,28 @@ export function LeftToolbar({ desk }: Props) {
       if (!rootRef.current?.contains(e.target as Node)) setFly(null);
     };
     const onKey = (e: KeyboardEvent) => {
-      if (e.key === "Escape") setFly(null);
+      if (e.key === "Escape") {
+        e.preventDefault();
+        setFly(null);
+      }
     };
     document.addEventListener("mousedown", onDown);
-    window.addEventListener("keydown", onKey);
+    window.addEventListener("keydown", onKey, true);
     return () => {
       document.removeEventListener("mousedown", onDown);
-      window.removeEventListener("keydown", onKey);
+      window.removeEventListener("keydown", onKey, true);
     };
   }, [fly]);
+
+  const toggleFlyout = (id: DrawToolId, anchor: HTMLElement | null) => {
+    if (fly === id) {
+      setFly(null);
+      return;
+    }
+    const rect = anchor?.getBoundingClientRect();
+    setFlyUp(Boolean(rect && rect.top > window.innerHeight * 0.45));
+    setFly(id);
+  };
 
   const pick = (id: DrawToolId) => {
     if (id === "magnetWeak") {
@@ -181,10 +115,12 @@ export function LeftToolbar({ desk }: Props) {
       desk.setShowTweetPaste(true);
       desk.setTool("cursor");
       setFly(null);
+      if (desk.mobileLeftRailOpen) desk.setMobileLeftRailOpen(false);
       return;
     }
     desk.setTool(id);
     setFly(null);
+    if (desk.mobileLeftRailOpen) desk.setMobileLeftRailOpen(false);
   };
 
   const isActive = (id: DrawToolId) => {
@@ -204,7 +140,7 @@ export function LeftToolbar({ desk }: Props) {
           ? "Weak Magnet"
           : "Magnet Off";
     }
-    return LABELS[id] ?? id;
+    return LABEL_BY_ID[id] ?? id;
   };
 
   return (
@@ -216,6 +152,7 @@ export function LeftToolbar({ desk }: Props) {
             type="button"
             className={`rail-btn rail-fav${desk.tool === id ? " active" : ""}`}
             title={`${tipFor(id)} (favorite)`}
+            aria-label={`${tipFor(id)} (favorite)`}
             onClick={() => pick(id)}
             onContextMenu={(e) => {
               e.preventDefault();
@@ -229,28 +166,39 @@ export function LeftToolbar({ desk }: Props) {
       <div className="rail-sep" />
       {LEFT_RAIL_PRIMARY.map((id) => {
         const items = GROUP_FLYOUT[id] ?? [];
+        const hasFlyout = items.length > 1;
         return (
           <div key={id} className="rail-slot">
             <button
               type="button"
               className={`rail-btn${isActive(id) ? " active" : ""}`}
               title={tipFor(id)}
+              aria-label={tipFor(id)}
+              aria-haspopup={hasFlyout ? "menu" : undefined}
+              aria-expanded={hasFlyout ? fly === id : undefined}
               onClick={() => pick(id)}
+              onKeyDown={(e) => {
+                if (hasFlyout && (e.key === "ArrowRight" || e.key === "ArrowDown")) {
+                  e.preventDefault();
+                  toggleFlyout(id, e.currentTarget);
+                }
+              }}
               onContextMenu={(e) => {
                 e.preventDefault();
-                if (items.length > 1) setFly(fly === id ? null : id);
+                if (hasFlyout) toggleFlyout(id, e.currentTarget);
               }}
-              onDoubleClick={() => {
-                if (items.length > 1) setFly(fly === id ? null : id);
+              onDoubleClick={(e) => {
+                if (hasFlyout) toggleFlyout(id, e.currentTarget);
               }}
             >
               <ToolIcon id={id} />
-              {items.length > 1 && (
+              {hasFlyout && (
                 <span
                   className="fly"
+                  aria-hidden="true"
                   onClick={(e) => {
                     e.stopPropagation();
-                    setFly(fly === id ? null : id);
+                    toggleFlyout(id, e.currentTarget.parentElement);
                   }}
                 >
                   ▾
@@ -258,19 +206,25 @@ export function LeftToolbar({ desk }: Props) {
               )}
               <span className="tip">{tipFor(id)}</span>
             </button>
-            {fly === id && items.length > 1 && (
-              <div className="flyout">
+            {fly === id && hasFlyout && (
+              <div
+                className="flyout"
+                role="menu"
+                aria-label={`${tipFor(id)} tools`}
+                style={flyUp ? { top: "auto", bottom: 0 } : undefined}
+              >
                 {items.map((fid) => (
                   <button
                     key={fid}
                     type="button"
+                    role="menuitem"
                     className={`menu-item${desk.tool === fid ? " active" : ""}`}
                     onClick={() => pick(fid)}
                   >
                     <span className="menu-ico">
                       <ToolIcon id={fid} size={16} />
                     </span>
-                    <span>{LABELS[fid] ?? fid}</span>
+                    <span>{LABEL_BY_ID[fid] ?? fid}</span>
                   </button>
                 ))}
               </div>
@@ -284,7 +238,11 @@ export function LeftToolbar({ desk }: Props) {
         type="button"
         className="rail-btn"
         title="All drawing tools"
-        onClick={() => desk.setShowToolsCatalog(true)}
+        aria-label="All drawing tools"
+        onClick={() => {
+          setFly(null);
+          desk.setShowToolsCatalog(true);
+        }}
       >
         <span style={{ fontSize: 11, fontWeight: 700 }}>100</span>
         <span className="tip">All tools</span>
@@ -298,6 +256,8 @@ export function LeftToolbar({ desk }: Props) {
           type="button"
           className={`rail-btn${isActive(id) ? " active" : ""}`}
           title={tipFor(id)}
+          aria-label={tipFor(id)}
+          aria-pressed={id !== "remove" ? isActive(id) : undefined}
           onClick={() => pick(id)}
         >
           <ToolIcon id={id} />

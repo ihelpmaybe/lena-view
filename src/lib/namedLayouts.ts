@@ -17,23 +17,35 @@ export type NamedLayoutSnapshot = {
   indicators: Array<Pick<ActiveIndicator, "name" | "pane" | "period" | "period2" | "signalPeriod" | "stdDev">>;
 };
 
+const VALID_CHART_LAYOUTS = new Set<ChartLayout>(["single", "dual", "quad"]);
+
 function sanitizeLayoutIndicator(
   raw: unknown,
 ): NamedLayoutSnapshot["indicators"][number] | null {
   if (!raw || typeof raw !== "object" || Array.isArray(raw)) return null;
   const ind = raw as Record<string, unknown>;
-  if (typeof ind.name !== "string" || !ind.name) return null;
+  if (typeof ind.name !== "string" || !ind.name.trim()) return null;
   if (ind.pane !== "overlay" && ind.pane !== "separate") return null;
   const clean: NamedLayoutSnapshot["indicators"][number] = {
     name: ind.name,
     pane: ind.pane,
   };
-  if (typeof ind.period === "number" && Number.isFinite(ind.period)) clean.period = ind.period;
-  if (typeof ind.period2 === "number" && Number.isFinite(ind.period2)) clean.period2 = ind.period2;
-  if (typeof ind.signalPeriod === "number" && Number.isFinite(ind.signalPeriod)) {
+  if (typeof ind.period === "number" && Number.isFinite(ind.period) && ind.period > 0) {
+    clean.period = ind.period;
+  }
+  if (typeof ind.period2 === "number" && Number.isFinite(ind.period2) && ind.period2 > 0) {
+    clean.period2 = ind.period2;
+  }
+  if (
+    typeof ind.signalPeriod === "number" &&
+    Number.isFinite(ind.signalPeriod) &&
+    ind.signalPeriod > 0
+  ) {
     clean.signalPeriod = ind.signalPeriod;
   }
-  if (typeof ind.stdDev === "number" && Number.isFinite(ind.stdDev)) clean.stdDev = ind.stdDev;
+  if (typeof ind.stdDev === "number" && Number.isFinite(ind.stdDev) && ind.stdDev > 0) {
+    clean.stdDev = ind.stdDev;
+  }
   return clean;
 }
 
@@ -50,17 +62,22 @@ function readAll(): NamedLayoutSnapshot[] {
       const row = item as Record<string, unknown>;
       if (
         typeof row.id !== "string" ||
-        !row.id ||
+        !row.id.trim() ||
         typeof row.name !== "string" ||
+        !row.name.trim() ||
         typeof row.symbol !== "string" ||
+        !row.symbol.trim() ||
         typeof row.interval !== "string" ||
+        !row.interval.trim() ||
         typeof row.chartStyle !== "string" ||
-        typeof row.chartLayout !== "string"
+        !row.chartStyle.trim() ||
+        typeof row.chartLayout !== "string" ||
+        !VALID_CHART_LAYOUTS.has(row.chartLayout as ChartLayout)
       ) {
         continue;
       }
       const compare = Array.isArray(row.compare)
-        ? row.compare.filter((s): s is string => typeof s === "string")
+        ? row.compare.filter((s): s is string => typeof s === "string" && s.trim().length > 0)
         : [];
       const indicators = Array.isArray(row.indicators)
         ? row.indicators
@@ -72,7 +89,7 @@ function readAll(): NamedLayoutSnapshot[] {
         name: row.name,
         savedAt: typeof row.savedAt === "string" ? row.savedAt : "",
         chartLayout: row.chartLayout as ChartLayout,
-        layoutName: typeof row.layoutName === "string" ? row.layoutName : row.name,
+        layoutName: typeof row.layoutName === "string" && row.layoutName.trim() ? row.layoutName : row.name,
         symbol: row.symbol,
         interval: row.interval,
         chartStyle: row.chartStyle,
@@ -108,6 +125,10 @@ export function saveNamedLayout(
     ...input,
     id,
     name: input.name.trim() || "Untitled",
+    compare: Array.isArray(input.compare) ? [...input.compare] : [],
+    indicators: Array.isArray(input.indicators)
+      ? input.indicators.map((i) => ({ ...i }))
+      : [],
     savedAt: new Date().toISOString(),
   };
   const rest = readAll().filter((r) => r.id !== id && r.name.toLowerCase() !== row.name.toLowerCase());

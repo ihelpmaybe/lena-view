@@ -15,6 +15,20 @@ export type DrawingClipboardPayload = {
 
 const LINE_STYLES = new Set<DrawingLineStyle>(["solid", "dashed", "dotted"]);
 
+const VALID_DRAWING_KINDS = new Set<DrawingKind>([
+  "trend", "ray", "extended", "horz", "horzRay", "vert", "crossLine",
+  "measure", "vpFixed", "vpAnchored", "arrow", "rect", "rotatedRect",
+  "ellipse", "triangle", "curve", "arc", "doubleCurve", "polyline", "path",
+  "fib", "fibExt", "fibChannel", "fibCircles", "fibSpiral", "fibWedge",
+  "fibSpeedArcs", "fibSpeed", "fibTimezone", "trendAngle", "info", "sineLine",
+  "sector", "highlight", "pitchfork", "pitchfan", "gannFan", "gannBox",
+  "gannSquare", "parallel", "text", "callout", "long", "short", "tweet",
+]);
+
+function isSafeHttpUrl(raw: string): boolean {
+  return /^https?:\/\//i.test(raw.trim());
+}
+
 function sanitizeChartPoint(raw: unknown): ChartPoint | null {
   if (!raw || typeof raw !== "object" || Array.isArray(raw)) return null;
   const pt = raw as Record<string, unknown>;
@@ -27,7 +41,7 @@ function sanitizeDrawing(raw: unknown): Drawing | null {
   if (!raw || typeof raw !== "object" || Array.isArray(raw)) return null;
   const d = raw as Record<string, unknown>;
   if (typeof d.id !== "string" || !d.id) return null;
-  if (typeof d.kind !== "string" || !d.kind) return null;
+  if (typeof d.kind !== "string" || !VALID_DRAWING_KINDS.has(d.kind as DrawingKind)) return null;
   if (typeof d.color !== "string" || !d.color) return null;
   const a = sanitizeChartPoint(d.a);
   const b = sanitizeChartPoint(d.b);
@@ -53,7 +67,7 @@ function sanitizeDrawing(raw: unknown): Drawing | null {
     if (pts.length >= 2) clean.points = pts;
   }
   if (typeof d.text === "string") clean.text = d.text;
-  if (typeof d.url === "string") clean.url = d.url;
+  if (typeof d.url === "string" && isSafeHttpUrl(d.url)) clean.url = d.url.trim();
   if (typeof d.hidden === "boolean") clean.hidden = d.hidden;
   if (typeof d.locked === "boolean") clean.locked = d.locked;
   return clean;

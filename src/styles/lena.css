@@ -1,12 +1,12 @@
 /* Lena View desk styles — tokens, top chrome, chart workspace. */
 @import "./lena-base.css";
 @import "./lena-chrome.css";
-@import "./lena-tree-status.css";
 @import "./lena-stage.css";
-@import "./lena-modals-catalog.css";
 @import "./lena-controls.css";
 @import "./lena-sidebar.css";
 @import "./lena-dock-menus.css";
+@import "./lena-tree-status.css";
+@import "./lena-modals-catalog.css";
 @import "./lena-overlays-mobile.css";
 @import "./lena-density.css";
 @import "./lena-a11y.css";

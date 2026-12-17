@@ -1,4 +1,5 @@
 import type { DeskState, RightTab } from "../hooks/useDeskState";
+import { WatchlistPanel } from "./panels/WatchlistPanel";
 import {
   AlertsPanel,
   CalendarPanel,
@@ -7,8 +8,7 @@ import {
   IdeasPanel,
   NewsPanel,
   ObjectTreePanel,
-  WatchlistPanel,
-} from "./panels";
+} from "./lazyComponents";
 
 const TABS: { id: RightTab; label: string }[] = [
   { id: "watchlist", label: "Watchlist" },
@@ -31,6 +31,7 @@ export function RightSidebar({ desk }: Props) {
           type="button"
           className="right-expand"
           title="Expand panels"
+          aria-label="Expand right panels"
           onClick={() => desk.setRightOpen(true)}
         >
           ‹
@@ -42,6 +43,7 @@ export function RightSidebar({ desk }: Props) {
               type="button"
               className={`rail-btn${desk.rightTab === t.id ? " active" : ""}`}
               title={t.label}
+              aria-label={`Open ${t.label}`}
               onClick={() => {
                 desk.setRightOpen(true);
                 desk.setRightTab(t.id);
@@ -58,11 +60,13 @@ export function RightSidebar({ desk }: Props) {
   return (
     <aside className="right-rail" aria-label="Right panel">
       <div className="right-chrome">
-        <div className="right-tabs">
+        <div className="right-tabs" role="tablist" aria-label="Right sidebar panels">
           {TABS.map((t) => (
             <button
               key={t.id}
               type="button"
+              role="tab"
+              aria-selected={desk.rightTab === t.id}
               className={`rtab${desk.rightTab === t.id ? " active" : ""}`}
               onClick={() => desk.setRightTab(t.id)}
             >
@@ -74,6 +78,7 @@ export function RightSidebar({ desk }: Props) {
           type="button"
           className="right-minimize"
           title="Minimize panels"
+          aria-label="Minimize right panels"
           onClick={() => desk.setRightOpen(false)}
         >
           ›

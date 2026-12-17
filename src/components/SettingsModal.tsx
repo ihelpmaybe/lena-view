@@ -19,6 +19,9 @@ const DEFAULT_SOUND_PREFS: AlertSoundPrefs = {
   customName: null,
 };
 
+const MAX_AUDIO_BYTES = 5 * 1024 * 1024;
+const AUDIO_EXT_RE = /\.(wav|mp3|ogg|m4a|flac|aac|webm)$/i;
+
 export function SettingsModal({ desk }: Props) {
   const close = useCallback(() => desk.setShowSettings(false), [desk.setShowSettings]);
   const { backdropProps, dialogProps } = useModalDialog(close);
@@ -42,33 +45,33 @@ export function SettingsModal({ desk }: Props) {
           </button>
         </div>
         <div className="modal-body" style={{ padding: 16, display: "grid", gap: 12 }}>
-          <label className="menu-item">
+          <div className="menu-item">
             <span>Symbol</span>
             <span>{desk.symbol.symbol}</span>
-          </label>
-          <label className="menu-item">
+          </div>
+          <div className="menu-item">
             <span>Status line</span>
             <span>OHLC + change</span>
-          </label>
-          <label className="menu-item">
+          </div>
+          <div className="menu-item">
             <span>Scales and lines</span>
             <span>
               {desk.logScale ? "Log" : "Linear"}
               {desk.autoScale ? " · Auto" : ""}
             </span>
-          </label>
-          <label className="menu-item">
+          </div>
+          <div className="menu-item">
             <span>Canvas background</span>
             <span>#000000</span>
-          </label>
-          <label className="menu-item">
+          </div>
+          <div className="menu-item">
             <span>Grid lines</span>
             <span>Vert + Horz</span>
-          </label>
-          <label className="menu-item">
+          </div>
+          <div className="menu-item">
             <span>Crosshair</span>
             <span>Normal</span>
-          </label>
+          </div>
           <label className="menu-item">
             <span>Timezone</span>
             <select
@@ -84,17 +87,18 @@ export function SettingsModal({ desk }: Props) {
               ))}
             </select>
           </label>
-          <label className="menu-item">
+          <div className="menu-item">
             <span>Compare dual axis</span>
             <button
               type="button"
               className={`hdr-btn${desk.compareDualAxis ? " active" : ""}`}
+              aria-pressed={desk.compareDualAxis}
               onClick={() => desk.setCompareDualAxis((v) => !v)}
             >
               {desk.compareDualAxis ? "On" : "Off"}
             </button>
-          </label>
-          <label className="menu-item" style={{ alignItems: "flex-start" }}>
+          </div>
+          <div className="menu-item" style={{ alignItems: "flex-start" }}>
             <span>Alert sound</span>
             <span style={{ display: "grid", gap: 8, justifyItems: "end" }}>
               <span style={{ fontSize: 11, opacity: 0.85 }}>
@@ -130,6 +134,14 @@ export function SettingsModal({ desk }: Props) {
                       const file = e.target.files?.[0];
                       e.target.value = "";
                       if (!file) return;
+                      if (file.size === 0 || file.size > MAX_AUDIO_BYTES) {
+                        setSoundError("Audio file must be between 1 B and 5 MB.");
+                        return;
+                      }
+                      if (!file.type.startsWith("audio/") && !AUDIO_EXT_RE.test(file.name)) {
+                        setSoundError("Unsupported audio file.");
+                        return;
+                      }
                       const next = safeStorageRead(() => setCustomAlertSound(file), null);
                       if (!next) {
                         setSoundError("Unsupported audio file.");
@@ -146,11 +158,11 @@ export function SettingsModal({ desk }: Props) {
                 </button>
               </span>
             </span>
-          </label>
-          <label className="menu-item">
+          </div>
+          <div className="menu-item">
             <span>Alerts</span>
             <span>Browser tab + local sound only (no cloud push)</span>
-          </label>
+          </div>
           <div className="settings-legal">
             Lena View (MIT) · not affiliated with TradingView, Inc. Chart engine:
             TradingView Lightweight Charts™ (Apache-2.0).

@@ -1,7 +1,8 @@
 import { useCallback, useEffect, useMemo } from "react";
 import { LenaChart } from "../chart";
 import type { WatchItem } from "../data/markets";
-import { DEFAULT_REPLAY, type DeskState } from "../hooks/useDeskState";
+import { DEFAULT_REPLAY } from "../hooks/deskTypes";
+import type { DeskState } from "../hooks/useDeskState";
 import { useCompareBars } from "../hooks/useCompareBars";
 import { useReplayDisplayBars } from "../hooks/useReplayDisplayBars";
 import { useReplayPlayback } from "../hooks/useReplayPlayback";
@@ -41,7 +42,10 @@ export function ChartCanvas({ desk, symbolOverride, paneId = "main", primary = t
     if (!isPrimary) return;
     setReplayBarCount(fullBars.length);
     setReplay((r) => {
-      if (fullBars.length > 0 && r.cursor >= fullBars.length) {
+      if (fullBars.length === 0) {
+        return r.cursor === 0 && !r.playing ? r : { ...r, cursor: 0, playing: false };
+      }
+      if (r.cursor >= fullBars.length) {
         return { ...r, cursor: fullBars.length - 1 };
       }
       return r;
@@ -103,22 +107,22 @@ export function ChartCanvas({ desk, symbolOverride, paneId = "main", primary = t
   const sessionTint = sessionColorTokens(desk.session);
   const higherTf = higherIntervalFor(desk.interval);
   const mtfBars = useMemo(() => {
-    if (!isPrimary || !desk.mtfOverlay || !higherTf || !fullBars.length) return [];
-    return aggregateBarsToInterval(fullBars, higherTf);
-  }, [desk.mtfOverlay, fullBars, higherTf, isPrimary]);
+    if (!isPrimary || !desk.mtfOverlay || !higherTf || !bars.length) return [];
+    return aggregateBarsToInterval(bars, higherTf);
+  }, [bars, desk.mtfOverlay, higherTf, isPrimary]);
 
   const barBounds = useMemo(() => {
     let hi = Number.NEGATIVE_INFINITY;
     let lo = Number.POSITIVE_INFINITY;
-    for (const b of fullBars) {
+    for (const b of bars) {
       if (Number.isFinite(b.high) && b.high > hi) hi = b.high;
       if (Number.isFinite(b.low) && b.low < lo) lo = b.low;
     }
     return { hi, lo };
-  }, [fullBars]);
+  }, [bars]);
 
-  const priceHi = desk.ohlc.h || barBounds.hi;
-  const priceLo = desk.ohlc.l || barBounds.lo;
+  const priceHi = Number.isFinite(barBounds.hi) ? barBounds.hi : desk.ohlc.h;
+  const priceLo = Number.isFinite(barBounds.lo) ? barBounds.lo : desk.ohlc.l;
 
   return (
     <div
@@ -126,7 +130,7 @@ export function ChartCanvas({ desk, symbolOverride, paneId = "main", primary = t
       style={isPrimary ? { background: sessionTint.backdrop } : undefined}
     >
       {isPrimary && desk.mtfOverlay && higherTf && (
-        <MtfGhostOverlay bars={mtfBars} baseCount={fullBars.length} higherLabel={higherTf} />
+        <MtfGhostOverlay bars={mtfBars} baseCount={bars.length} higherLabel={higherTf} />
       )}
       {isPrimary && (
         <span className="session-chip" style={{ background: sessionTint.chipBg, color: sessionTint.chipFg }}>

@@ -1,30 +1,32 @@
 /** Desk chrome modules — compose with LenaChart or use alone. */
-export { AboutModal } from "./AboutModal";
-export { BottomDock } from "./BottomDock";
-export { ChartCanvas } from "./ChartCanvas";
-export { HeaderBar } from "./HeaderBar";
-export { IndicatorLegend } from "./IndicatorLegend";
-export { IndicatorModal } from "./IndicatorModal";
-export { LeftToolbar } from "./LeftToolbar";
 export { LegendOhlc } from "./LegendOhlc";
-export { RightSidebar } from "./RightSidebar";
-export { SettingsModal } from "./SettingsModal";
-export { StatusBar } from "./StatusBar";
-export { SymbolSearchModal } from "./SymbolSearchModal";
-export { TopToolbar } from "./TopToolbar";
-export { TweetPasteModal } from "./TweetPasteModal";
-export { ToolsCatalogModal } from "./ToolsCatalogModal";
-export { GoToDateModal } from "./GoToDateModal";
-export { DrawingPropertiesPanel } from "./DrawingPropertiesPanel";
-export { CsvImportDropZone } from "./CsvImportDropZone";
 export {
+  AboutModal,
   AlertLogPanel,
   AlertsPanel,
+  BottomDock,
   CalendarPanel,
+  ChartCanvas,
+  CompareSymbolPickerModal,
+  CsvImportDropZone,
   DetailsPanel,
+  DrawingPropertiesPanel,
+  GoToDateModal,
+  HeaderBar,
+  HotkeyHelpModal,
   HotlistPanel,
   IdeasPanel,
+  IndicatorLegend,
+  IndicatorModal,
+  LeftToolbar,
   NewsPanel,
   ObjectTreePanel,
+  RightSidebar,
+  SettingsModal,
+  StatusBar,
+  SymbolSearchModal,
+  ToolsCatalogModal,
+  TopToolbar,
+  TweetPasteModal,
   WatchlistPanel,
-} from "./panels";
+} from "./lazyComponents";

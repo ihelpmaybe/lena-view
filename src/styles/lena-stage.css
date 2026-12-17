@@ -143,7 +143,7 @@
   position: absolute;
   top: 8px;
   left: 10px;
-  z-index: 45;
+  z-index: 35;
   display: flex;
   flex-direction: column;
   gap: 3px;

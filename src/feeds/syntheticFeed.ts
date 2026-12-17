@@ -13,7 +13,7 @@ function seedPriceFor(symbol: string, ctx?: BarFeedContext): number {
   }
   const normalized = symbol.trim().toUpperCase();
   const row = WATCHLIST.find((w) => w.symbol === normalized);
-  return row?.last ?? 100;
+  return row && Number.isFinite(row.last) && row.last > 0 ? row.last : 100;
 }
 
 /** Deterministic demo bars (same math as pre-BarFeed desk). */

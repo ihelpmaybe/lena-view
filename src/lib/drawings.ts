@@ -158,11 +158,12 @@ export function pickDrawingAt(
       ? [...new Set(spatialPickCandidates(drawings, x, y, project))].sort((a, b) => b - a)
       : null;
   const scan =
-    indexed && indexed.length > 0
+    indexed !== null
       ? indexed
       : Array.from({ length: drawings.length }, (_, k) => drawings.length - 1 - k);
   for (const i of scan) {
     const d = drawings[i]!;
+    if (d.hidden) continue;
     const pr = project(d);
     if (!pr) continue;
     if (hitTestDrawing(d.kind, pr.a, pr.b, x, y, pr.verts, d.text)) return d.id;
@@ -245,12 +246,17 @@ export function hitTestDrawing(
     return ((x - cx) / rx) ** 2 + ((y - cy) / ry) ** 2 <= 1;
   }
   if (kind === "triangle") {
-    return pointInTri(
-      p,
-      { x: (a.x + b.x) / 2, y: Math.min(a.y, b.y) },
-      { x: b.x, y: Math.max(a.y, b.y) },
-      { x: a.x, y: Math.max(a.y, b.y) },
-    );
+    const t0 = { x: (a.x + b.x) / 2, y: Math.min(a.y, b.y) };
+    const t1 = { x: b.x, y: Math.max(a.y, b.y) };
+    const t2 = { x: a.x, y: Math.max(a.y, b.y) };
+    if (
+      distSqToSegment(p, t0, t1) <= thresh ||
+      distSqToSegment(p, t1, t2) <= thresh ||
+      distSqToSegment(p, t2, t0) <= thresh
+    ) {
+      return true;
+    }
+    return pointInTri(p, t0, t1, t2);
   }
   if (kind === "text") {
     const variant = parseAnnotationText(text)?.variant ?? (text === "Note" ? "note" : "text");
@@ -300,8 +306,10 @@ export function hitTestDrawing(
   if (kind === "fibSpiral") return hitTestPolylinePath(p, fibSpiralScreenPoints(a, b, 48), thresh);
   if (kind === "sineLine") return hitTestPolylinePath(p, sineLineScreenPoints(a, b, 32), thresh);
   if (kind === "sector") {
+    const dist = Math.hypot(p.x - a.x, p.y - a.y);
+    if (dist <= HIT_PX) return true;
     const r = Math.hypot(b.x - a.x, b.y - a.y);
-    if (Math.hypot(p.x - a.x, p.y - a.y) > r + HIT_PX) return false;
+    if (dist > r + HIT_PX) return false;
     const ang = Math.atan2(p.y - a.y, p.x - a.x);
     const ang2 = Math.atan2(b.y - a.y, b.x - a.x);
     return ang >= Math.min(0, ang2) - 0.08 && ang <= Math.max(0, ang2) + 0.08;

@@ -17,9 +17,12 @@ function hash(n: number) {
 
 /** Deterministic seed so symbol+interval switches are obvious and stable. */
 export function seriesSeed(symbol: string, interval: string, seedPrice: number) {
-  let h = seedPrice * 1000;
-  for (let i = 0; i < symbol.length; i++) h += symbol.charCodeAt(i) * (i + 3);
-  for (let i = 0; i < interval.length; i++) h += interval.charCodeAt(i) * (i + 11);
+  const safePrice = Number.isFinite(seedPrice) && seedPrice > 0 ? seedPrice : 100;
+  const sym = symbol.trim().toUpperCase();
+  const intv = interval.trim();
+  let h = safePrice * 1000;
+  for (let i = 0; i < sym.length; i++) h += sym.charCodeAt(i) * (i + 3);
+  for (let i = 0; i < intv.length; i++) h += intv.charCodeAt(i) * (i + 11);
   return h;
 }
 
@@ -42,7 +45,13 @@ export function generateBars(
   salt = 0,
 ): Bar[] {
   const safeSeed = Number.isFinite(seedPrice) && seedPrice > 0 ? seedPrice : 100;
-  const safeCount = Number.isFinite(count) && count >= 0 ? Math.floor(count) : 500;
+  const safeCount =
+    typeof count === "number" && Number.isFinite(count)
+      ? count <= 0
+        ? 0
+        : Math.floor(count)
+      : 500;
+  if (safeCount === 0) return [];
   const safeStep = Number.isFinite(stepSec) && stepSec >= 1 ? Math.floor(stepSec) : 3600;
   const safeSalt = Number.isFinite(salt) ? salt : 0;
 
@@ -54,7 +63,7 @@ export function generateBars(
   // Wider swings on higher TFs so interval changes are obvious
   const volScale = Math.min(0.04, 0.004 + Math.log10(safeStep + 10) * 0.006);
 
-  for (let i = safeCount; i >= 0; i--) {
+  for (let i = safeCount - 1; i >= 0; i--) {
     const t = (aligned - i * safeStep) as UTCTimestamp;
     const drift = (hash(i + safeSalt + safeSeed) - 0.48) * price * volScale;
     const shock = (hash(i * 7.1 + safeSalt) - 0.5) * price * volScale * 1.4;

@@ -18,6 +18,18 @@ import { sanitizeSeriesPoints } from "./rebuildSeriesSanitize";
 
 const MA_COLORS = ["#f0b90b", "#e91e63", "#26c6da", "#ab47bc", "#ff7043"];
 
+function posInt(v: number | undefined, fallback: number): number {
+  return typeof v === "number" && Number.isFinite(v) && v >= 1 ? Math.floor(v) : fallback;
+}
+
+function nonNegNum(v: number | undefined, fallback: number): number {
+  return typeof v === "number" && Number.isFinite(v) && v >= 0 ? v : fallback;
+}
+
+function posNum(v: number | undefined, fallback: number): number {
+  return typeof v === "number" && Number.isFinite(v) && v > 0 ? v : fallback;
+}
+
 /**
  * Attach price-pane overlay indicators (VWAP, bands, clouds, SAR, pivots, supertrend, MAs).
  * Returns true if the indicator matched an overlay builder.
@@ -33,8 +45,8 @@ export function attachOverlayIndicator(
   if (attachVwapSeries(chart, bars, ind, extras)) return true;
 
   if (/bollinger/i.test(name)) {
-    const period = ind.period ?? 20;
-    const std = ind.stdDev ?? 2;
+    const period = posInt(ind.period, 20);
+    const std = nonNegNum(ind.stdDev, 2);
     const bb = bollinger(bars, period, std);
     for (const [data, color] of [
       [bb.upper, "#7c4dff"],
@@ -55,7 +67,7 @@ export function attachOverlayIndicator(
   }
 
   if (/donchian/i.test(name)) {
-    const period = ind.period ?? 20;
+    const period = posInt(ind.period, 20);
     const ch = donchian(bars, period);
     for (const [data, color, title] of [
       [ch.upper, "#26c6da", "Donchian Up"],
@@ -77,9 +89,9 @@ export function attachOverlayIndicator(
   }
 
   if (/keltner/i.test(name)) {
-    const period = ind.period ?? 20;
-    const atrPeriod = ind.period2 ?? 10;
-    const mult = ind.stdDev ?? 2;
+    const period = posInt(ind.period, 20);
+    const atrPeriod = posInt(ind.period2, 10);
+    const mult = nonNegNum(ind.stdDev, 2);
     const kc = keltner(bars, period, atrPeriod, mult);
     for (const [data, color, title] of [
       [kc.upper, "#e91e63", "Keltner Up"],
@@ -101,9 +113,9 @@ export function attachOverlayIndicator(
   }
 
   if (/ichimoku/i.test(name)) {
-    const tenkanP = ind.period ?? 9;
-    const kijunP = ind.period2 ?? 26;
-    const senkouBP = ind.signalPeriod ?? 52;
+    const tenkanP = posInt(ind.period, 9);
+    const kijunP = posInt(ind.period2, 26);
+    const senkouBP = posInt(ind.signalPeriod, 52);
     const cloud = ichimoku(bars, tenkanP, kijunP, senkouBP, kijunP);
     const lines: [typeof cloud.tenkan, string, string][] = [
       [cloud.tenkan, "#2196f3", "Tenkan"],
@@ -128,8 +140,8 @@ export function attachOverlayIndicator(
   }
 
   if (/parabolic\s*sar|^sar$/i.test(name)) {
-    const step = ind.stdDev ?? 0.02;
-    const maxAf = (ind.period2 ?? 20) / 100;
+    const step = posNum(ind.stdDev, 0.02);
+    const maxAf = Math.max(step, posNum(ind.period2, 20) / 100);
     const sar = parabolicSar(bars, step, maxAf);
     const line = chart.addSeries(LineSeries, {
       color: "#ef5350",
@@ -171,7 +183,7 @@ export function attachOverlayIndicator(
   }
 
   if (/supertrend/i.test(name)) {
-    const st = supertrend(bars, ind.period ?? 10, ind.stdDev ?? 3);
+    const st = supertrend(bars, posInt(ind.period, 10), posNum(ind.stdDev, 3));
     const line = chart.addSeries(LineSeries, {
       color: "#26a69a",
       lineWidth: 2,
@@ -198,7 +210,7 @@ export function attachMovingAverageOverlay(
   if (!(/moving average|sma|ema|wma|hull|vwma|\bma\b|lsma/i.test(name) || /\d+/.test(name))) {
     return false;
   }
-  const period = ind.period ?? (Number(name.match(/\d+/)?.[0] ?? 21) || 21);
+  const period = posInt(ind.period ?? Number(name.match(/\d+/)?.[0]), 21);
   const line = chart.addSeries(LineSeries, {
     color: MA_COLORS[extras.length % MA_COLORS.length],
     lineWidth: 2,

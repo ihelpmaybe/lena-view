@@ -6,7 +6,7 @@ Chain RPC is **optional**. Lena View cold-boots on fixtures and synthetic bars. 
 
 - Desk and HTTP adapters do **not** hammer a node on mount.
 - Prefer **your** RPC (`rpc.json`, env, or UI paste) in the host app — public endpoints are failover only.
-- Home Lite node on LAN: `http://192.168.1.158:8545` (Pulse) when that box is up — not a public scraper target.
+- Local or self-hosted LAN node (for example `http://127.0.0.1:8545`) when configured by the host — not a public scraper target.
 
 ## Do
 

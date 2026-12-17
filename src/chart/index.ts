@@ -1,9 +1,14 @@
 export { LenaChart } from "./LenaChart";
-export { DrawingLayer, toolToKind } from "./DrawingLayer";
-export { ContextMenu } from "./ContextMenu";
-export type { ContextMenuItem } from "./ContextMenu";
-export { PriceScaleDock } from "./PriceScaleDock";
-export { TimeRangeBar, TIME_RANGES } from "./TimeRangeBar";
+export { LazyDrawingLayer as DrawingLayer } from "./LazyDrawingLayer";
+export type { DrawingLayerProps } from "./LazyDrawingLayer";
+export { toolToKind } from "./toolToKind";
+export { LazyContextMenu as ContextMenu } from "./LazyContextMenu";
+export type { ContextMenuItem, ContextMenuProps } from "./LazyContextMenu";
+export { LazyPriceScaleDock as PriceScaleDock } from "./LazyPriceScaleDock";
+export type { PriceScaleDockProps } from "./LazyPriceScaleDock";
+export { LazyTimeRangeBar as TimeRangeBar } from "./LazyTimeRangeBar";
+export type { TimeRangeBarProps } from "./LazyTimeRangeBar";
+export { TIME_RANGES, type TimeRangeKey } from "./timeRanges";
 export { LENA_CHART_DEFAULTS, mergeChartOptions } from "./chartDefaults";
 export {
   DEFAULT_SCALE_PREFS,

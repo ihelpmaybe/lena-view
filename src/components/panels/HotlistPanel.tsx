@@ -3,19 +3,28 @@ import { fmtPrice } from "../../lib/format";
 
 type Props = { desk: DeskState };
 
+function safeAbsChange(n: number): number {
+  return Number.isFinite(n) ? Math.abs(n) : -1;
+}
+
 export function HotlistPanel({ desk }: Props) {
   const sorted = [...desk.watchlist].sort(
-    (a, b) => Math.abs(b.changePct) - Math.abs(a.changePct),
+    (a, b) => safeAbsChange(b.changePct) - safeAbsChange(a.changePct),
   );
+  if (!sorted.length) {
+    return <div className="tree-empty">No symbols in watchlist</div>;
+  }
   return (
     <div className="watch-grid peer-layout">
       {sorted.map((w) => {
         const chg = Number.isFinite(w.changePct) ? w.changePct : 0;
         const up = chg >= 0;
+        const active = desk.symbol.symbol === w.symbol;
         return (
           <div
             key={w.symbol}
-            className="watch-row"
+            className={`watch-row${active ? " active" : ""}`}
+            aria-current={active ? "true" : undefined}
             onClick={() => desk.pickSymbol(w)}
             onKeyDown={(e) => {
               if (e.key === "Enter" || e.key === " ") {

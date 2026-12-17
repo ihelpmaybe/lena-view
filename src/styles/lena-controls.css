@@ -44,7 +44,7 @@
   border-radius: 6px;
   box-shadow: 0 8px 28px rgba(0, 0, 0, 0.55);
   padding: 4px;
-  z-index: 50;
+  z-index: 45;
   pointer-events: auto;
 }
 

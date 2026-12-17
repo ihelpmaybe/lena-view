@@ -5,14 +5,17 @@ import { mapBarsForSessionBreaks } from "./sessionBreaks";
 import { patchMainSeriesStyle } from "./patchMainSeriesStyle";
 import {
   disposeSeriesBundle,
+  hasNonVolumeIndicators,
+  loadIndicatorSeriesModule,
   rebuildSeries,
   restyleMainSeries,
+  type IndicatorSeriesModule,
 } from "./rebuildSeries";
+import type { IndicatorPrecompute } from "./rebuildSeriesIndicators";
 import {
   computeOhlcChangePct,
   sanitizeOhlcBars,
 } from "./rebuildSeriesSanitize";
-import { precomputeWorkerIndicators } from "../lib/indicatorPrecompute";
 import { applyDefaultViewportToChart } from "./lenaChartHints";
 import type { LenaChartRefs } from "./lenaChartTypes";
 import type { LenaChartProps } from "./types";
@@ -26,7 +29,7 @@ type SeriesSyncParams = {
 };
 
 /**
- * Synchronizes series teardown, async worker indicator precompute + full rebuild,
+ * Synchronizes series teardown, lazy indicator chunk + worker precompute + full rebuild,
  * and fast in-place style toggles without race conditions across rapid switches.
  */
 export function useChartSeriesSync({
@@ -40,6 +43,7 @@ export function useChartSeriesSync({
   const indicatorRebuildSeqRef = useRef(0);
   const prevStyleRef = useRef(props.chartStyle);
   const styleBootSkipRef = useRef(true);
+  const compareSymbolsKey = (props.compareSymbols ?? []).join("\u0000");
 
   // Drop LW series when feed clears and cancel any in-flight async rebuild.
   useEffect(() => {
@@ -55,7 +59,7 @@ export function useChartSeriesSync({
     refs.volRef.current = null;
     refs.extraRefs.current = [];
     refs.displayBarsRef.current = [];
-    viewportKeyRef.current = `${props.symbol}\u0000${props.interval}`;
+    viewportKeyRef.current = "";
     bumpViewTick();
   }, [ready, props.bars.length, props.symbol, props.interval, refs, bumpViewTick]);
 
@@ -66,17 +70,17 @@ export function useChartSeriesSync({
     const seq = ++indicatorRebuildSeqRef.current;
     let cancelled = false;
 
-    (async () => {
+    const isStale = () =>
+      cancelled ||
+      seq !== indicatorRebuildSeqRef.current ||
+      !refs.mountedRef.current ||
+      refs.chartRef.current !== chart;
+
+    const runSeriesRebuild = async () => {
       const stepSec = intervalToSeconds(props.interval);
       const cleanRaw = sanitizeOhlcBars(props.bars);
       if (!cleanRaw.length) {
-        if (
-          cancelled ||
-          seq !== indicatorRebuildSeqRef.current ||
-          refs.chartRef.current !== chart
-        ) {
-          return;
-        }
+        if (isStale()) return;
         disposeSeriesBundle(chart, {
           main: refs.mainRef.current ?? undefined,
           vol: refs.volRef.current ?? undefined,
@@ -86,20 +90,32 @@ export function useChartSeriesSync({
         refs.volRef.current = null;
         refs.extraRefs.current = [];
         refs.displayBarsRef.current = [];
+        viewportKeyRef.current = "";
         bumpViewTick();
         return;
       }
 
       const mappedDisplayBars = mapBarsForSessionBreaks(cleanRaw, stepSec, sessionBreaks);
-      const indicatorPre = await precomputeWorkerIndicators(mappedDisplayBars, props.indicators);
-      if (
-        cancelled ||
-        seq !== indicatorRebuildSeqRef.current ||
-        !refs.mountedRef.current ||
-        refs.chartRef.current !== chart
-      ) {
-        return;
+      const needsIndicators = hasNonVolumeIndicators(props.indicators);
+      let indicatorModule: IndicatorSeriesModule | undefined;
+      let indicatorPre: IndicatorPrecompute | undefined;
+      const precomputeStyle = refs.propsRef.current.chartStyle;
+
+      if (needsIndicators) {
+        try {
+          indicatorModule = await loadIndicatorSeriesModule();
+          if (isStale()) return;
+          const preBars = sanitizeOhlcBars(prepareMainBars(mappedDisplayBars, precomputeStyle));
+          indicatorPre = await indicatorModule.precomputeWorkerIndicators(
+            preBars,
+            props.indicators,
+          );
+        } catch {
+          /* indicator module failed to load; continue rendering main, volume, and compare */
+        }
       }
+
+      if (isStale()) return;
 
       const latest = refs.propsRef.current;
       const latestStyle = latest.chartStyle;
@@ -113,10 +129,12 @@ export function useChartSeriesSync({
           chartStyle: latestStyle,
           indicators: props.indicators,
           compareBars: props.compareBars,
+          compareSymbols: props.compareSymbols,
           symbol: props.symbol,
           interval: props.interval,
           sessionBreaks,
-          indicatorPre,
+          indicatorPre: latestStyle === precomputeStyle ? indicatorPre : undefined,
+          indicatorModule,
         },
         {
           main: refs.mainRef.current ?? undefined,
@@ -156,7 +174,9 @@ export function useChartSeriesSync({
           chg: computeOhlcChangePct(last.close, prev.close),
         });
       }
-    })();
+    };
+
+    void runSeriesRebuild();
 
     return () => {
       cancelled = true;
@@ -167,6 +187,7 @@ export function useChartSeriesSync({
     props.bars,
     props.indicators,
     props.compareBars,
+    compareSymbolsKey,
     props.symbol,
     props.interval,
     sessionBreaks,
@@ -209,6 +230,20 @@ export function useChartSeriesSync({
       priceLineVisible: showPriceLine,
     });
     bumpViewTick();
+
+    const display = sanitizeOhlcBars(prepareMainBars(mapped, props.chartStyle));
+    const last = display[display.length - 1];
+    const prev = display[display.length - 2] ?? last;
+    if (last) {
+      refs.propsRef.current.onOhlc?.({
+        o: last.open,
+        h: last.high,
+        l: last.low,
+        c: last.close,
+        v: last.volume,
+        chg: computeOhlcChangePct(last.close, prev.close),
+      });
+    }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [props.chartStyle]);
 }

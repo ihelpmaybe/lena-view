@@ -12,7 +12,7 @@ export type TradeTick = {
 
 export function alignBarOpenTime(unixSec: number, stepSec: number): number {
   const step = Number.isFinite(stepSec) && stepSec >= 1 ? Math.floor(stepSec) : 1;
-  return Math.floor(unixSec / step) * step;
+  return Math.floor(unixSec / step) * step || 0;
 }
 
 export type TickBarPushResult = {
@@ -41,6 +41,8 @@ export function createTickBarBucket(stepSecOrInterval: number | string): TickBar
   const stepSec = stepFromArg(stepSecOrInterval);
   let current: Bar | null = null;
   let openTime: number | null = null;
+  let firstTickTime: number | null = null;
+  let lastTickTime: number | null = null;
 
   function push(tick: TradeTick): TickBarPushResult {
     if (!Number.isFinite(tick.time) || !Number.isFinite(tick.price)) {
@@ -67,6 +69,8 @@ export function createTickBarBucket(stepSecOrInterval: number | string): TickBar
         volume: vol,
       };
       openTime = bucket;
+      firstTickTime = tick.time;
+      lastTickTime = tick.time;
       return { bar: { ...current }, closedBar };
     }
 
@@ -74,12 +78,22 @@ export function createTickBarBucket(stepSecOrInterval: number | string): TickBar
     if (prev == null) {
       throw new Error("lena tick bucket: open bucket without bar");
     }
+    let nextOpen = prev.open;
+    let nextClose = prev.close;
+    if (firstTickTime === null || tick.time < firstTickTime) {
+      nextOpen = p;
+      firstTickTime = tick.time;
+    }
+    if (lastTickTime === null || tick.time >= lastTickTime) {
+      nextClose = p;
+      lastTickTime = tick.time;
+    }
     const next: Bar = {
       time: prev.time,
-      open: prev.open,
+      open: nextOpen,
       high: Math.max(prev.high, p),
       low: Math.min(prev.low, p),
-      close: p,
+      close: nextClose,
       volume: prev.volume + vol,
     };
     current = next;
@@ -92,6 +106,8 @@ export function createTickBarBucket(stepSecOrInterval: number | string): TickBar
     reset: () => {
       current = null;
       openTime = null;
+      firstTickTime = null;
+      lastTickTime = null;
     },
   };
 }

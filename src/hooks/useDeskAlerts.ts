@@ -39,10 +39,11 @@ export function useDeskAlerts({ mainSymbol, setRightTab, setRightOpen }: Opts) {
     safeStorageWrite(() => saveDeskAlerts(alerts));
   }, [alerts]);
 
-  const addPriceLineAlert = useCallback(
-    (level: number) => {
-      if (!Number.isFinite(level)) return;
+  const addPriceAlert = useCallback(
+    (level: number, direction: "above" | "below" = "above") => {
+      if (!Number.isFinite(level) || level <= 0) return;
       const id = `price_drag_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 6)}`;
+      const ruleType = direction === "below" ? "price_cross_below" : "price_cross_above";
       const row: DeskAlert = {
         id,
         symbol: mainSymbol,
@@ -50,9 +51,9 @@ export function useDeskAlerts({ mainSymbol, setRightTab, setRightOpen }: Opts) {
         title: "Price line",
         status: "watching",
         enabled: true,
-        line: `Cross ${level.toPrecision(6)}`,
-        details: "Created by dragging the price scale strip. Local tab only.",
-        rule: { type: "price_cross_above", level },
+        line: `Cross ${direction} ${level.toPrecision(6)}`,
+        details: "Local tab only — browser notification + optional sound.",
+        rule: { type: ruleType, level },
       };
       setAlerts((prev) => [row, ...prev]);
       setRightTab("alerts");
@@ -60,6 +61,31 @@ export function useDeskAlerts({ mainSymbol, setRightTab, setRightOpen }: Opts) {
     },
     [mainSymbol, setRightOpen, setRightTab],
   );
+
+  const addPriceLineAlert = useCallback(
+    (level: number) => {
+      addPriceAlert(level, "above");
+    },
+    [addPriceAlert],
+  );
+
+  const toggleAlertEnabled = useCallback((id: string) => {
+    setAlerts((prev) =>
+      prev.map((a) => {
+        if (a.id !== id) return a;
+        const nextEnabled = a.enabled === false || a.status === "inactive";
+        return {
+          ...a,
+          enabled: nextEnabled,
+          status: nextEnabled ? "watching" : "inactive",
+        };
+      }),
+    );
+  }, []);
+
+  const removeAlert = useCallback((id: string) => {
+    setAlerts((prev) => prev.filter((a) => a.id !== id));
+  }, []);
 
   const pushAlertLog = useCallback(
     (entry: Omit<AlertLogEntry, "id" | "at"> & { at?: string }) => {
@@ -91,7 +117,10 @@ export function useDeskAlerts({ mainSymbol, setRightTab, setRightOpen }: Opts) {
   return {
     alerts,
     setAlerts,
+    addPriceAlert,
     addPriceLineAlert,
+    toggleAlertEnabled,
+    removeAlert,
     alertLog,
     pushAlertLog,
     wipeAlertLog,

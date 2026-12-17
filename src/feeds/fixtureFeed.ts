@@ -1,12 +1,12 @@
 import { getFeedSymbols, mergeFeedSymbolCatalogs, withFeedSymbols } from "./feedSymbols";
 import type { BarFeed } from "./types";
 import { filterBarsByRange } from "./range";
-import { fixtureBarsFor, listFixtureSymbolMetas } from "./fixtureRegistry";
+import { listFixtureSymbolMetas, loadFixtureBarsFor } from "./fixtureLoader";
 
-/** Offline OHLC from `fixtures/ohlc/*.json` (bundled at build time). */
+/** Offline OHLC from `fixtures/ohlc/*.json` (loaded lazily on first request). */
 export function createFixtureBarFeed(): BarFeed {
   const feed: BarFeed = async ({ symbol, interval, from, to }) => {
-    const bars = fixtureBarsFor(symbol, interval);
+    const bars = await loadFixtureBarsFor(symbol, interval);
     if (!bars) return [];
     return filterBarsByRange(bars, from, to);
   };

@@ -10,11 +10,11 @@ export function AboutModal({ onClose }: Props) {
       <div
         className="modal"
         style={{ width: 520 }}
-        aria-label="About Lena View"
+        aria-labelledby="about-modal-title"
         {...dialogProps}
       >
         <div className="modal-head">
-          <span>About Lena View</span>
+          <span id="about-modal-title">About Lena View</span>
           <button type="button" className="hdr-btn" aria-label="Close" onClick={onClose}>
             ✕
           </button>

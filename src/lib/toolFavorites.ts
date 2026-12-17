@@ -12,7 +12,8 @@ function readAll(): DrawToolId[] {
     if (!raw) return [...DEFAULT];
     const v = JSON.parse(raw) as unknown;
     if (!Array.isArray(v) || !v.length) return [...DEFAULT];
-    return v.filter((id): id is DrawToolId => typeof id === "string").slice(0, MAX);
+    const clean = v.filter((id): id is DrawToolId => typeof id === "string" && id.length > 0).slice(0, MAX);
+    return clean.length ? clean : [...DEFAULT];
   } catch {
     return [...DEFAULT];
   }

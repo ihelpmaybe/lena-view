@@ -12,7 +12,13 @@ export function AlertLogPanel({ entries, onClear }: Props) {
     <div className="alert-log">
       <div className="watch-head">
         <span>Alert log</span>
-        <button type="button" className="hdr-btn" onClick={onClear} disabled={!entries.length}>
+        <button
+          type="button"
+          className="hdr-btn"
+          aria-label="Clear alert log"
+          onClick={onClear}
+          disabled={!entries.length}
+        >
           Clear
         </button>
       </div>
@@ -27,10 +33,10 @@ export function AlertLogPanel({ entries, onClear }: Props) {
             <PeerCard
               key={e.id}
               className="alert-item"
-              title={`${e.symbol} · ${e.title}`}
+              title={`${e.symbol || "—"} · ${e.title || "Alert"}`}
               status={atLabel}
-              line={e.line}
-              details={`Alert id ${e.alertId}`}
+              line={e.line || "—"}
+              details={`Alert id ${e.alertId || "—"}`}
             />
           );
         })}

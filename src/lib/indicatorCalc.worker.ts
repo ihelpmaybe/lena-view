@@ -1,6 +1,8 @@
 /// <reference lib="webworker" />
 import type { Bar } from "../data/ohlc";
-import { bollinger, ichimoku, macd, rsi } from "./indicators.ts";
+import { bollinger } from "./indicatorsCore.ts";
+import { ichimoku } from "./indicatorsTrend.ts";
+import { macd, rsi } from "./indicatorsOscCore.ts";
 
 export type IndicatorWorkerRequest =
   | { id: number; kind: "rsi"; bars: Bar[]; period: number }

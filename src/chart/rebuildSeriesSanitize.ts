@@ -87,9 +87,15 @@ export function safeComparePercentLineData(
 ): CompareLinePoint[] {
   if (!compareBars.length) return [];
 
+  const aligned =
+    mainBars.length > 0 && compareBars.length > mainBars.length
+      ? compareBars.slice(-mainBars.length)
+      : compareBars;
+  const timeOffset = mainBars.length > aligned.length ? mainBars.length - aligned.length : 0;
+
   let base: number | null = null;
-  for (let i = 0; i < compareBars.length; i++) {
-    const c = compareBars[i]?.close;
+  for (let i = 0; i < aligned.length; i++) {
+    const c = aligned[i]?.close;
     if (typeof c === "number" && Number.isFinite(c) && c !== 0) {
       base = c;
       break;
@@ -100,10 +106,10 @@ export function safeComparePercentLineData(
   const out: CompareLinePoint[] = [];
   let lastTime = -Infinity;
 
-  for (let i = 0; i < compareBars.length; i++) {
-    const b = compareBars[i];
+  for (let i = 0; i < aligned.length; i++) {
+    const b = aligned[i];
     if (!b || !Number.isFinite(b.close)) continue;
-    const rawTime = mainBars[i]?.time ?? b.time;
+    const rawTime = mainBars[timeOffset + i]?.time ?? b.time;
     const t = Number(rawTime);
     if (!Number.isFinite(t)) continue;
     const value = (b.close / base - 1) * 100;

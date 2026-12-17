@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { Bar } from "../data/ohlc";
 import type { DeskState } from "../hooks/useDeskState";
 import { useModalDialog } from "../hooks/useModalDialog";
@@ -46,12 +46,15 @@ export function GoToDateModal({ desk, bars, onJump }: Props) {
     bars.length ? String(bars.length) : "1",
   );
   const [error, setError] = useState<string | null>(null);
+  const seededDateRef = useRef(last != null);
 
   useEffect(() => {
-    if (!dateVal && last != null) {
+    if (!seededDateRef.current && last != null) {
+      seededDateRef.current = true;
       setDateVal(toLocalInputValue(last));
+      setBarVal(String(bars.length));
     }
-  }, [dateVal, last]);
+  }, [bars.length, last]);
 
   const rangeHint = useMemo(() => {
     if (first == null || last == null || !Number.isFinite(first) || !Number.isFinite(last)) {
@@ -64,15 +67,15 @@ export function GoToDateModal({ desk, bars, onJump }: Props) {
     if (!bars.length) return;
     setError(null);
     if (mode === "bar") {
-      const raw = Number(barVal.trim());
-      if (!barVal.trim() || !Number.isFinite(raw)) {
+      const trimmed = barVal.trim();
+      const raw = Number(trimmed);
+      if (!trimmed || !Number.isFinite(raw) || raw < 1 || raw > bars.length) {
         setError(`Enter a bar number between 1 and ${bars.length}.`);
         return;
       }
-      const n = Math.max(1, Math.min(bars.length, Math.round(raw)));
-      onJump(n - 1);
+      onJump(Math.round(raw) - 1);
     } else {
-      const ms = Date.parse(dateVal);
+      const ms = Date.parse(dateVal.trim());
       if (!dateVal.trim() || Number.isNaN(ms)) {
         setError("Enter a valid date and time.");
         return;
@@ -99,9 +102,11 @@ export function GoToDateModal({ desk, bars, onJump }: Props) {
           <p style={{ margin: "0 0 10px", fontSize: 12, color: "var(--lena-muted)" }}>
             Jumps the visible series on this PC. {rangeHint}
           </p>
-          <div className="ind-tabs" style={{ marginBottom: 10 }}>
+          <div className="ind-tabs" role="tablist" aria-label="Jump mode" style={{ marginBottom: 10 }}>
             <button
               type="button"
+              role="tab"
+              aria-selected={mode === "date"}
               className={`ind-tab${mode === "date" ? " active" : ""}`}
               onClick={() => {
                 setMode("date");
@@ -112,6 +117,8 @@ export function GoToDateModal({ desk, bars, onJump }: Props) {
             </button>
             <button
               type="button"
+              role="tab"
+              aria-selected={mode === "bar"}
               className={`ind-tab${mode === "bar" ? " active" : ""}`}
               onClick={() => {
                 setMode("bar");
