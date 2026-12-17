@@ -31,15 +31,34 @@ export type IndicatorSeriesCsv = {
 
 type Point = { time: Bar["time"]; value: number };
 
+const PLAIN_NUMBER_RE = /^[+-]?\d+(?:\.\d+)?(?:[eE][+-]?\d+)?$/;
+const FORMULA_PREFIX_RE = /^[=+\-@\t\r]/;
+
+function escapeCsvCell(raw: string): string {
+  let cell = raw;
+  if (FORMULA_PREFIX_RE.test(cell) && !PLAIN_NUMBER_RE.test(cell)) {
+    cell = `'${cell}`;
+  }
+  if (/[",\r\n]/.test(cell)) {
+    return `"${cell.replace(/"/g, '""')}"`;
+  }
+  return cell;
+}
+
 function joinByTime(series: Record<string, Point[]>): { columns: string[]; rows: string[][] } {
   const keys = Object.keys(series);
   const map = new Map<number, Record<string, number>>();
   for (const key of keys) {
-    for (const p of series[key]) {
+    for (const p of series[key]!) {
+      if (!Number.isFinite(p.value)) continue;
       const t = p.time as number;
-      const row = map.get(t) ?? {};
+      if (!Number.isFinite(t)) continue;
+      let row = map.get(t);
+      if (!row) {
+        row = Object.create(null) as Record<string, number>;
+        map.set(t, row);
+      }
       row[key] = p.value;
-      map.set(t, row);
     }
   }
   const times = [...map.keys()].sort((a, b) => a - b);
@@ -132,8 +151,8 @@ export function indicatorValuesForCsv(bars: Bar[], ind: ActiveIndicator): Indica
 }
 
 export function indicatorSeriesToCsvText(payload: IndicatorSeriesCsv): string {
-  const header = payload.columns.join(",");
-  const body = payload.rows.map((r) => r.join(",")).join("\n");
+  const header = payload.columns.map(escapeCsvCell).join(",");
+  const body = payload.rows.map((r) => r.map(escapeCsvCell).join(",")).join("\n");
   return `${header}\n${body}\n`;
 }
 
@@ -143,7 +162,8 @@ export function exportIndicatorsCsv(bars: Bar[], indicators: ActiveIndicator[]):
   for (const ind of indicators) {
     const payload = indicatorValuesForCsv(bars, ind);
     if (!payload) continue;
-    chunks.push(`# ${payload.name}\n${indicatorSeriesToCsvText(payload).trimEnd()}`);
+    const safeName = payload.name.replace(/[\r\n]+/g, " ").trim();
+    chunks.push(`# ${safeName}\n${indicatorSeriesToCsvText(payload).trimEnd()}`);
   }
   return chunks.join("\n\n") + (chunks.length ? "\n" : "");
 }

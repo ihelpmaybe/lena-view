@@ -8,7 +8,8 @@ type Props = {
 
 /** OHLC + change readout meant to sit beside the symbol legend label. */
 export function LegendOhlc({ ohlc, className }: Props) {
-  const chgUp = ohlc.chg >= 0;
+  const chg = Number.isFinite(ohlc.chg) ? ohlc.chg : 0;
+  const chgUp = chg >= 0;
   const chip = className === "chip";
   return (
     <span
@@ -29,7 +30,7 @@ export function LegendOhlc({ ohlc, className }: Props) {
       </span>
       <span className={chgUp ? "up" : "dn"}>
         {chgUp ? "+" : ""}
-        {ohlc.chg.toFixed(2)}%
+        {chg.toFixed(2)}%
       </span>
       <span className="vol">Vol {ohlc.v ? fmtCompact(ohlc.v) : "—"}</span>
     </span>

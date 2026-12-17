@@ -32,15 +32,16 @@ export function higherIntervalFor(interval: IntervalId): IntervalId | null {
 export function aggregateBarsToInterval(bars: Bar[], targetInterval: string): Bar[] {
   if (!bars.length) return [];
   const step = intervalToSeconds(targetInterval);
-  if (step <= 0) return bars.slice();
+  if (!Number.isFinite(step) || step <= 0) return bars.slice();
 
   const out: Bar[] = [];
   let cur: Bar | null = null;
-  let bucket = -1;
+  let bucket = NaN;
 
   for (const b of bars) {
     const t = b.time as number;
-    const openT = t - (t % step);
+    if (!Number.isFinite(t)) continue;
+    const openT = Math.floor(t / step) * step;
     if (bucket !== openT || !cur) {
       if (cur) out.push(cur);
       cur = {
@@ -49,14 +50,14 @@ export function aggregateBarsToInterval(bars: Bar[], targetInterval: string): Ba
         high: b.high,
         low: b.low,
         close: b.close,
-        volume: b.volume,
+        volume: Number.isFinite(b.volume) ? b.volume : 0,
       };
       bucket = openT;
     } else {
       cur.high = Math.max(cur.high, b.high);
       cur.low = Math.min(cur.low, b.low);
       cur.close = b.close;
-      cur.volume += b.volume;
+      if (Number.isFinite(b.volume)) cur.volume += b.volume;
     }
   }
   if (cur) out.push(cur);

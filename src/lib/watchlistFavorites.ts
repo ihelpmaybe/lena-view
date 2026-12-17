@@ -16,7 +16,11 @@ function readAll(): string[] {
 
 function writeAll(symbols: string[]): void {
   if (typeof localStorage === "undefined") return;
-  localStorage.setItem(STORAGE_KEY, JSON.stringify(symbols.slice(0, MAX)));
+  try {
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(symbols.slice(0, MAX)));
+  } catch {
+    /* quota / private mode */
+  }
 }
 
 export function loadWatchlistFavorites(): string[] {

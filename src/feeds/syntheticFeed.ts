@@ -4,8 +4,15 @@ import type { BarFeed, BarFeedContext } from "./types";
 import { filterBarsByRange } from "./range";
 
 function seedPriceFor(symbol: string, ctx?: BarFeedContext): number {
-  if (ctx?.seedPrice != null && ctx.seedPrice > 0) return ctx.seedPrice;
-  const row = WATCHLIST.find((w) => w.symbol === symbol);
+  if (
+    ctx?.seedPrice != null &&
+    Number.isFinite(ctx.seedPrice) &&
+    ctx.seedPrice > 0
+  ) {
+    return ctx.seedPrice;
+  }
+  const normalized = symbol.trim().toUpperCase();
+  const row = WATCHLIST.find((w) => w.symbol === normalized);
   return row?.last ?? 100;
 }
 

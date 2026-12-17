@@ -17,7 +17,7 @@ type Props = {
   onUpdate: (
     id: string,
     patch: Partial<
-      Pick<ActiveIndicator, "period" | "period2" | "signalPeriod" | "stdDev" | "visible">
+      Pick<ActiveIndicator, "period" | "period2" | "signalPeriod" | "stdDev" | "visible" | "source">
     >,
   ) => void;
   onReorder?: (fromId: string, toId: string) => void;
@@ -62,15 +62,24 @@ export function IndicatorLegend({
   const [dropCompare, setDropCompare] = useState<string | null>(null);
   const rootRef = useRef<HTMLDivElement | null>(null);
 
+  const activeEditId = editId && indicators.some((i) => i.id === editId) ? editId : null;
+
   useEffect(() => {
-    if (!editId) return;
+    if (!activeEditId) return;
     const onDown = (e: MouseEvent) => {
       const t = e.target as Node;
       if (!rootRef.current?.contains(t)) setEditId(null);
     };
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape") setEditId(null);
+    };
     document.addEventListener("mousedown", onDown);
-    return () => document.removeEventListener("mousedown", onDown);
-  }, [editId]);
+    window.addEventListener("keydown", onKey);
+    return () => {
+      document.removeEventListener("mousedown", onDown);
+      window.removeEventListener("keydown", onKey);
+    };
+  }, [activeEditId]);
 
   const finishDrag = () => {
     setDragId(null);
@@ -78,8 +87,13 @@ export function IndicatorLegend({
   };
 
   const tryReorder = (targetId: string) => {
-    if (!dragId || dragId === targetId) return;
-    onReorder?.(dragId, targetId);
+    if (!dragId || dragId === targetId) {
+      finishDrag();
+      return;
+    }
+    const hasBoth =
+      indicators.some((i) => i.id === dragId) && indicators.some((i) => i.id === targetId);
+    if (hasBoth) onReorder?.(dragId, targetId);
     finishDrag();
   };
 
@@ -89,13 +103,24 @@ export function IndicatorLegend({
   };
 
   const tryReorderCompare = (targetSym: string) => {
-    if (!dragCompare || dragCompare === targetSym) return;
-    onReorderCompare?.(dragCompare, targetSym);
+    if (!dragCompare || dragCompare === targetSym) {
+      finishCompareDrag();
+      return;
+    }
+    if (compareSymbols.includes(dragCompare) && compareSymbols.includes(targetSym)) {
+      onReorderCompare?.(dragCompare, targetSym);
+    }
     finishCompareDrag();
   };
 
   const magnetLabel =
-    magnet === "strong" ? "Magnet strong" : magnet === "weak" ? "Magnet weak" : magnet === "off" ? "Magnet off" : null;
+    magnet === "strong"
+      ? "Magnet strong"
+      : magnet === "weak"
+        ? "Magnet weak"
+        : magnet === "off"
+          ? "Magnet off"
+          : null;
 
   return (
     <div className="legend" ref={rootRef}>
@@ -122,8 +147,13 @@ export function IndicatorLegend({
               e.dataTransfer.dropEffect = "move";
               setDropCompare(sym);
             }}
-            onDragLeave={() => {
-              if (dropCompare === sym) setDropCompare(null);
+            onDragLeave={(e) => {
+              if (
+                dropCompare === sym &&
+                !e.currentTarget.contains(e.relatedTarget as Node | null)
+              ) {
+                setDropCompare(null);
+              }
             }}
             onDrop={(e) => {
               e.preventDefault();
@@ -171,7 +201,7 @@ export function IndicatorLegend({
         const hidden = ind.visible === false;
         const label = legendDisplayLabel(ind);
         const paramHint = legendParamHint(ind);
-        const isEditing = editId === ind.id;
+        const isEditing = activeEditId === ind.id;
         const isDragging = dragId === ind.id;
         const isDrop = dropId === ind.id && dragId != null && dragId !== ind.id;
         return (
@@ -184,8 +214,13 @@ export function IndicatorLegend({
                 e.dataTransfer.dropEffect = "move";
                 setDropId(ind.id);
               }}
-              onDragLeave={() => {
-                if (dropId === ind.id) setDropId(null);
+              onDragLeave={(e) => {
+                if (
+                  dropId === ind.id &&
+                  !e.currentTarget.contains(e.relatedTarget as Node | null)
+                ) {
+                  setDropId(null);
+                }
               }}
               onDrop={(e) => {
                 e.preventDefault();

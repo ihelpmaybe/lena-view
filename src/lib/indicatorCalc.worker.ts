@@ -37,6 +37,7 @@ export type IndicatorWorkerResponse =
 
 self.onmessage = (ev: MessageEvent<IndicatorWorkerRequest>) => {
   const msg = ev.data;
+  if (!msg || typeof msg !== "object" || typeof msg.id !== "number") return;
   try {
     if (msg.kind === "rsi") {
       const data = rsi(msg.bars, msg.period);
@@ -56,8 +57,17 @@ self.onmessage = (ev: MessageEvent<IndicatorWorkerRequest>) => {
       self.postMessage(out);
       return;
     }
-    const data = ichimoku(msg.bars, msg.tenkan, msg.kijun, msg.senkouB);
-    const out: IndicatorWorkerResponse = { id: msg.id, ok: true, kind: "ichimoku", data };
+    if (msg.kind === "ichimoku") {
+      const data = ichimoku(msg.bars, msg.tenkan, msg.kijun, msg.senkouB);
+      const out: IndicatorWorkerResponse = { id: msg.id, ok: true, kind: "ichimoku", data };
+      self.postMessage(out);
+      return;
+    }
+    const out: IndicatorWorkerResponse = {
+      id: (msg as { id: number }).id,
+      ok: false,
+      error: "unsupported indicator kind",
+    };
     self.postMessage(out);
   } catch (e) {
     const out: IndicatorWorkerResponse = {

@@ -8,7 +8,11 @@ function readAll(): string[] {
     if (!raw) return [];
     const v = JSON.parse(raw) as unknown;
     if (!Array.isArray(v)) return [];
-    return v.filter((s) => typeof s === "string").map((s) => s.trim().toUpperCase());
+    return v
+      .filter((s): s is string => typeof s === "string")
+      .map((s) => s.trim().toUpperCase())
+      .filter(Boolean)
+      .slice(0, MAX);
   } catch {
     return [];
   }
@@ -16,7 +20,11 @@ function readAll(): string[] {
 
 function writeAll(symbols: string[]): void {
   if (typeof localStorage === "undefined") return;
-  localStorage.setItem(STORAGE_KEY, JSON.stringify(symbols.slice(0, MAX)));
+  try {
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(symbols.slice(0, MAX)));
+  } catch {
+    /* quota / private mode */
+  }
 }
 
 export function loadSymbolRecent(): string[] {

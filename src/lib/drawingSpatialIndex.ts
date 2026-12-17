@@ -1,21 +1,24 @@
 import type { Drawing, ScreenPoint } from "../chart/types.ts";
 
 const CELL = 72;
+const MAX_CELLS_PER_DRAWING = 256;
 
 type Projected = { a: ScreenPoint; b: ScreenPoint; verts?: ScreenPoint[] };
 
-function bboxOf(pr: Projected): { x0: number; y0: number; x1: number; y1: number } {
+function bboxOf(pr: Projected): { x0: number; y0: number; x1: number; y1: number } | null {
   const pts = pr.verts?.length ? pr.verts : [pr.a, pr.b];
   let x0 = Infinity;
   let y0 = Infinity;
   let x1 = -Infinity;
   let y1 = -Infinity;
   for (const p of pts) {
+    if (!Number.isFinite(p.x) || !Number.isFinite(p.y)) continue;
     x0 = Math.min(x0, p.x);
     y0 = Math.min(y0, p.y);
     x1 = Math.max(x1, p.x);
     y1 = Math.max(y1, p.y);
   }
+  if (!Number.isFinite(x0) || !Number.isFinite(y0)) return null;
   const pad = 14;
   return { x0: x0 - pad, y0: y0 - pad, x1: x1 + pad, y1: y1 + pad };
 }
@@ -34,18 +37,27 @@ export function spatialPickCandidates(
   y: number,
   project: (d: Drawing) => Projected | null,
 ): number[] {
+  if (!Number.isFinite(x) || !Number.isFinite(y)) return [];
   const grid = new Map<string, number[]>();
-  const projected: (Projected | null)[] = new Array(drawings.length);
+  const largeHits: number[] = [];
 
   for (let i = 0; i < drawings.length; i++) {
-    const pr = project(drawings[i]);
-    projected[i] = pr;
+    const pr = project(drawings[i]!);
     if (!pr) continue;
-    const { x0, y0, x1, y1 } = bboxOf(pr);
+    const box = bboxOf(pr);
+    if (!box) continue;
+    const { x0, y0, x1, y1 } = box;
     const cx0 = Math.floor(x0 / CELL);
     const cy0 = Math.floor(y0 / CELL);
     const cx1 = Math.floor(x1 / CELL);
     const cy1 = Math.floor(y1 / CELL);
+    const cellSpan = (cx1 - cx0 + 1) * (cy1 - cy0 + 1);
+    if (!Number.isFinite(cellSpan) || cellSpan > MAX_CELLS_PER_DRAWING) {
+      if (x >= x0 - CELL && x <= x1 + CELL && y >= y0 - CELL && y <= y1 + CELL) {
+        largeHits.push(i);
+      }
+      continue;
+    }
     for (let cx = cx0; cx <= cx1; cx++) {
       for (let cy = cy0; cy <= cy1; cy++) {
         const k = cellKey(cx, cy);
@@ -60,6 +72,10 @@ export function spatialPickCandidates(
   const cy = Math.floor(y / CELL);
   const seen = new Set<number>();
   const out: number[] = [];
+  for (const i of largeHits) {
+    seen.add(i);
+    out.push(i);
+  }
   for (let dx = -1; dx <= 1; dx++) {
     for (let dy = -1; dy <= 1; dy++) {
       const bucket = grid.get(cellKey(cx + dx, cy + dy));

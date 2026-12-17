@@ -19,8 +19,12 @@ function recordedUrlMatches(recordingUrl: string, requestUrl: string): boolean {
     const rec = new URL(recordingUrl);
     const req = new URL(requestUrl);
     if (rec.origin !== req.origin || rec.pathname !== req.pathname) return false;
-    if (rec.searchParams.get("symbol") !== req.searchParams.get("symbol")) return false;
-    if (rec.searchParams.get("interval") !== req.searchParams.get("interval")) return false;
+    const recSym = rec.searchParams.get("symbol")?.trim().toUpperCase();
+    const reqSym = req.searchParams.get("symbol")?.trim().toUpperCase();
+    if (recSym !== reqSym) return false;
+    if (rec.searchParams.get("interval")?.trim() !== req.searchParams.get("interval")?.trim()) {
+      return false;
+    }
     if (!rec.searchParams.has("from") && !rec.searchParams.has("to")) return true;
     return (
       rec.searchParams.get("from") === req.searchParams.get("from") &&

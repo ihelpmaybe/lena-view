@@ -83,6 +83,7 @@ export function mergeChartOptions(
 
 function deepMerge(target: Record<string, unknown>, src: Record<string, unknown>) {
   for (const [k, v] of Object.entries(src)) {
+    if (k === "__proto__" || k === "constructor" || k === "prototype") continue;
     if (v && typeof v === "object" && !Array.isArray(v)) {
       const cur = target[k];
       const base =

@@ -2,12 +2,11 @@ const STAY_KEY = "lena-stay-in-drawing";
 const TZ_KEY = "lena-chart-timezone";
 const DUAL_AXIS_KEY = "lena-compare-dual-axis";
 
-export type ChartTimezone = "UTC" | "local" | "UTC" | "Europe/London" | "Asia/Tokyo";
+export type ChartTimezone = "local" | "UTC" | "Europe/London" | "Asia/Tokyo";
 
 export const CHART_TIMEZONE_OPTIONS: { id: ChartTimezone; label: string }[] = [
   { id: "local", label: "Local" },
   { id: "UTC", label: "UTC" },
-  { id: "UTC", label: "New York" },
   { id: "Europe/London", label: "London" },
   { id: "Asia/Tokyo", label: "Tokyo" },
 ];

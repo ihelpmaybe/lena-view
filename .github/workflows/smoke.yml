@@ -1,0 +1,44 @@
+name: smoke
+
+on:
+  push:
+    branches: [main, master]
+  pull_request:
+
+jobs:
+  smoke:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: npm
+      - name: Install
+        run: |
+          if [ -f package-lock.json ]; then
+            npm ci --ignore-scripts
+          else
+            npm install --ignore-scripts
+          fi
+          if [ -f node_modules/esbuild/install.js ]; then
+            node node_modules/esbuild/install.js
+          fi
+      - name: Typecheck and build
+        run: |
+          npm run typecheck
+          npm run build
+          npm run build:lib
+      - name: Node smokes
+        run: |
+          npm run smoke:compare
+          npm run smoke:drawings
+          npm run smoke:logic
+          npm run smoke:fixtures
+          npm run smoke:http-cache
+          npm run smoke:recorded-http
+          npm run smoke:http-recorded
+          npm run smoke:indicator-worker
+          npm run smoke:indicator-export
+          npm run smoke:verify

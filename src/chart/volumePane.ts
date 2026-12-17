@@ -9,13 +9,20 @@ export const DEFAULT_VOL_HEIGHT_RATIO = 0.22;
 const MIN_VOL_RATIO = 0.1;
 const MAX_VOL_RATIO = 0.55;
 
+function clampRatio(ratio: number): number {
+  if (!Number.isFinite(ratio)) return DEFAULT_VOL_HEIGHT_RATIO;
+  return Math.min(MAX_VOL_RATIO, Math.max(MIN_VOL_RATIO, ratio));
+}
+
 function readAll(): Record<string, number> {
   if (typeof localStorage === "undefined") return {};
   try {
     const raw = localStorage.getItem(STORAGE_KEY);
     if (!raw) return {};
     const v = JSON.parse(raw) as unknown;
-    return v && typeof v === "object" ? (v as Record<string, number>) : {};
+    return v && typeof v === "object" && !Array.isArray(v)
+      ? (v as Record<string, number>)
+      : {};
   } catch {
     return {};
   }
@@ -24,38 +31,46 @@ function readAll(): Record<string, number> {
 export function loadVolPaneHeightRatio(symbol: string): number | null {
   const n = readAll()[symbol];
   if (typeof n !== "number" || !Number.isFinite(n)) return null;
-  return Math.min(MAX_VOL_RATIO, Math.max(MIN_VOL_RATIO, n));
+  return clampRatio(n);
 }
 
 export function saveVolPaneHeightRatio(symbol: string, ratio: number): void {
-  if (typeof localStorage === "undefined") return;
-  const all = readAll();
-  all[symbol] = Math.min(MAX_VOL_RATIO, Math.max(MIN_VOL_RATIO, ratio));
-  localStorage.setItem(STORAGE_KEY, JSON.stringify(all));
-}
-
-function clampRatio(ratio: number): number {
-  return Math.min(MAX_VOL_RATIO, Math.max(MIN_VOL_RATIO, ratio));
+  if (typeof localStorage === "undefined" || !Number.isFinite(ratio)) return;
+  try {
+    const all = readAll();
+    all[symbol] = clampRatio(ratio);
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(all));
+  } catch {
+    /* ignore storage quota / private-mode write failures */
+  }
 }
 
 /** Apply relative pane stretch factors from a volume height ratio. */
 export function applyVolPaneStretch(chart: IChartApi, volRatio: number): void {
-  const panes = chart.panes();
-  if (panes.length < 2) return;
-  const v = clampRatio(volRatio);
-  panes[0].setStretchFactor(1 - v);
-  panes[VOL_PANE_INDEX].setStretchFactor(v);
+  try {
+    const panes = chart.panes();
+    if (panes.length < 2) return;
+    const v = clampRatio(volRatio);
+    panes[0].setStretchFactor(1 - v);
+    panes[VOL_PANE_INDEX].setStretchFactor(v);
+  } catch {
+    /* chart disposed or pane unavailable */
+  }
 }
 
 /** Ratio of volume pane stretch to total (main + volume). */
 export function readVolHeightRatio(chart: IChartApi): number | null {
-  const panes = chart.panes();
-  if (panes.length < 2) return null;
-  const v = panes[VOL_PANE_INDEX].getStretchFactor();
-  const m = panes[0].getStretchFactor();
-  const sum = v + m;
-  if (!(sum > 0)) return null;
-  return clampRatio(v / sum);
+  try {
+    const panes = chart.panes();
+    if (panes.length < 2) return null;
+    const v = panes[VOL_PANE_INDEX].getStretchFactor();
+    const m = panes[0].getStretchFactor();
+    const sum = v + m;
+    if (!Number.isFinite(sum) || !(sum > 0)) return null;
+    return clampRatio(v / sum);
+  } catch {
+    return null;
+  }
 }
 
 /**
@@ -67,7 +82,12 @@ export function syncVolumePane(
   visible: boolean,
   symbol: string,
 ): number | null {
-  const panes = chart.panes();
+  let panes;
+  try {
+    panes = chart.panes();
+  } catch {
+    return null;
+  }
 
   if (!visible) {
     if (panes.length > 1) {
@@ -82,10 +102,11 @@ export function syncVolumePane(
 
   const hadVolPane = panes.length > 1;
   if (!hadVolPane) {
-    chart.addPane();
-  }
-
-  if (!hadVolPane) {
+    try {
+      chart.addPane();
+    } catch {
+      return null;
+    }
     const saved = loadVolPaneHeightRatio(symbol);
     applyVolPaneStretch(chart, saved ?? DEFAULT_VOL_HEIGHT_RATIO);
   }

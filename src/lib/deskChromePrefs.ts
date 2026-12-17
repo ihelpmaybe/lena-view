@@ -14,7 +14,13 @@ function readAll(): DeskChromePrefs {
     const raw = localStorage.getItem(STORAGE_KEY);
     if (!raw) return {};
     const v = JSON.parse(raw) as unknown;
-    return v && typeof v === "object" ? (v as DeskChromePrefs) : {};
+    if (!v || typeof v !== "object" || Array.isArray(v)) return {};
+    const obj = v as Record<string, unknown>;
+    const clean: DeskChromePrefs = {};
+    if (typeof obj.stayInDrawing === "boolean") clean.stayInDrawing = obj.stayInDrawing;
+    if (typeof obj.compareDualAxis === "boolean") clean.compareDualAxis = obj.compareDualAxis;
+    if (typeof obj.chartTimeZone === "string") clean.chartTimeZone = obj.chartTimeZone;
+    return clean;
   } catch {
     return {};
   }
@@ -27,5 +33,9 @@ export function loadDeskChromePrefs(): DeskChromePrefs {
 export function saveDeskChromePrefs(patch: Partial<DeskChromePrefs>): void {
   if (typeof localStorage === "undefined") return;
   const next = { ...readAll(), ...patch };
-  localStorage.setItem(STORAGE_KEY, JSON.stringify(next));
+  try {
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(next));
+  } catch {
+    /* quota / private mode */
+  }
 }

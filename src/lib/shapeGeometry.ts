@@ -75,9 +75,10 @@ export function doubleCurveSvgPath(a: ScreenPoint, b: ScreenPoint): string {
 }
 
 function sampleQuadratic(a: ScreenPoint, c: ScreenPoint, b: ScreenPoint, steps: number): ScreenPoint[] {
+  const n = Number.isFinite(steps) ? Math.max(1, Math.floor(steps)) : 24;
   const pts: ScreenPoint[] = [];
-  for (let i = 0; i <= steps; i++) {
-    const t = i / steps;
+  for (let i = 0; i <= n; i++) {
+    const t = i / n;
     const u = 1 - t;
     pts.push({
       x: u * u * a.x + 2 * u * t * c.x + t * t * b.x,
@@ -94,9 +95,10 @@ function sampleCubic(
   b: ScreenPoint,
   steps: number,
 ): ScreenPoint[] {
+  const n = Number.isFinite(steps) ? Math.max(1, Math.floor(steps)) : 28;
   const pts: ScreenPoint[] = [];
-  for (let i = 0; i <= steps; i++) {
-    const t = i / steps;
+  for (let i = 0; i <= n; i++) {
+    const t = i / n;
     const u = 1 - t;
     pts.push({
       x: u * u * u * a.x + 3 * u * u * t * c1.x + 3 * u * t * t * c2.x + t * t * t * b.x,
@@ -127,8 +129,9 @@ export function doubleCurveScreenSamples(a: ScreenPoint, b: ScreenPoint, steps =
 }
 
 export function arcScreenSamples(a: ScreenPoint, b: ScreenPoint, steps = 20): ScreenPoint[] {
+  const n = Number.isFinite(steps) ? Math.max(1, Math.floor(steps)) : 20;
   const chord = Math.hypot(b.x - a.x, b.y - a.y);
-  if (chord < 1) return [a, b];
+  if (!Number.isFinite(chord) || chord < 1) return [a, b];
   const r = chord * 0.65;
   const mx = (a.x + b.x) / 2;
   const my = (a.y + b.y) / 2;
@@ -145,8 +148,8 @@ export function arcScreenSamples(a: ScreenPoint, b: ScreenPoint, steps = 20): Sc
   let sweep = a1 - a0;
   if (sweep <= 0) sweep += Math.PI * 2;
   const pts: ScreenPoint[] = [];
-  for (let i = 0; i <= steps; i++) {
-    const t = i / steps;
+  for (let i = 0; i <= n; i++) {
+    const t = i / n;
     const ang = a0 + sweep * t;
     pts.push({ x: cx + r * Math.cos(ang), y: cy + r * Math.sin(ang) });
   }
@@ -183,14 +186,15 @@ export function hitTestRotatedRect(
   b: ScreenPoint,
   pad: number,
 ): boolean {
+  const safePad = Number.isFinite(pad) ? Math.max(0, pad) : 0;
   const corners = rotatedRectCorners(a, b);
   const inflated = corners.map((c, i) => {
-    const prev = corners[(i + 3) % 4];
-    const next = corners[(i + 1) % 4];
+    const prev = corners[(i + 3) % 4]!;
+    const next = corners[(i + 1) % 4]!;
     const ax = c.x - (prev.x + next.x) / 2;
     const ay = c.y - (prev.y + next.y) / 2;
     const al = Math.hypot(ax, ay) || 1;
-    return { x: c.x + (ax / al) * pad, y: c.y + (ay / al) * pad };
+    return { x: c.x + (ax / al) * safePad, y: c.y + (ay / al) * safePad };
   });
   return pointInQuad(p, inflated);
 }

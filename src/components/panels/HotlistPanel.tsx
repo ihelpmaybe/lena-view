@@ -10,12 +10,19 @@ export function HotlistPanel({ desk }: Props) {
   return (
     <div className="watch-grid peer-layout">
       {sorted.map((w) => {
-        const up = w.changePct >= 0;
+        const chg = Number.isFinite(w.changePct) ? w.changePct : 0;
+        const up = chg >= 0;
         return (
           <div
             key={w.symbol}
             className="watch-row"
             onClick={() => desk.pickSymbol(w)}
+            onKeyDown={(e) => {
+              if (e.key === "Enter" || e.key === " ") {
+                e.preventDefault();
+                desk.pickSymbol(w);
+              }
+            }}
             role="button"
             tabIndex={0}
           >
@@ -26,7 +33,7 @@ export function HotlistPanel({ desk }: Props) {
             <div className="watch-last">{fmtPrice(w.last)}</div>
             <div className={`watch-chg ${up ? "up" : "dn"}`}>
               {up ? "+" : ""}
-              {w.changePct.toFixed(2)}%
+              {chg.toFixed(2)}%
             </div>
           </div>
         );

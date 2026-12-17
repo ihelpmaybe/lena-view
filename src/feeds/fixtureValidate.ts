@@ -29,11 +29,18 @@ function validateBar(bar: unknown, index: number): string[] {
       errors.push(`bars[${index}].${key}: expected finite number`);
     }
   }
+  if (typeof volume === "number" && Number.isFinite(volume) && volume < 0) {
+    errors.push(`bars[${index}].volume: expected non-negative number`);
+  }
   if (
     typeof high === "number" &&
     typeof low === "number" &&
     typeof open === "number" &&
-    typeof close === "number"
+    typeof close === "number" &&
+    Number.isFinite(high) &&
+    Number.isFinite(low) &&
+    Number.isFinite(open) &&
+    Number.isFinite(close)
   ) {
     if (high < low) errors.push(`bars[${index}]: high < low`);
     if (high < open || high < close) errors.push(`bars[${index}]: high below open/close`);
@@ -61,7 +68,7 @@ export function validateFixtureDocument(doc: unknown): string[] {
   let prev: number | undefined;
   for (let i = 0; i < doc.bars.length; i++) {
     const row = doc.bars[i];
-    if (!isRecord(row) || typeof row.time !== "number") continue;
+    if (!isRecord(row) || typeof row.time !== "number" || !Number.isFinite(row.time)) continue;
     if (prev != null && row.time <= prev) {
       errors.push(`bars[${i}]: time not strictly increasing (t=${row.time}, prev=${prev})`);
     }

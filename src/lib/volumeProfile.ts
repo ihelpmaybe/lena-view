@@ -19,11 +19,15 @@ export function computeProfileValueArea(
   valueAreaFraction = 0.7,
 ): ProfileValueArea | null {
   if (!bins.length) return null;
+  const frac = Number.isFinite(valueAreaFraction)
+    ? Math.max(0, Math.min(1, valueAreaFraction))
+    : 0.7;
   let total = 0;
   let pocIdx = 0;
   let pocVol = -1;
   for (let i = 0; i < bins.length; i++) {
-    const v = bins[i]!.volume;
+    const raw = bins[i]!.volume;
+    const v = Number.isFinite(raw) && raw > 0 ? raw : 0;
     total += v;
     if (v > pocVol) {
       pocVol = v;
@@ -32,23 +36,28 @@ export function computeProfileValueArea(
   }
   if (!(total > 0)) return null;
 
+  const volAt = (idx: number) => {
+    const raw = bins[idx]!.volume;
+    return Number.isFinite(raw) && raw > 0 ? raw : 0;
+  };
+
   let lo = pocIdx;
   let hi = pocIdx;
-  let acc = bins[pocIdx]!.volume;
-  const target = total * valueAreaFraction;
+  let acc = volAt(pocIdx);
+  const target = total * frac;
 
   while (acc < target && (lo > 0 || hi < bins.length - 1)) {
-    const volBelow = lo > 0 ? bins[lo - 1]!.volume : -1;
-    const volAbove = hi < bins.length - 1 ? bins[hi + 1]!.volume : -1;
+    const volBelow = lo > 0 ? volAt(lo - 1) : -1;
+    const volAbove = hi < bins.length - 1 ? volAt(hi + 1) : -1;
     if (volBelow >= volAbove && lo > 0) {
       lo -= 1;
-      acc += bins[lo]!.volume;
+      acc += volAt(lo);
     } else if (hi < bins.length - 1) {
       hi += 1;
-      acc += bins[hi]!.volume;
+      acc += volAt(hi);
     } else if (lo > 0) {
       lo -= 1;
-      acc += bins[lo]!.volume;
+      acc += volAt(lo);
     } else {
       break;
     }
@@ -72,7 +81,9 @@ export type ProfileExportDoc = {
 
 /** UTC calendar day key for session bucketing (demo session = UTC day). */
 export function utcDayKey(timeSec: number): string {
+  if (!Number.isFinite(timeSec)) return "invalid";
   const d = new Date(timeSec * 1000);
+  if (Number.isNaN(d.getTime())) return "invalid";
   return d.toISOString().slice(0, 10);
 }
 
@@ -80,38 +91,48 @@ export function utcDayKey(timeSec: number): string {
 export function barsInCurrentSession(bars: Bar[]): Bar[] {
   if (!bars.length) return [];
   const key = utcDayKey(bars[bars.length - 1]!.time as number);
+  if (key === "invalid") return [];
   return bars.filter((b) => utcDayKey(b.time as number) === key);
 }
 
 /** Classic VP: distribute each bar's volume evenly across touched price bins. */
 export function computeVolumeProfileBins(bars: Bar[], binCount = 24): ProfileBin[] {
-  if (!bars.length || binCount < 2) return [];
+  const count = Number.isFinite(binCount) ? Math.floor(binCount) : 0;
+  if (!bars.length || count < 2) return [];
   let lo = Infinity;
   let hi = -Infinity;
   for (const b of bars) {
-    lo = Math.min(lo, b.low);
-    hi = Math.max(hi, b.high);
+    if (!Number.isFinite(b.low) || !Number.isFinite(b.high)) continue;
+    const barLo = Math.min(b.low, b.high);
+    const barHi = Math.max(b.low, b.high);
+    lo = Math.min(lo, barLo);
+    hi = Math.max(hi, barHi);
   }
+  if (!Number.isFinite(lo) || !Number.isFinite(hi)) return [];
   if (!(hi > lo)) {
-    hi = lo + 1e-8;
+    hi = lo + Math.max(Math.abs(lo) * 1e-6, 1e-8);
   }
-  const step = (hi - lo) / binCount;
-  const vols = new Array<number>(binCount).fill(0);
+  const step = (hi - lo) / count;
+  if (!(step > 0) || !Number.isFinite(step)) return [];
+  const vols = new Array<number>(count).fill(0);
 
   for (const b of bars) {
     const v = b.volume;
-    if (!(v > 0)) continue;
-    const start = Math.max(0, Math.floor((b.low - lo) / step));
-    const end = Math.min(binCount - 1, Math.floor((b.high - lo) / step));
+    if (!Number.isFinite(v) || !(v > 0)) continue;
+    if (!Number.isFinite(b.low) || !Number.isFinite(b.high)) continue;
+    const barLo = Math.min(b.low, b.high);
+    const barHi = Math.max(b.low, b.high);
+    const start = Math.max(0, Math.min(count - 1, Math.floor((barLo - lo) / step)));
+    const end = Math.max(start, Math.min(count - 1, Math.floor((barHi - lo) / step)));
     const span = end - start + 1;
     const share = v / span;
     for (let i = start; i <= end; i++) vols[i] += share;
   }
 
   const bins: ProfileBin[] = [];
-  for (let i = 0; i < binCount; i++) {
+  for (let i = 0; i < count; i++) {
     const priceLow = lo + i * step;
-    const priceHigh = i === binCount - 1 ? hi : lo + (i + 1) * step;
+    const priceHigh = i === count - 1 ? hi : lo + (i + 1) * step;
     bins.push({
       priceLow,
       priceHigh,
@@ -128,17 +149,19 @@ export function sessionVolumeProfileBins(bars: Bar[], binCount = 24): ProfileBin
 
 /** Bars whose unix time lies in [fromTime, toTime] inclusive. */
 export function barsInTimeRange(bars: Bar[], fromTime: number, toTime: number): Bar[] {
+  if (!Number.isFinite(fromTime) || !Number.isFinite(toTime)) return [];
   const lo = Math.min(fromTime, toTime);
   const hi = Math.max(fromTime, toTime);
   return bars.filter((b) => {
     const t = b.time as number;
-    return t >= lo && t <= hi;
+    return Number.isFinite(t) && t >= lo && t <= hi;
   });
 }
 
 /** Bars from anchor time through the end of the series. */
 export function barsFromAnchorTime(bars: Bar[], anchorTime: number): Bar[] {
-  return bars.filter((b) => (b.time as number) >= anchorTime);
+  if (!Number.isFinite(anchorTime)) return [];
+  return bars.filter((b) => Number.isFinite(b.time as number) && (b.time as number) >= anchorTime);
 }
 
 export function fixedRangeVolumeProfileBins(

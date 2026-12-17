@@ -37,7 +37,12 @@ function splitCsvLine(line: string): string[] {
   for (let i = 0; i < line.length; i++) {
     const ch = line[i]!;
     if (ch === '"') {
-      inQ = !inQ;
+      if (inQ && line[i + 1] === '"') {
+        cur += '"';
+        i++;
+      } else {
+        inQ = !inQ;
+      }
       continue;
     }
     if (ch === "," && !inQ) {
@@ -51,20 +56,31 @@ function splitCsvLine(line: string): string[] {
   return out;
 }
 
+function parseFiniteCell(raw: string | undefined): number | null {
+  if (raw == null) return null;
+  const trimmed = raw.trim();
+  if (!trimmed) return null;
+  const n = Number(trimmed);
+  return Number.isFinite(n) ? n : null;
+}
+
 function parseTimeCell(raw: string): number | null {
-  const n = Number(raw);
+  const trimmed = raw.trim();
+  if (!trimmed) return null;
+  const n = Number(trimmed);
   if (Number.isFinite(n) && n > 0) {
     // ms vs seconds
     return n > 1e12 ? Math.floor(n / 1000) : Math.floor(n);
   }
-  const ms = Date.parse(raw);
-  if (!Number.isNaN(ms)) return Math.floor(ms / 1000);
+  const ms = Date.parse(trimmed);
+  if (Number.isFinite(ms)) return Math.floor(ms / 1000);
   return null;
 }
 
 /** Parse OHLC CSV (header optional). Columns: time,open,high,low,close[,volume]. */
 export function parseOhlcCsv(text: string): CsvParseResult {
-  const lines = text
+  const cleanText = text.charCodeAt(0) === 0xfeff ? text.slice(1) : text;
+  const lines = cleanText
     .split(/\r?\n/)
     .map((l) => l.trim())
     .filter((l) => l && !l.startsWith("#"));
@@ -81,11 +97,13 @@ export function parseOhlcCsv(text: string): CsvParseResult {
   };
   const first = splitCsvLine(lines[0]!);
   const lower = first.map((c) => c.toLowerCase());
-  if (lower.some((c) => HEADER_ALIASES[c] != null)) {
+  if (lower.some((c) => Object.prototype.hasOwnProperty.call(HEADER_ALIASES, c))) {
     start = 1;
     const idx: Partial<typeof map> = {};
     lower.forEach((c, i) => {
-      const key = HEADER_ALIASES[c];
+      const key = Object.prototype.hasOwnProperty.call(HEADER_ALIASES, c)
+        ? HEADER_ALIASES[c]
+        : undefined;
       if (key) idx[key] = i;
     });
     map = {
@@ -98,33 +116,36 @@ export function parseOhlcCsv(text: string): CsvParseResult {
     };
   }
 
-  const bars: Bar[] = [];
+  const byTime = new Map<number, Bar>();
   let skipped = 0;
   for (let i = start; i < lines.length; i++) {
     const cols = splitCsvLine(lines[i]!);
     const t = parseTimeCell(cols[map.time] ?? "");
-    const open = Number(cols[map.open]);
-    const high = Number(cols[map.high]);
-    const low = Number(cols[map.low]);
-    const close = Number(cols[map.close]);
-    const volume = Number(cols[map.volume] ?? 0);
+    const open = parseFiniteCell(cols[map.open]);
+    const high = parseFiniteCell(cols[map.high]);
+    const low = parseFiniteCell(cols[map.low]);
+    const close = parseFiniteCell(cols[map.close]);
+    const rawVol = parseFiniteCell(cols[map.volume]);
     if (
       t == null ||
-      ![open, high, low, close].every((x) => Number.isFinite(x))
+      open == null ||
+      high == null ||
+      low == null ||
+      close == null
     ) {
       skipped++;
       continue;
     }
-    bars.push({
+    byTime.set(t, {
       time: t as UTCTimestamp,
       open,
-      high,
-      low,
+      high: Math.max(high, low),
+      low: Math.min(high, low),
       close,
-      volume: Number.isFinite(volume) ? volume : 0,
+      volume: rawVol != null && rawVol >= 0 ? rawVol : 0,
     });
   }
-  bars.sort((a, b) => (a.time as number) - (b.time as number));
+  const bars = [...byTime.values()].sort((a, b) => (a.time as number) - (b.time as number));
   return { bars, rowCount: lines.length - start, skipped };
 }
 

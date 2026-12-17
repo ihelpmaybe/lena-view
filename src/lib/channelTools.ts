@@ -37,8 +37,8 @@ export function encodeChannelVariant(
 
 export function parseChannelVariant(text?: string): ChannelVariant | null {
   if (!text?.startsWith(CHANNEL_PREFIX)) return null;
-  const v = text.slice(CHANNEL_PREFIX.length) as ChannelVariant;
-  return v in CHANNEL_NAMES ? v : null;
+  const v = text.slice(CHANNEL_PREFIX.length);
+  return Object.prototype.hasOwnProperty.call(CHANNEL_NAMES, v) ? (v as ChannelVariant) : null;
 }
 
 export function channelVariantLabel(variant: ChannelVariant): string {
@@ -57,8 +57,10 @@ export function encodePitchforkVariant(
 
 export function parsePitchforkVariant(text?: string): PitchforkVariant {
   if (!text?.startsWith(PITCHFORK_PREFIX)) return "andrews";
-  const v = text.slice(PITCHFORK_PREFIX.length) as PitchforkVariant;
-  return v in PITCHFORK_NAMES ? v : "andrews";
+  const v = text.slice(PITCHFORK_PREFIX.length);
+  return Object.prototype.hasOwnProperty.call(PITCHFORK_NAMES, v)
+    ? (v as PitchforkVariant)
+    : "andrews";
 }
 
 export function pitchforkVariantLabel(variant: PitchforkVariant): string {
@@ -113,38 +115,45 @@ export function flatTopChannelRails(
   ];
 }
 
-/** Least-squares regression through bar closes in [tA, tB]. */
+/** Least-squares regression through bar closes in [tA, tB] (mean-centered for timestamp precision). */
 export function regressionLineChartPoints(
   bars: { time: UTCTimestamp; close: number }[],
   tA: UTCTimestamp,
   tB: UTCTimestamp,
 ): { a: ChartPoint; b: ChartPoint } | null {
-  const lo = Math.min(Number(tA), Number(tB));
-  const hi = Math.max(Number(tA), Number(tB));
+  const numA = Number(tA);
+  const numB = Number(tB);
+  if (!Number.isFinite(numA) || !Number.isFinite(numB)) return null;
+  const lo = Math.min(numA, numB);
+  const hi = Math.max(numA, numB);
   const samples: { x: number; y: number }[] = [];
   for (const bar of bars) {
     const t = Number(bar.time);
+    if (!Number.isFinite(t) || !Number.isFinite(bar.close)) continue;
     if (t < lo || t > hi) continue;
     samples.push({ x: t, y: bar.close });
   }
-  if (samples.length < 2) return null;
+  const n = samples.length;
+  if (n < 2) return null;
   let sumX = 0;
   let sumY = 0;
-  let sumXY = 0;
-  let sumXX = 0;
-  const n = samples.length;
   for (const s of samples) {
     sumX += s.x;
     sumY += s.y;
-    sumXY += s.x * s.y;
-    sumXX += s.x * s.x;
   }
-  const denom = n * sumXX - sumX * sumX;
-  if (Math.abs(denom) < 1e-12) return null;
-  const m = (n * sumXY - sumX * sumY) / denom;
-  const intercept = (sumY - m * sumX) / n;
+  const xMean = sumX / n;
+  const yMean = sumY / n;
+  let sxx = 0;
+  let sxy = 0;
+  for (const s of samples) {
+    const dx = s.x - xMean;
+    sxx += dx * dx;
+    sxy += dx * (s.y - yMean);
+  }
+  if (sxx < 1e-12) return null;
+  const m = sxy / sxx;
   return {
-    a: { time: tA, price: m * Number(tA) + intercept },
-    b: { time: tB, price: m * Number(tB) + intercept },
+    a: { time: tA, price: yMean + m * (numA - xMean) },
+    b: { time: tB, price: yMean + m * (numB - xMean) },
   };
 }

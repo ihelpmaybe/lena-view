@@ -6,6 +6,8 @@ export type BarFeedRequest = {
   interval: string;
   from?: number;
   to?: number;
+  /** Optional abort signal for cancelling in-flight remote requests. */
+  signal?: AbortSignal;
 };
 
 /** Stable candle rail: symbol + interval (+ optional range) → bars. */

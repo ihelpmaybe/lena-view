@@ -67,7 +67,12 @@ assert.match(stage, /chart-stage is-dual/);
 assert.match(stage, /addCompareSymbol/);
 assert.match(stage, /readCompareDragSymbol/);
 
-const deskHook = fs.readFileSync(path.join(ROOT, "src/hooks/useDeskState.ts"), "utf8");
+const deskHook =
+  fs.readFileSync(path.join(ROOT, "src/hooks/useDeskState.ts"), "utf8") +
+  "\n" +
+  fs.readFileSync(path.join(ROOT, "src/hooks/useDeskCompare.ts"), "utf8") +
+  "\n" +
+  fs.readFileSync(path.join(ROOT, "src/hooks/useDeskLayout.ts"), "utf8");
 assert.match(deskHook, /addCompareSymbol/);
 assert.match(deskHook, /chartLayout/);
 

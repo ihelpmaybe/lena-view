@@ -73,7 +73,7 @@ const PATTERN_SPECS: Record<PatternToolId, PatternSpec> = {
 const PREFIX = "lena-pattern:";
 
 export function isPatternDrawTool(tool: string): tool is PatternToolId {
-  return tool in PATTERN_SPECS;
+  return Object.prototype.hasOwnProperty.call(PATTERN_SPECS, tool);
 }
 
 export function patternSpecForTool(tool: string): PatternSpec | null {
@@ -89,8 +89,7 @@ export function parsePatternDrawingText(
   text?: string,
 ): (PatternSpec & { tool: PatternToolId }) | null {
   if (!text?.startsWith(PREFIX)) return null;
-  const tool = text.slice(PREFIX.length) as PatternToolId;
-  const spec = PATTERN_SPECS[tool];
-  if (!spec) return null;
-  return { tool, ...spec };
+  const tool = text.slice(PREFIX.length);
+  if (!isPatternDrawTool(tool)) return null;
+  return { tool, ...PATTERN_SPECS[tool] };
 }

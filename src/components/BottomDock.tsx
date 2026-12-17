@@ -32,13 +32,16 @@ export function BottomDock({ desk }: Props) {
       desk.setMockWsRunning(false);
       return;
     }
+    mockRef.current?.stop();
+    mockRef.current = null;
+    const seed = desk.ohlc.c || desk.symbol.last;
     const feeder = createMockWebsocketTickFeeder(
       {
         onTick: () => {
           /* ticks stay local — Live wobble still owns the main series */
         },
       },
-      { seedPrice: desk.ohlc.c || desk.symbol.last, barInterval: desk.interval },
+      { seedPrice: Number.isFinite(seed) && seed > 0 ? seed : 100, barInterval: desk.interval },
     );
     mockRef.current = feeder;
     feeder.start();
@@ -256,7 +259,7 @@ export function BottomDock({ desk }: Props) {
 }
 
 function fmt(n: number) {
-  if (!n) return "—";
+  if (!Number.isFinite(n) || !n) return "—";
   if (n >= 1000) return n.toLocaleString(undefined, { maximumFractionDigits: 2 });
   if (n >= 1) return n.toFixed(4);
   return n.toPrecision(4);

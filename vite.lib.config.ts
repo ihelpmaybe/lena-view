@@ -18,9 +18,18 @@ export default defineConfig({
       exclude: [
         "src/main.tsx",
         "src/App.tsx",
+        "src/feeds/recordedHttpFeed.ts",
         "src/**/*.test.ts",
         "src/**/*.test.tsx",
       ],
+      beforeWriteFile(filePath, content) {
+        return {
+          filePath,
+          content: content
+            .replace(/(from\s+["'](?:\.\.?\/[^"']+))\.tsx?(["'])/g, "$1$2")
+            .replace(/(import\(\s*["'](?:\.\.?\/[^"']+))\.tsx?(["']\s*\))/g, "$1$2"),
+        };
+      },
     }),
   ],
   build: {

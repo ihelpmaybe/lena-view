@@ -3,17 +3,28 @@
   --lena-focus-ring: 0 0 0 2px var(--lena-bg), 0 0 0 4px var(--lena-blue);
 }
 
+a:focus-visible,
+summary:focus-visible,
 button:focus-visible,
 [role="button"]:focus-visible,
+[tabindex]:focus-visible,
 .hdr-btn:focus-visible,
 .rail-btn:focus-visible,
 .tb-btn:focus-visible,
 .ind-tab:focus-visible,
+.rtab:focus-visible,
+.btab:focus-visible,
 .menu-item:focus-visible,
+.tree-row:focus-visible,
 .watch-row:focus-visible,
 .lena-logo:focus-visible {
   outline: none;
   box-shadow: var(--lena-focus-ring);
+}
+
+/* Watchlist rows use display: contents in table mode — highlight cells directly */
+.watch-row:focus-visible > * {
+  box-shadow: inset 0 0 0 2px var(--lena-blue);
 }
 
 input:focus-visible,
@@ -27,6 +38,7 @@ select:focus-visible {
 /* UI motion only — chart boot uses rAF/canvas, not these rules */
 @media (prefers-reduced-motion: reduce) {
   .tip,
+  .left-rail,
   .rail-btn,
   .hdr-btn,
   .backdrop,

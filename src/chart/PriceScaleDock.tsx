@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties } from "react";
 import type { VolumeProfileMode } from "../lib/volumeProfile";
 
 type Props = {
@@ -23,6 +23,9 @@ type Props = {
   onExportProfileBins?: () => void;
   onReset: () => void;
 };
+
+const MENU_EDGE_PAD_PX = 8;
+const MIN_MENU_HEIGHT_PX = 120;
 
 /** Bottom-right scale cog — Auto / Log / % / Invert live in this menu only. */
 export function PriceScaleDock({
@@ -49,15 +52,53 @@ export function PriceScaleDock({
 }: Props) {
   void sessionVolumeProfile;
   const [open, setOpen] = useState(false);
+  const [menuStyle, setMenuStyle] = useState<CSSProperties | undefined>(undefined);
   const ref = useRef<HTMLDivElement | null>(null);
+  const menuRef = useRef<HTMLDivElement | null>(null);
 
   useEffect(() => {
     if (!open) return;
     const onDown = (e: MouseEvent) => {
       if (!ref.current?.contains(e.target as Node)) setOpen(false);
     };
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === "Escape") setOpen(false);
+    };
     document.addEventListener("mousedown", onDown);
-    return () => document.removeEventListener("mousedown", onDown);
+    window.addEventListener("keydown", onKeyDown);
+    return () => {
+      document.removeEventListener("mousedown", onDown);
+      window.removeEventListener("keydown", onKeyDown);
+    };
+  }, [open]);
+
+  useLayoutEffect(() => {
+    if (!open) {
+      setMenuStyle(undefined);
+      return;
+    }
+    const updateBounds = () => {
+      const dock = ref.current;
+      if (!dock) return;
+      const rect = dock.getBoundingClientRect();
+      const chartRoot = dock.closest(".lena-chart, .chart-wrap");
+      const rootRect = chartRoot?.getBoundingClientRect();
+      const topLimit = Math.max(MENU_EDGE_PAD_PX, (rootRect?.top ?? 0) + MENU_EDGE_PAD_PX);
+      const availHeight = Math.floor(rect.top - topLimit - MENU_EDGE_PAD_PX);
+      const maxHeight = Math.max(MIN_MENU_HEIGHT_PX, availHeight);
+      const availWidth = Math.floor(rect.right - Math.max(MENU_EDGE_PAD_PX, rootRect?.left ?? 0) - MENU_EDGE_PAD_PX);
+      const next: CSSProperties = {
+        maxHeight: `${maxHeight}px`,
+        overflowY: "auto",
+      };
+      if (availWidth > 0 && availWidth < 260) {
+        next.maxWidth = `${Math.max(160, availWidth)}px`;
+      }
+      setMenuStyle(next);
+    };
+    updateBounds();
+    window.addEventListener("resize", updateBounds);
+    return () => window.removeEventListener("resize", updateBounds);
   }, [open]);
 
   const activeBits = [
@@ -85,7 +126,7 @@ export function PriceScaleDock({
         ⚙
       </button>
       {open && (
-        <div className="scale-menu" role="menu">
+        <div className="scale-menu" ref={menuRef} role="menu" style={menuStyle}>
           <button
             type="button"
             role="menuitemcheckbox"

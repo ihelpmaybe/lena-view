@@ -7,6 +7,16 @@ export type AlertSoundPrefs = {
   customName: string | null;
 };
 
+function isSafeAudioUrl(url: string): boolean {
+  return (
+    url.startsWith("/") ||
+    url.startsWith("blob:") ||
+    url.startsWith("data:audio/") ||
+    url.startsWith("https://") ||
+    url.startsWith("http://")
+  );
+}
+
 export function loadAlertSoundPrefs(): AlertSoundPrefs {
   if (typeof localStorage === "undefined") {
     return { mode: "bundled", customUrl: null, customName: null };
@@ -14,15 +24,21 @@ export function loadAlertSoundPrefs(): AlertSoundPrefs {
   try {
     const raw = localStorage.getItem(STORAGE_KEY);
     if (!raw) return { mode: "bundled", customUrl: null, customName: null };
-    const parsed = JSON.parse(raw) as AlertSoundPrefs;
-    if (!parsed || typeof parsed !== "object") {
+    const parsed = JSON.parse(raw) as unknown;
+    if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) {
       return { mode: "bundled", customUrl: null, customName: null };
     }
-    if (parsed.mode === "custom" && parsed.customUrl) {
+    const obj = parsed as Record<string, unknown>;
+    if (
+      obj.mode === "custom" &&
+      typeof obj.customUrl === "string" &&
+      obj.customUrl.length > 0 &&
+      isSafeAudioUrl(obj.customUrl)
+    ) {
       return {
         mode: "custom",
-        customUrl: String(parsed.customUrl),
-        customName: parsed.customName ? String(parsed.customName) : "Local audio",
+        customUrl: obj.customUrl,
+        customName: typeof obj.customName === "string" && obj.customName ? obj.customName : "Local audio",
       };
     }
   } catch {

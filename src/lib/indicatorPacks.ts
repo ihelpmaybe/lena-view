@@ -19,14 +19,29 @@ function readAll(): SavedIndicatorPack[] {
     if (!raw) return [];
     const v = JSON.parse(raw) as unknown;
     if (!Array.isArray(v)) return [];
-    return v.filter(
-      (row): row is SavedIndicatorPack =>
-        !!row &&
-        typeof row === "object" &&
-        typeof (row as SavedIndicatorPack).id === "string" &&
-        typeof (row as SavedIndicatorPack).label === "string" &&
-        Array.isArray((row as SavedIndicatorPack).names),
-    );
+    const out: SavedIndicatorPack[] = [];
+    for (const item of v) {
+      if (!item || typeof item !== "object" || Array.isArray(item)) continue;
+      const row = item as Record<string, unknown>;
+      if (
+        typeof row.id === "string" &&
+        row.id &&
+        typeof row.label === "string" &&
+        Array.isArray(row.names)
+      ) {
+        const names = row.names.filter((n): n is string => typeof n === "string" && n.length > 0);
+        if (!names.length) continue;
+        out.push({
+          id: row.id,
+          label: row.label,
+          blurb: typeof row.blurb === "string" ? row.blurb : names.join(", ").slice(0, 120),
+          names,
+          savedAt: typeof row.savedAt === "string" ? row.savedAt : "",
+        });
+      }
+      if (out.length >= MAX) break;
+    }
+    return out;
   } catch {
     return [];
   }
@@ -34,7 +49,11 @@ function readAll(): SavedIndicatorPack[] {
 
 function writeAll(rows: SavedIndicatorPack[]): void {
   if (typeof localStorage === "undefined") return;
-  localStorage.setItem(STORAGE_KEY, JSON.stringify(rows.slice(0, MAX)));
+  try {
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(rows.slice(0, MAX)));
+  } catch {
+    /* quota / private mode */
+  }
 }
 
 export function listSavedIndicatorPacks(): SavedIndicatorPack[] {
@@ -47,7 +66,7 @@ export function saveIndicatorPackFromActive(
 ): SavedIndicatorPack | null {
   const names = indicators.filter((i) => i.visible !== false).map((i) => i.name);
   if (!names.length) return null;
-  const id = `pack_${Date.now().toString(36)}`;
+  const id = `pack_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 6)}`;
   const row: SavedIndicatorPack = {
     id,
     label: (label?.trim() || `Custom pack (${names.length})`).slice(0, 48),

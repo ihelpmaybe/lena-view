@@ -1,0 +1,190 @@
+/* —— Scale dock, draw hint, context menu, and left drawing rail —— */
+
+/* Bottom-right price×time corner — scale settings cog only */
+.scale-dock {
+  position: absolute;
+  right: 0;
+  bottom: 0;
+  z-index: 40;
+  width: 72px;
+  height: 28px;
+  pointer-events: none;
+}
+
+.scale-gear {
+  width: 72px;
+  height: 28px;
+  border-radius: 0;
+  border: 0;
+  border-top: 1px solid #2a2e39;
+  border-left: 1px solid #2a2e39;
+  background: #131722;
+  color: #787b86;
+  font-size: 14px;
+  font-weight: 500;
+  display: grid;
+  place-items: center;
+  pointer-events: auto;
+}
+
+.scale-gear:hover,
+.scale-gear.active {
+  background: #1e222d;
+  color: #fff;
+}
+
+.scale-menu {
+  position: absolute;
+  right: 0;
+  bottom: 32px;
+  min-width: 200px;
+  max-width: calc(100vw - 16px);
+  background: var(--lena-toolbar-2);
+  border: 1px solid var(--lena-border);
+  border-radius: 6px;
+  box-shadow: 0 8px 28px rgba(0, 0, 0, 0.55);
+  padding: 4px;
+  z-index: 50;
+  pointer-events: auto;
+}
+
+.scale-menu .menu-item {
+  display: grid;
+  grid-template-columns: 18px 1fr;
+  align-items: center;
+  gap: 6px;
+  width: 100%;
+  text-align: left;
+}
+
+.scale-menu .menu-check {
+  width: 18px;
+  text-align: center;
+  color: var(--lena-blue);
+  font-size: 12px;
+}
+
+.draw-hint {
+  position: absolute;
+  top: 10px;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 15;
+  background: rgba(124, 77, 255, 0.92);
+  color: #fff;
+  font-size: 12px;
+  font-weight: 600;
+  padding: 6px 12px;
+  border-radius: 4px;
+  pointer-events: none;
+  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.4);
+}
+
+.chart-wrap.is-drawing .chart-host {
+  cursor: crosshair;
+}
+
+.ctx-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 90;
+}
+
+.ctx-menu {
+  position: fixed;
+  z-index: 91;
+  min-width: 220px;
+  max-width: calc(100vw - 16px);
+  max-height: calc(100vh - 16px);
+  overflow: auto;
+  background: var(--lena-toolbar-2);
+  border: 1px solid var(--lena-border);
+  border-radius: 6px;
+  box-shadow: 0 8px 28px rgba(0, 0, 0, 0.55);
+  padding: 4px;
+}
+
+.ctx-item {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 8px 10px;
+  border-radius: 4px;
+  text-align: left;
+  color: var(--lena-text);
+}
+
+.ctx-item:hover {
+  background: var(--lena-hover);
+}
+
+.ctx-item.danger {
+  color: #ff8a80;
+}
+
+.ctx-sep {
+  height: 1px;
+  background: var(--lena-border);
+  margin: 4px 6px;
+}
+
+/* —— Left drawing rail —— */
+.left-rail {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  background: var(--lena-toolbar);
+  padding: 4px 0;
+  gap: 1px;
+  overflow-x: hidden;
+  overflow-y: auto;
+  scrollbar-width: none;
+  min-width: 0;
+  width: var(--left-w);
+}
+
+.left-rail::-webkit-scrollbar {
+  width: 0;
+  height: 0;
+}
+
+.rail-btn {
+  width: 40px;
+  height: 36px;
+  border-radius: 4px;
+  color: var(--lena-text);
+  display: grid;
+  place-items: center;
+  position: relative;
+  font-size: 14px;
+}
+
+.rail-btn:hover {
+  background: var(--lena-hover);
+}
+
+.rail-btn.active {
+  background: var(--lena-active);
+  color: #90b0ff;
+}
+
+.rail-btn .fly {
+  position: absolute;
+  right: 3px;
+  bottom: 3px;
+  font-size: 7px;
+  color: var(--lena-muted);
+}
+
+.rail-sep {
+  width: 28px;
+  height: 1px;
+  background: var(--lena-border);
+  margin: 4px 0;
+}
+
+.rail-spacer {
+  flex: 1;
+}

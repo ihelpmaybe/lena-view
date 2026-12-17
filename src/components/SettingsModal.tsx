@@ -1,5 +1,7 @@
-import { useEffect, useState } from "react";
+import { useCallback, useState } from "react";
+import { safeStorageRead } from "../hooks/deskTypes";
 import type { DeskState } from "../hooks/useDeskState";
+import { useModalDialog } from "../hooks/useModalDialog";
 import { previewAlertSound, resetAlertSoundElement } from "../lib/alertNotify";
 import {
   loadAlertSoundPrefs,
@@ -11,30 +13,31 @@ import { CHART_TIMEZONE_OPTIONS } from "../lib/deskPrefs";
 
 type Props = { desk: DeskState };
 
-export function SettingsModal({ desk }: Props) {
-  const close = () => desk.setShowSettings(false);
-  const [soundPrefs, setSoundPrefs] = useState<AlertSoundPrefs>(() => loadAlertSoundPrefs());
+const DEFAULT_SOUND_PREFS: AlertSoundPrefs = {
+  mode: "bundled",
+  customUrl: null,
+  customName: null,
+};
 
-  useEffect(() => {
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key === "Escape") desk.setShowSettings(false);
-    };
-    window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
-  }, [desk]);
+export function SettingsModal({ desk }: Props) {
+  const close = useCallback(() => desk.setShowSettings(false), [desk.setShowSettings]);
+  const { backdropProps, dialogProps } = useModalDialog(close);
+  const [soundPrefs, setSoundPrefs] = useState<AlertSoundPrefs>(() =>
+    safeStorageRead(() => loadAlertSoundPrefs(), DEFAULT_SOUND_PREFS),
+  );
+  const [soundError, setSoundError] = useState<string | null>(null);
 
   return (
-    <div className="backdrop" onClick={close}>
+    <div className="backdrop" {...backdropProps}>
       <div
         className="modal"
         style={{ width: 520 }}
-        role="dialog"
         aria-label="Chart settings"
-        onClick={(e) => e.stopPropagation()}
+        {...dialogProps}
       >
         <div className="modal-head">
           <span>Chart settings</span>
-          <button type="button" className="hdr-btn" onClick={close}>
+          <button type="button" className="hdr-btn" aria-label="Close" onClick={close}>
             ✕
           </button>
         </div>
@@ -74,8 +77,8 @@ export function SettingsModal({ desk }: Props) {
               onChange={(e) => desk.setChartTimeZone(e.target.value as DeskState["chartTimeZone"])}
               aria-label="Chart timezone"
             >
-              {CHART_TIMEZONE_OPTIONS.map((o) => (
-                <option key={o.id} value={o.id}>
+              {CHART_TIMEZONE_OPTIONS.map((o, idx) => (
+                <option key={`${o.id}-${idx}`} value={o.id}>
                   {o.label}
                 </option>
               ))}
@@ -99,14 +102,20 @@ export function SettingsModal({ desk }: Props) {
                   ? soundPrefs.customName
                   : "Bundled /sounds/alert.wav"}
               </span>
+              {soundError && (
+                <span role="alert" style={{ fontSize: 11, color: "var(--lena-dn, #ef5350)" }}>
+                  {soundError}
+                </span>
+              )}
               <span style={{ display: "flex", gap: 6, flexWrap: "wrap", justifyContent: "flex-end" }}>
                 <button
                   type="button"
                   className="hdr-btn"
                   onClick={() => {
-                    const next = setBundledAlertSound();
+                    const next = safeStorageRead(() => setBundledAlertSound(), DEFAULT_SOUND_PREFS);
                     resetAlertSoundElement();
                     setSoundPrefs(next);
+                    setSoundError(null);
                   }}
                 >
                   Use bundled
@@ -119,12 +128,16 @@ export function SettingsModal({ desk }: Props) {
                     hidden
                     onChange={(e) => {
                       const file = e.target.files?.[0];
+                      e.target.value = "";
                       if (!file) return;
-                      const next = setCustomAlertSound(file);
-                      if (!next) return;
+                      const next = safeStorageRead(() => setCustomAlertSound(file), null);
+                      if (!next) {
+                        setSoundError("Unsupported audio file.");
+                        return;
+                      }
                       resetAlertSoundElement();
                       setSoundPrefs(next);
-                      e.target.value = "";
+                      setSoundError(null);
                     }}
                   />
                 </label>

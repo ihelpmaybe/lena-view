@@ -1,0 +1,249 @@
+/* —— Right sidebar, watchlist, details, news/alerts/ideas, and calendar —— */
+.right-rail {
+  width: var(--right-w);
+  min-width: 0;
+  display: grid;
+  grid-template-rows: 36px minmax(0, 1fr);
+  background: var(--lena-pane);
+  border-left: 1px solid var(--lena-border);
+}
+
+.right-rail.collapsed {
+  width: 36px;
+  grid-template-rows: 36px minmax(0, 1fr);
+}
+
+.right-chrome {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 32px;
+  align-items: stretch;
+  border-bottom: 1px solid var(--lena-border);
+  min-width: 0;
+}
+
+.right-tabs {
+  display: flex;
+  align-items: center;
+  gap: 0;
+  overflow-x: auto;
+  scrollbar-width: none;
+  min-width: 0;
+}
+
+.right-tabs::-webkit-scrollbar {
+  display: none;
+}
+
+.rtab {
+  height: 100%;
+  padding: 0 10px;
+  color: var(--lena-muted);
+  border-bottom: 2px solid transparent;
+  white-space: nowrap;
+  font-size: 12px;
+}
+
+.rtab:hover {
+  color: var(--lena-text);
+}
+
+.rtab.active {
+  color: #fff;
+  border-bottom-color: var(--lena-blue);
+}
+
+.right-minimize,
+.right-expand {
+  height: 100%;
+  width: 32px;
+  color: var(--lena-muted);
+  font-size: 16px;
+  line-height: 1;
+  border-left: 1px solid var(--lena-border);
+  flex-shrink: 0;
+}
+
+.right-minimize:hover,
+.right-expand:hover {
+  color: #fff;
+  background: rgba(255, 255, 255, 0.04);
+}
+
+.right-expand {
+  width: 100%;
+  border-left: 0;
+  border-bottom: 1px solid var(--lena-border);
+}
+
+.right-body {
+  min-height: 0;
+  overflow: auto;
+}
+
+.right-collapsed-stack {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  padding: 6px 0;
+  gap: 4px;
+  overflow-y: auto;
+}
+
+.watch-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 8px 10px;
+  border-bottom: 1px solid var(--lena-border-soft);
+  color: var(--lena-muted);
+  font-size: 11px;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+
+.watch-grid {
+  display: grid;
+  grid-template-columns: 1fr auto auto;
+  gap: 0;
+}
+
+.watch-row {
+  display: contents;
+}
+
+.watch-row > * {
+  padding: 7px 10px;
+  border-bottom: 1px solid var(--lena-border-soft);
+  cursor: pointer;
+}
+
+.watch-row:hover > * {
+  background: var(--lena-hover);
+}
+
+.watch-row.active > * {
+  background: var(--lena-active);
+}
+
+.watch-sym {
+  font-weight: 600;
+  color: #fff;
+}
+
+.watch-sym span {
+  display: block;
+  font-weight: 400;
+  color: var(--lena-muted);
+  font-size: 11px;
+}
+
+.watch-last {
+  font-family: var(--lena-mono);
+  text-align: right;
+}
+
+.watch-chg {
+  font-family: var(--lena-mono);
+  text-align: right;
+  min-width: 64px;
+}
+
+.watch-chg.up {
+  color: var(--lena-green);
+}
+
+.watch-chg.dn {
+  color: var(--lena-red);
+}
+
+.detail-block {
+  padding: 12px;
+  display: grid;
+  gap: 10px;
+}
+
+.detail-title {
+  font-size: 16px;
+  font-weight: 700;
+  color: #fff;
+}
+
+.detail-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+}
+
+.detail-cell {
+  background: #0b0e15;
+  border: 1px solid var(--lena-border-soft);
+  border-radius: 6px;
+  padding: 8px 10px;
+}
+
+.detail-cell label {
+  display: block;
+  color: var(--lena-muted);
+  font-size: 11px;
+  margin-bottom: 4px;
+}
+
+.news-list,
+.alert-list,
+.idea-list {
+  display: flex;
+  flex-direction: column;
+}
+
+.alert-cta {
+  padding: 12px;
+}
+
+.news-item,
+.alert-item,
+.idea-item {
+  padding: 10px 12px;
+  border-bottom: 1px solid var(--lena-border-soft);
+}
+
+.news-item .meta,
+.alert-item .meta {
+  color: var(--lena-muted);
+  font-size: 11px;
+  margin-bottom: 4px;
+}
+
+.cal-table {
+  width: 100%;
+  border-collapse: collapse;
+}
+
+.cal-table th,
+.cal-table td {
+  padding: 8px 10px;
+  border-bottom: 1px solid var(--lena-border-soft);
+  text-align: left;
+  font-size: 12px;
+}
+
+.cal-table th {
+  color: var(--lena-muted);
+  font-weight: 500;
+}
+
+.impact {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  display: inline-block;
+}
+
+.impact.high {
+  background: var(--lena-red);
+}
+.impact.med {
+  background: var(--lena-yellow);
+}
+.impact.low {
+  background: var(--lena-green);
+}

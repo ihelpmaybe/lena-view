@@ -16,7 +16,10 @@ export function parseCustomIntervalInput(raw: string): string | null {
     return secondsToIntervalId(total);
   }
 
-  if (/^\d+[smHdDwWM]$/.test(t)) return t;
+  if (/^\d+[smHdDwWM]$/.test(t)) {
+    const n = Number(t.slice(0, -1));
+    return n > 0 ? t : null;
+  }
 
   const spaced = /^(\d+)\s*(s|m|h|d|w)$/i.exec(t);
   if (spaced) {

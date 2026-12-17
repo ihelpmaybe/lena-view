@@ -20,16 +20,20 @@ export function AlertLogPanel({ entries, onClear }: Props) {
         Local history on this browser. No cloud push.
       </p>
       <div className="peer-grid">
-        {entries.map((e) => (
-          <PeerCard
-            key={e.id}
-            className="alert-item"
-            title={`${e.symbol} · ${e.title}`}
-            status={new Date(e.at).toLocaleString()}
-            line={e.line}
-            details={`Alert id ${e.alertId}`}
-          />
-        ))}
+        {entries.map((e) => {
+          const d = new Date(e.at);
+          const atLabel = Number.isNaN(d.getTime()) ? String(e.at || "—") : d.toLocaleString();
+          return (
+            <PeerCard
+              key={e.id}
+              className="alert-item"
+              title={`${e.symbol} · ${e.title}`}
+              status={atLabel}
+              line={e.line}
+              details={`Alert id ${e.alertId}`}
+            />
+          );
+        })}
         {!entries.length && (
           <p style={{ color: "var(--lena-muted)", fontSize: 12, margin: 0 }}>
             No triggers yet. Armed alerts append here when they fire.

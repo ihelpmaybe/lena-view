@@ -4,18 +4,18 @@ import { createDefaultBarFeed, defaultBarFeed } from "../feeds";
 import { alignCompareBarsToMain } from "../chart/compareSeries";
 import type { DeskState } from "./useDeskState";
 
-function deskBarFeed(desk: DeskState, seedPrice: number) {
-  if (desk.barFeed === defaultBarFeed) {
+function deskBarFeed(barFeed: DeskState["barFeed"], seedPrice: number) {
+  if (barFeed === defaultBarFeed) {
     return createDefaultBarFeed({ seedPrice });
   }
-  return desk.barFeed;
+  return barFeed;
 }
 
 /** Compare symbols → BarFeed (fixture / synthetic) legs aligned to main bar count. */
 export function useCompareBars(desk: DeskState, mainBarCount: number) {
   const [compareBars, setCompareBars] = useState<Bar[][]>([]);
   const feedFactory = useMemo(
-    () => (seedPrice: number) => deskBarFeed(desk, seedPrice),
+    () => (seedPrice: number) => deskBarFeed(desk.barFeed, seedPrice),
     [desk.barFeed],
   );
 
@@ -29,14 +29,22 @@ export function useCompareBars(desk: DeskState, mainBarCount: number) {
 
     void Promise.all(
       symbols.map(async (sym) => {
-        const item = desk.watchlist.find((w) => w.symbol === sym);
-        const seedPrice = item?.last ?? desk.symbol.last * 0.3;
-        const feed = feedFactory(seedPrice);
-        return feed({ symbol: sym, interval: desk.interval });
+        try {
+          const item = desk.watchlist.find((w) => w.symbol === sym);
+          const seedPrice = item?.last ?? desk.symbol.last * 0.3;
+          const feed = feedFactory(seedPrice);
+          return await feed({ symbol: sym, interval: desk.interval });
+        } catch {
+          return [] as Bar[];
+        }
       }),
-    ).then((legs) => {
-      if (!cancelled) setCompareBars(alignCompareBarsToMain(mainBarCount, legs));
-    });
+    )
+      .then((legs) => {
+        if (!cancelled) setCompareBars(alignCompareBarsToMain(mainBarCount, legs));
+      })
+      .catch(() => {
+        if (!cancelled) setCompareBars([]);
+      });
 
     return () => {
       cancelled = true;

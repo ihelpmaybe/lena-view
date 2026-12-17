@@ -55,8 +55,19 @@ export {
 } from "./styles/themeTokens";
 export type { LenaThemeTokens } from "./styles/themeTokens";
 
-export { generateBars, intervalToSeconds, toHeikinAshi, barsForInterval, seriesSeed } from "./data/ohlc";
-export type { Bar } from "./data/ohlc";
+export {
+  generateBars,
+  intervalToSeconds,
+  toHeikinAshi,
+  barsForInterval,
+  seriesSeed,
+  INTERVAL_SECONDS,
+  listKnownIntervals,
+} from "./data/ohlc";
+export type { Bar, KnownInterval } from "./data/ohlc";
+export type { WatchItem, IntervalId, ChartStyleId } from "./data/markets";
+export { DRAW_TOOLS, LEFT_RAIL_PRIMARY, LEFT_RAIL_OPTIONS } from "./data/tools";
+export type { DrawToolId, ToolDef } from "./data/tools";
 
 export {
   createDefaultBarFeed,
@@ -64,23 +75,61 @@ export {
   createHttpBarFeed,
   createCachedHttpBarFeed,
   createSyntheticBarFeed,
+  createRecordedHttpBarFeed,
+  createPulseBarFeed,
+  createCsvBarFeed,
+  parseOhlcCsv,
+  createMockWebsocketTickFeeder,
+  createTickBarBucket,
+  bucketTicksIntoBars,
+  alignBarOpenTime,
   defaultBarFeed,
+  barsApiUrl,
+  normalizeHttpBody,
+  barsFromJson,
+  feedKey,
   filterBarsByRange,
+  barFeedRequestCacheKey,
+  HttpBarFeedMemoryCache,
+  parseCacheControlMaxAge,
+  fixtureBarsFor,
   listFixtureKeys,
+  listFixtureSymbolMetas,
+  validateFixtureDocument,
   withFixtureFallback,
+  PULSE_BAR_FEED_STUB_NOTE,
 } from "./feeds";
 export type {
   BarFeed,
   BarFeedRequest,
   BarFeedContext,
+  BarFeedWithSymbols,
   FeedSymbolMeta,
   RawBarJson,
+  FixtureDocument,
+  HttpBarFeedOptions,
+  HttpFetchLike,
+  CachedHttpBarFeedOptions,
+  HttpBarFeedCacheEntry,
+  HttpBarFeedCachePolicy,
+  PulseBarFeedOptions,
+  RecordedHttpLoader,
+  RecordedHttpResponse,
+  TradeTick,
+  TickBarBucket,
+  TickBarPushResult,
+  CsvParseResult,
+  MockWebsocketFeeder,
+  MockWebsocketHandlers,
+  MockWebsocketOptions,
 } from "./feeds";
 export {
   feedMetaToWatchItem,
   filterWatchlist,
   getFeedSymbols,
+  mergeFeedSymbolCatalogs,
   watchlistFromFeed,
+  watchlistToFeedMeta,
   withFeedSymbols,
 } from "./feeds";
 

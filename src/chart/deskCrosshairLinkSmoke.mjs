@@ -14,7 +14,10 @@ const bars = [
 assert.equal(closePriceAtTime(bars, 200), 20);
 assert.equal(closePriceAtTime(bars, 150), 10);
 
-const desk = fs.readFileSync(path.join(ROOT, "src/hooks/useDeskState.ts"), "utf8");
+const desk =
+  fs.readFileSync(path.join(ROOT, "src/hooks/useDeskState.ts"), "utf8") +
+  "\n" +
+  fs.readFileSync(path.join(ROOT, "src/hooks/useDeskLayout.ts"), "utf8");
 assert.match(desk, /linkedCrosshair/);
 assert.match(desk, /publishLinkedCrosshair/);
 
@@ -22,7 +25,10 @@ const canvas = fs.readFileSync(path.join(ROOT, "src/components/ChartCanvas.tsx")
 assert.match(canvas, /linkedCrosshair=\{linkCrosshair/);
 assert.match(canvas, /paneId=\{paneId\}/);
 
-const chart = fs.readFileSync(path.join(ROOT, "src/chart/LenaChart.tsx"), "utf8");
+const chart =
+  fs.readFileSync(path.join(ROOT, "src/chart/LenaChart.tsx"), "utf8") +
+  "\n" +
+  fs.readFileSync(path.join(ROOT, "src/chart/lenaChartOptionsSync.ts"), "utf8");
 assert.match(chart, /setCrosshairPosition/);
 assert.match(chart, /onPublishLinkedCrosshair/);
 

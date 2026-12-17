@@ -68,6 +68,68 @@ export function defaultDeskAlerts(): DeskAlert[] {
   ];
 }
 
+const VALID_KINDS = new Set<DeskAlert["kind"]>(["price_cross", "indicator", "drawing"]);
+const VALID_STATUSES = new Set<AlertStatus>(["armed", "watching", "inactive", "triggered"]);
+
+function sanitizeAlertRule(raw: unknown): AlertRule | undefined {
+  if (!raw || typeof raw !== "object" || Array.isArray(raw)) return undefined;
+  const r = raw as Record<string, unknown>;
+  if (r.type === "price_cross_above" || r.type === "price_cross_below") {
+    if (typeof r.level !== "number" || !Number.isFinite(r.level)) return undefined;
+    return { type: r.type, level: r.level };
+  }
+  if (r.type === "rsi_cross_above" || r.type === "rsi_cross_below") {
+    if (
+      typeof r.period !== "number" ||
+      !Number.isFinite(r.period) ||
+      typeof r.level !== "number" ||
+      !Number.isFinite(r.level)
+    ) {
+      return undefined;
+    }
+    return { type: r.type, period: r.period, level: r.level };
+  }
+  if (r.type === "drawing_break") {
+    return typeof r.drawingId === "string"
+      ? { type: "drawing_break", drawingId: r.drawingId }
+      : { type: "drawing_break" };
+  }
+  return undefined;
+}
+
+function sanitizeDeskAlert(raw: unknown): DeskAlert | null {
+  if (!raw || typeof raw !== "object" || Array.isArray(raw)) return null;
+  const a = raw as Record<string, unknown>;
+  if (
+    typeof a.id !== "string" ||
+    !a.id ||
+    typeof a.symbol !== "string" ||
+    typeof a.title !== "string" ||
+    typeof a.line !== "string" ||
+    typeof a.details !== "string" ||
+    typeof a.kind !== "string" ||
+    !VALID_KINDS.has(a.kind as DeskAlert["kind"]) ||
+    typeof a.status !== "string" ||
+    !VALID_STATUSES.has(a.status as AlertStatus)
+  ) {
+    return null;
+  }
+  const clean: DeskAlert = {
+    id: a.id,
+    symbol: a.symbol,
+    kind: a.kind as DeskAlert["kind"],
+    title: a.title,
+    status: a.status as AlertStatus,
+    line: a.line,
+    details: a.details,
+  };
+  if (typeof a.enabled === "boolean") clean.enabled = a.enabled;
+  const rule = sanitizeAlertRule(a.rule);
+  if (rule) clean.rule = rule;
+  if (typeof a.triggeredAt === "string") clean.triggeredAt = a.triggeredAt;
+  return clean;
+}
+
 function readStored(): DeskAlert[] | null {
   if (typeof localStorage === "undefined") return null;
   try {
@@ -75,7 +137,8 @@ function readStored(): DeskAlert[] | null {
     if (!raw) return null;
     const parsed = JSON.parse(raw) as unknown;
     if (!Array.isArray(parsed)) return null;
-    return parsed as DeskAlert[];
+    const valid = parsed.map(sanitizeDeskAlert).filter((x): x is DeskAlert => x !== null);
+    return valid.length ? valid : null;
   } catch {
     return null;
   }
@@ -120,7 +183,7 @@ export function statusLabel(status: AlertStatus): string {
 
 /** Sync demo price-cross level to the last close when still at placeholder 0. */
 export function hydratePriceRuleLevels(alerts: DeskAlert[], symbol: string, lastClose: number): DeskAlert[] {
-  if (!(lastClose > 0)) return alerts;
+  if (!Number.isFinite(lastClose) || !(lastClose > 0)) return alerts;
   return alerts.map((a) => {
     if (a.symbol !== symbol || !a.rule) return a;
     if (a.rule.type === "price_cross_above" && a.rule.level === 0) {
@@ -131,7 +194,7 @@ export function hydratePriceRuleLevels(alerts: DeskAlert[], symbol: string, last
         line: `Cross above ${level.toFixed(2)}`,
       };
     }
-  if (a.rule.type === "price_cross_below" && a.rule.level === 0) {
+    if (a.rule.type === "price_cross_below" && a.rule.level === 0) {
       const level = lastClose * 0.995;
       return {
         ...a,
@@ -145,9 +208,9 @@ export function hydratePriceRuleLevels(alerts: DeskAlert[], symbol: string, last
 
 export function patchAlertTriggered(alerts: DeskAlert[], id: string): DeskAlert[] {
   const now = new Date().toISOString();
-  return alerts.map((a) =>
-    a.id === id
-      ? { ...a, status: "triggered" as const, triggeredAt: now }
-      : a,
-  );
+  return alerts.map((a) => {
+    if (a.id !== id) return a;
+    if (a.status === "triggered" && a.triggeredAt) return a;
+    return { ...a, status: "triggered" as const, triggeredAt: now };
+  });
 }

@@ -1,6 +1,8 @@
 node_modules/
 dist/
 .pack-proof/
+*.tgz
+*.tsbuildinfo
 *.local
 .DS_Store
 Thumbs.db
@@ -11,8 +13,9 @@ test-results/
 .env
 .env.*
 bots/queue.json
+bots/queue-archive/*.json
 bots/WAKE
 public/lena-bots.json
-
 scripts/.tmp-import-size/
-
+examples/*/node_modules/
+examples/*/dist/

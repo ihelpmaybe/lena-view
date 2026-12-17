@@ -1,5 +1,5 @@
 import type { UTCTimestamp } from "lightweight-charts";
-import { intervalToSeconds } from "./intervals";
+import { intervalToSeconds } from "./intervals.ts";
 
 export type Bar = {
   time: UTCTimestamp;
@@ -41,25 +41,33 @@ export function generateBars(
   stepSec = 3600,
   salt = 0,
 ): Bar[] {
+  const safeSeed = Number.isFinite(seedPrice) && seedPrice > 0 ? seedPrice : 100;
+  const safeCount = Number.isFinite(count) && count >= 0 ? Math.floor(count) : 500;
+  const safeStep = Number.isFinite(stepSec) && stepSec >= 1 ? Math.floor(stepSec) : 3600;
+  const safeSalt = Number.isFinite(salt) ? salt : 0;
+
   const now = Math.floor(Date.now() / 1000);
-  const aligned = now - (now % Math.max(stepSec, 1));
+  const aligned = now - (now % safeStep);
   const bars: Bar[] = [];
-  let price = seedPrice * (0.92 + hash(salt + 1) * 0.16);
+  let price = safeSeed * (0.92 + hash(safeSalt + 1) * 0.16);
 
   // Wider swings on higher TFs so interval changes are obvious
-  const volScale = Math.min(0.04, 0.004 + Math.log10(stepSec + 10) * 0.006);
+  const volScale = Math.min(0.04, 0.004 + Math.log10(safeStep + 10) * 0.006);
 
-  for (let i = count; i >= 0; i--) {
-    const t = (aligned - i * stepSec) as UTCTimestamp;
-    const drift = (hash(i + salt + seedPrice) - 0.48) * price * volScale;
-    const shock = (hash(i * 7.1 + salt) - 0.5) * price * volScale * 1.4;
+  for (let i = safeCount; i >= 0; i--) {
+    const t = (aligned - i * safeStep) as UTCTimestamp;
+    const drift = (hash(i + safeSalt + safeSeed) - 0.48) * price * volScale;
+    const shock = (hash(i * 7.1 + safeSalt) - 0.5) * price * volScale * 1.4;
     const open = price;
-    const close = Math.max(seedPrice * 0.02, open + drift + shock);
-    const wick = Math.abs(shock) * (0.5 + hash(i * 3.3 + salt));
+    const close = Math.max(safeSeed * 0.02, open + drift + shock);
+    const wick = Math.abs(shock) * (0.5 + hash(i * 3.3 + safeSalt));
     const high = Math.max(open, close) + wick;
-    const low = Math.min(open, close) - wick * (0.55 + hash(i * 1.7) * 0.45);
+    const low = Math.max(
+      safeSeed * 0.001,
+      Math.min(open, close) - wick * (0.55 + hash(i * 1.7) * 0.45),
+    );
     const volume = Math.floor(
-      500 + hash(i * 9.9 + salt) * (8000 + stepSec / 10) + Math.abs(close - open) * 2000,
+      500 + hash(i * 9.9 + safeSalt) * (8000 + safeStep / 10) + Math.abs(close - open) * 2000,
     );
     bars.push({ time: t, open, high, low, close, volume });
     price = close;
@@ -81,5 +89,5 @@ export function toHeikinAshi(bars: Bar[]): Bar[] {
   return out;
 }
 
-export { intervalToSeconds, INTERVAL_SECONDS, listKnownIntervals } from "./intervals";
-export type { KnownInterval } from "./intervals";
+export { intervalToSeconds, INTERVAL_SECONDS, listKnownIntervals } from "./intervals.ts";
+export type { KnownInterval } from "./intervals.ts";

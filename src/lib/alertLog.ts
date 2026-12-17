@@ -19,7 +19,31 @@ function read(): AlertLogEntry[] {
     const raw = localStorage.getItem(STORAGE_KEY);
     if (!raw) return [];
     const v = JSON.parse(raw) as unknown;
-    return Array.isArray(v) ? (v as AlertLogEntry[]) : [];
+    if (!Array.isArray(v)) return [];
+    const out: AlertLogEntry[] = [];
+    for (const item of v) {
+      if (!item || typeof item !== "object" || Array.isArray(item)) continue;
+      const e = item as Record<string, unknown>;
+      if (
+        typeof e.id === "string" &&
+        typeof e.at === "string" &&
+        typeof e.alertId === "string" &&
+        typeof e.symbol === "string" &&
+        typeof e.title === "string" &&
+        typeof e.line === "string"
+      ) {
+        out.push({
+          id: e.id,
+          at: e.at,
+          alertId: e.alertId,
+          symbol: e.symbol,
+          title: e.title,
+          line: e.line,
+        });
+      }
+      if (out.length >= MAX) break;
+    }
+    return out;
   } catch {
     return [];
   }

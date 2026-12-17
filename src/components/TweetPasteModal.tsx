@@ -1,6 +1,7 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import type { UTCTimestamp } from "lightweight-charts";
 import { newDrawingId, type Drawing } from "../chart/types";
+import { useModalDialog } from "../hooks/useModalDialog";
 import { parseTweetPaste, snapUnixToBars } from "../lib/tweetTime";
 
 type Bar = { time: UTCTimestamp; high: number; low: number };
@@ -11,52 +12,76 @@ type Props = {
   onPlace: (drawing: Drawing) => void;
 };
 
+const MAX_PASTE_CHARS = 4000;
+const ALLOWED_TWEET_HOSTS = new Set(["x.com", "www.x.com", "twitter.com", "www.twitter.com"]);
+
+function sanitizeTweetUrl(rawUrl: string | null): string | undefined {
+  if (!rawUrl) return undefined;
+  try {
+    const u = new URL(rawUrl);
+    if (u.protocol !== "https:" && u.protocol !== "http:") return undefined;
+    if (!ALLOWED_TWEET_HOSTS.has(u.hostname.toLowerCase())) return undefined;
+    return u.href;
+  } catch {
+    return undefined;
+  }
+}
+
+function sanitizeSnippet(rawSnippet: string): string {
+  const cleaned = rawSnippet.replace(/[\u0000-\u001f\u007f]/g, " ").trim();
+  return cleaned || "Tweet pin";
+}
+
 export function TweetPasteModal({ bars, onClose, onPlace }: Props) {
+  const { backdropProps, dialogProps } = useModalDialog(onClose);
   const [raw, setRaw] = useState("");
+  const pasteTimerRef = useRef<number | null>(null);
   const parsed = useMemo(() => parseTweetPaste(raw), [raw]);
+  const safeUrl = useMemo(() => sanitizeTweetUrl(parsed.url), [parsed.url]);
 
   useEffect(() => {
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key === "Escape") onClose();
+    return () => {
+      if (pasteTimerRef.current != null) {
+        window.clearTimeout(pasteTimerRef.current);
+        pasteTimerRef.current = null;
+      }
     };
-    window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
-  }, [onClose]);
+  }, []);
 
   const place = () => {
-    if (!parsed.ok || parsed.timeSec == null) return;
+    if (!parsed.ok || parsed.timeSec == null || !Number.isFinite(parsed.timeSec)) return;
     const t = snapUnixToBars(
       bars.map((b) => ({ time: b.time as number })),
       parsed.timeSec,
     ) as UTCTimestamp;
     const bar = bars.find((b) => b.time === t) ?? bars[bars.length - 1];
-    const mid = bar ? (bar.high + bar.low) / 2 : 0;
-    const lo = bar ? Math.min(bar.low, mid * 0.98) : 0;
-    const hi = bar ? Math.max(bar.high, mid * 1.02) : 1;
+    const hasPrices = bar != null && Number.isFinite(bar.high) && Number.isFinite(bar.low);
+    const mid = hasPrices ? (bar.high + bar.low) / 2 : 0;
+    const lo = hasPrices ? Math.min(bar.low, mid * 0.98) : 0;
+    const hi = hasPrices ? Math.max(bar.high, mid * 1.02) : 1;
     onPlace({
       id: newDrawingId(),
       kind: "tweet",
       a: { time: t, price: hi },
       b: { time: t, price: lo },
       color: "#1d9bf0",
-      text: parsed.snippet || "Tweet pin",
-      url: parsed.url ?? undefined,
+      text: sanitizeSnippet(parsed.snippet),
+      url: safeUrl,
     });
     onClose();
   };
 
   return (
-    <div className="backdrop" onClick={onClose}>
+    <div className="backdrop" {...backdropProps}>
       <div
         className="modal"
         style={{ width: 480 }}
-        role="dialog"
         aria-label="Tweet pin"
-        onClick={(e) => e.stopPropagation()}
+        {...dialogProps}
       >
         <div className="modal-head">
           <span>Tweet pin</span>
-          <button type="button" className="hdr-btn" onClick={onClose}>
+          <button type="button" className="hdr-btn" aria-label="Close" onClick={onClose}>
             ✕
           </button>
         </div>
@@ -70,14 +95,24 @@ export function TweetPasteModal({ bars, onClose, onPlace }: Props) {
             className="tweet-paste"
             autoFocus
             rows={5}
+            maxLength={MAX_PASTE_CHARS}
             placeholder="https://x.com/user/status/123…&#10;&#10;optional note text…"
             value={raw}
-            onChange={(e) => setRaw(e.target.value)}
+            onChange={(e) => setRaw(e.target.value.slice(0, MAX_PASTE_CHARS))}
             onPaste={(e) => {
-              const t = e.clipboardData.getData("text");
+              const t = e.clipboardData.getData("text").slice(0, MAX_PASTE_CHARS);
               if (t) {
-                // let default paste land, then parse on next paint via state
-                window.setTimeout(() => setRaw((cur) => cur || t), 0);
+                if (pasteTimerRef.current != null) window.clearTimeout(pasteTimerRef.current);
+                pasteTimerRef.current = window.setTimeout(() => {
+                  pasteTimerRef.current = null;
+                  setRaw((cur) => cur || t);
+                }, 0);
+              }
+            }}
+            onKeyDown={(e) => {
+              if ((e.ctrlKey || e.metaKey) && e.key === "Enter" && parsed.ok) {
+                e.preventDefault();
+                place();
               }
             }}
           />
@@ -88,9 +123,9 @@ export function TweetPasteModal({ bars, onClose, onPlace }: Props) {
                   <strong>{parsed.iso}</strong>
                 </div>
                 <div className="meta">{parsed.detail}</div>
-                {parsed.url && (
+                {safeUrl && (
                   <div className="meta" style={{ wordBreak: "break-all" }}>
-                    {parsed.url}
+                    {safeUrl}
                   </div>
                 )}
               </>

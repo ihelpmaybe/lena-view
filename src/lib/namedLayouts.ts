@@ -17,6 +17,26 @@ export type NamedLayoutSnapshot = {
   indicators: Array<Pick<ActiveIndicator, "name" | "pane" | "period" | "period2" | "signalPeriod" | "stdDev">>;
 };
 
+function sanitizeLayoutIndicator(
+  raw: unknown,
+): NamedLayoutSnapshot["indicators"][number] | null {
+  if (!raw || typeof raw !== "object" || Array.isArray(raw)) return null;
+  const ind = raw as Record<string, unknown>;
+  if (typeof ind.name !== "string" || !ind.name) return null;
+  if (ind.pane !== "overlay" && ind.pane !== "separate") return null;
+  const clean: NamedLayoutSnapshot["indicators"][number] = {
+    name: ind.name,
+    pane: ind.pane,
+  };
+  if (typeof ind.period === "number" && Number.isFinite(ind.period)) clean.period = ind.period;
+  if (typeof ind.period2 === "number" && Number.isFinite(ind.period2)) clean.period2 = ind.period2;
+  if (typeof ind.signalPeriod === "number" && Number.isFinite(ind.signalPeriod)) {
+    clean.signalPeriod = ind.signalPeriod;
+  }
+  if (typeof ind.stdDev === "number" && Number.isFinite(ind.stdDev)) clean.stdDev = ind.stdDev;
+  return clean;
+}
+
 function readAll(): NamedLayoutSnapshot[] {
   if (typeof localStorage === "undefined") return [];
   try {
@@ -24,13 +44,44 @@ function readAll(): NamedLayoutSnapshot[] {
     if (!raw) return [];
     const v = JSON.parse(raw) as unknown;
     if (!Array.isArray(v)) return [];
-    return v.filter(
-      (row): row is NamedLayoutSnapshot =>
-        !!row &&
-        typeof row === "object" &&
-        typeof (row as NamedLayoutSnapshot).id === "string" &&
-        typeof (row as NamedLayoutSnapshot).name === "string",
-    );
+    const out: NamedLayoutSnapshot[] = [];
+    for (const item of v) {
+      if (!item || typeof item !== "object" || Array.isArray(item)) continue;
+      const row = item as Record<string, unknown>;
+      if (
+        typeof row.id !== "string" ||
+        !row.id ||
+        typeof row.name !== "string" ||
+        typeof row.symbol !== "string" ||
+        typeof row.interval !== "string" ||
+        typeof row.chartStyle !== "string" ||
+        typeof row.chartLayout !== "string"
+      ) {
+        continue;
+      }
+      const compare = Array.isArray(row.compare)
+        ? row.compare.filter((s): s is string => typeof s === "string")
+        : [];
+      const indicators = Array.isArray(row.indicators)
+        ? row.indicators
+            .map(sanitizeLayoutIndicator)
+            .filter((x): x is NonNullable<typeof x> => x !== null)
+        : [];
+      out.push({
+        id: row.id,
+        name: row.name,
+        savedAt: typeof row.savedAt === "string" ? row.savedAt : "",
+        chartLayout: row.chartLayout as ChartLayout,
+        layoutName: typeof row.layoutName === "string" ? row.layoutName : row.name,
+        symbol: row.symbol,
+        interval: row.interval,
+        chartStyle: row.chartStyle,
+        compare,
+        indicators,
+      });
+      if (out.length >= MAX) break;
+    }
+    return out;
   } catch {
     return [];
   }
@@ -38,7 +89,11 @@ function readAll(): NamedLayoutSnapshot[] {
 
 function writeAll(rows: NamedLayoutSnapshot[]): void {
   if (typeof localStorage === "undefined") return;
-  localStorage.setItem(STORAGE_KEY, JSON.stringify(rows.slice(0, MAX)));
+  try {
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(rows.slice(0, MAX)));
+  } catch {
+    /* quota / private mode */
+  }
 }
 
 export function listNamedLayouts(): NamedLayoutSnapshot[] {

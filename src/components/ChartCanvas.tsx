@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo } from "react";
 import { LenaChart } from "../chart";
 import type { WatchItem } from "../data/markets";
-import type { DeskState } from "../hooks/useDeskState";
+import { DEFAULT_REPLAY, type DeskState } from "../hooks/useDeskState";
 import { useCompareBars } from "../hooks/useCompareBars";
 import { useReplayDisplayBars } from "../hooks/useReplayDisplayBars";
 import { useReplayPlayback } from "../hooks/useReplayPlayback";
@@ -22,32 +22,60 @@ type Props = {
   primary?: boolean;
 };
 
+const INACTIVE_REPLAY = { ...DEFAULT_REPLAY, enabled: false, playing: false };
+const NOOP = () => {};
+const NOOP_REPLACE = (_: Drawing[]) => {};
+
 /** Desk adapter — builds series + wires LenaChart to desk state. */
 export function ChartCanvas({ desk, symbolOverride, paneId = "main", primary = true }: Props) {
   const isPrimary = primary && paneId === "main";
   const chartSymbol = symbolOverride ?? desk.symbol;
   const fullBars = useSymbolBars(chartSymbol, desk.interval, desk.barFeed);
-  const bars = useReplayDisplayBars(fullBars, isPrimary ? desk.replay : { ...desk.replay, enabled: false });
+  const effectiveReplay = isPrimary ? desk.replay : INACTIVE_REPLAY;
+  const bars = useReplayDisplayBars(fullBars, effectiveReplay);
   const compareBars = useCompareBars(desk, isPrimary ? bars.length : 0);
+
+  const { setReplayBarCount, setReplay, patchReplay, enableReplay, pushAlertLog } = desk;
 
   useEffect(() => {
     if (!isPrimary) return;
-    desk.setReplayBarCount(fullBars.length);
-    if (fullBars.length && desk.replay.cursor >= fullBars.length) {
-      desk.patchReplay({ cursor: fullBars.length - 1 });
-    }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [fullBars.length, isPrimary]);
+    setReplayBarCount(fullBars.length);
+    setReplay((r) => {
+      if (fullBars.length > 0 && r.cursor >= fullBars.length) {
+        return { ...r, cursor: fullBars.length - 1 };
+      }
+      return r;
+    });
+  }, [fullBars.length, isPrimary, setReplay, setReplayBarCount]);
+
+  const onReplayTick = useCallback(
+    (delta: number) => {
+      setReplay((r) => {
+        if (!fullBars.length) return { ...r, playing: false };
+        const next = Math.min(fullBars.length - 1, Math.max(0, r.cursor + delta));
+        const reachedEnd = next >= fullBars.length - 1;
+        return { ...r, enabled: true, cursor: next, playing: reachedEnd ? false : r.playing };
+      });
+    },
+    [fullBars.length, setReplay],
+  );
 
   const onReplayEnd = useCallback(() => {
-    desk.patchReplay({ playing: false });
-  }, [desk]);
+    patchReplay({ playing: false });
+  }, [patchReplay]);
 
-  useReplayPlayback(
-    desk.replay,
-    fullBars.length,
-    desk.replayStep,
-    onReplayEnd,
+  useReplayPlayback(effectiveReplay, fullBars.length, onReplayTick, onReplayEnd);
+
+  const onAlertTriggered = useCallback(
+    (a: { id: string; symbol: string; title: string; line: string }) => {
+      pushAlertLog({
+        alertId: a.id,
+        symbol: a.symbol,
+        title: a.title,
+        line: a.line,
+      });
+    },
+    [pushAlertLog],
   );
 
   useAlertEvaluation({
@@ -55,28 +83,20 @@ export function ChartCanvas({ desk, symbolOverride, paneId = "main", primary = t
     bars,
     alerts: desk.alerts,
     setAlerts: desk.setAlerts,
-    live: desk.live || (desk.replay.enabled && desk.replay.hideFuture),
-    onTriggered: isPrimary
-      ? (a) =>
-          desk.pushAlertLog({
-            alertId: a.id,
-            symbol: a.symbol,
-            title: a.title,
-            line: a.line,
-          })
-      : undefined,
+    live: isPrimary
+      ? desk.live || (desk.replay.enabled && desk.replay.hideFuture)
+      : desk.live,
+    onTriggered: isPrimary ? onAlertTriggered : undefined,
   });
 
   const chartLive = desk.live && !(desk.replay.enabled && desk.replay.hideFuture);
-  const noop = () => {};
-  const noopReplace = (_: Drawing[]) => {};
 
   const onReplayScrub = useCallback(
     (index: number) => {
-      desk.enableReplay();
-      desk.patchReplay({ cursor: index, playing: false, enabled: true });
+      enableReplay();
+      patchReplay({ cursor: index, playing: false, enabled: true });
     },
-    [desk],
+    [enableReplay, patchReplay],
   );
 
   const linkCrosshair = desk.chartLayout === "dual" || desk.chartLayout === "quad";
@@ -87,8 +107,18 @@ export function ChartCanvas({ desk, symbolOverride, paneId = "main", primary = t
     return aggregateBarsToInterval(fullBars, higherTf);
   }, [desk.mtfOverlay, fullBars, higherTf, isPrimary]);
 
-  const priceHi = desk.ohlc.h || fullBars.reduce((m, b) => Math.max(m, b.high), 0);
-  const priceLo = desk.ohlc.l || fullBars.reduce((m, b) => Math.min(m, b.low), Number.POSITIVE_INFINITY);
+  const barBounds = useMemo(() => {
+    let hi = Number.NEGATIVE_INFINITY;
+    let lo = Number.POSITIVE_INFINITY;
+    for (const b of fullBars) {
+      if (Number.isFinite(b.high) && b.high > hi) hi = b.high;
+      if (Number.isFinite(b.low) && b.low < lo) lo = b.low;
+    }
+    return { hi, lo };
+  }, [fullBars]);
+
+  const priceHi = desk.ohlc.h || barBounds.hi;
+  const priceLo = desk.ohlc.l || barBounds.lo;
 
   return (
     <div
@@ -106,62 +136,62 @@ export function ChartCanvas({ desk, symbolOverride, paneId = "main", primary = t
       {isPrimary && Number.isFinite(priceHi) && Number.isFinite(priceLo) && priceHi > priceLo && (
         <PriceLineAlertDrag desk={desk} priceHigh={priceHi} priceLow={priceLo} />
       )}
-    <LenaChart
-      bars={bars}
-      symbol={chartSymbol.symbol}
-      paneId={paneId}
-      linkedCrosshair={linkCrosshair ? desk.linkedCrosshair : null}
-      onPublishLinkedCrosshair={linkCrosshair ? desk.publishLinkedCrosshair : undefined}
-      interval={desk.interval}
-      chartStyle={desk.chartStyle}
-      indicators={desk.indicators}
-      compareBars={isPrimary ? compareBars : []}
-      compareSymbols={isPrimary ? desk.compare : []}
-      compareDualAxis={isPrimary ? desk.compareDualAxis : false}
-      chartTimeZone={desk.chartTimeZone}
-      logScale={desk.logScale}
-      pctScale={desk.pctScale}
-      invertScale={desk.invertScale}
-      autoScale={desk.autoScale}
-      tool={isPrimary ? desk.tool : "cursor"}
-      drawings={isPrimary ? desk.drawings : []}
-      hideDrawings={desk.hideDrawings}
-      lockDrawings={isPrimary ? desk.lockDrawings : true}
-      stayInDrawing={desk.stayInDrawing}
-      magnet={desk.magnet}
-      placementColor={desk.placementColor}
-      selectedDrawingId={isPrimary ? desk.selectedDrawing : null}
-      live={isPrimary ? chartLive : desk.live}
-      ohlc={isPrimary ? desk.ohlc : undefined}
-      onOhlc={isPrimary ? desk.setOhlc : undefined}
-      onAddDrawing={isPrimary ? desk.addDrawing : noop}
-      onReplaceDrawings={isPrimary ? desk.replaceDrawings : noopReplace}
-      onSelectDrawing={isPrimary ? desk.setSelectedDrawing : noop}
-      onRemoveDrawing={isPrimary ? desk.removeDrawing : noop}
-      onClearDrawings={isPrimary ? desk.clearDrawings : noop}
-      onToolChange={isPrimary ? desk.setTool : noop}
-      onLogScale={desk.setLogScale}
-      onPctScale={desk.setPctScale}
-      onInvertScale={desk.setInvertScale}
-      onAutoScale={desk.setAutoScale}
-      onRemoveIndicator={desk.removeIndicator}
-      onToggleIndicatorVisible={desk.toggleIndicatorVisible}
-      onUpdateIndicator={desk.updateIndicator}
-      onReorderIndicators={isPrimary ? desk.reorderIndicators : undefined}
-      onRemoveCompareSymbol={isPrimary ? desk.removeCompareSymbol : undefined}
-      onReorderCompareSymbols={isPrimary ? desk.reorderCompareSymbols : undefined}
-      replay={
-        isPrimary
-          ? {
-              enabled: desk.replay.enabled,
-              hideFuture: desk.replay.hideFuture,
-              cursor: desk.replay.cursor,
-              barCount: fullBars.length,
-              onScrub: onReplayScrub,
-            }
-          : undefined
-      }
-    />
+      <LenaChart
+        bars={bars}
+        symbol={chartSymbol.symbol}
+        paneId={paneId}
+        linkedCrosshair={linkCrosshair ? desk.linkedCrosshair : null}
+        onPublishLinkedCrosshair={linkCrosshair ? desk.publishLinkedCrosshair : undefined}
+        interval={desk.interval}
+        chartStyle={desk.chartStyle}
+        indicators={desk.indicators}
+        compareBars={isPrimary ? compareBars : []}
+        compareSymbols={isPrimary ? desk.compare : []}
+        compareDualAxis={isPrimary ? desk.compareDualAxis : false}
+        chartTimeZone={desk.chartTimeZone}
+        logScale={desk.logScale}
+        pctScale={desk.pctScale}
+        invertScale={desk.invertScale}
+        autoScale={desk.autoScale}
+        tool={isPrimary ? desk.tool : "cursor"}
+        drawings={isPrimary ? desk.drawings : []}
+        hideDrawings={desk.hideDrawings}
+        lockDrawings={isPrimary ? desk.lockDrawings : true}
+        stayInDrawing={desk.stayInDrawing}
+        magnet={desk.magnet}
+        placementColor={desk.placementColor}
+        selectedDrawingId={isPrimary ? desk.selectedDrawing : null}
+        live={isPrimary ? chartLive : desk.live}
+        ohlc={isPrimary ? desk.ohlc : undefined}
+        onOhlc={isPrimary ? desk.setOhlc : undefined}
+        onAddDrawing={isPrimary ? desk.addDrawing : NOOP}
+        onReplaceDrawings={isPrimary ? desk.replaceDrawings : NOOP_REPLACE}
+        onSelectDrawing={isPrimary ? desk.setSelectedDrawing : NOOP}
+        onRemoveDrawing={isPrimary ? desk.removeDrawing : NOOP}
+        onClearDrawings={isPrimary ? desk.clearDrawings : NOOP}
+        onToolChange={isPrimary ? desk.setTool : NOOP}
+        onLogScale={desk.setLogScale}
+        onPctScale={desk.setPctScale}
+        onInvertScale={desk.setInvertScale}
+        onAutoScale={desk.setAutoScale}
+        onRemoveIndicator={desk.removeIndicator}
+        onToggleIndicatorVisible={desk.toggleIndicatorVisible}
+        onUpdateIndicator={desk.updateIndicator}
+        onReorderIndicators={isPrimary ? desk.reorderIndicators : undefined}
+        onRemoveCompareSymbol={isPrimary ? desk.removeCompareSymbol : undefined}
+        onReorderCompareSymbols={isPrimary ? desk.reorderCompareSymbols : undefined}
+        replay={
+          isPrimary
+            ? {
+                enabled: desk.replay.enabled,
+                hideFuture: desk.replay.hideFuture,
+                cursor: desk.replay.cursor,
+                barCount: fullBars.length,
+                onScrub: onReplayScrub,
+              }
+            : undefined
+        }
+      />
     </div>
   );
 }

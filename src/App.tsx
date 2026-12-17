@@ -1,4 +1,4 @@
-import { useEffect } from "react";
+import { useEffect, useRef } from "react";
 import { AboutModal } from "./components/AboutModal";
 import { BottomDock } from "./components/BottomDock";
 import { ChartStage } from "./components/ChartStage";
@@ -15,108 +15,140 @@ import { TopToolbar } from "./components/TopToolbar";
 import { TweetPasteModal } from "./components/TweetPasteModal";
 import { HotkeyHelpModal } from "./components/HotkeyHelpModal";
 import { GoToDateModal } from "./components/GoToDateModal";
-import { useDeskState } from "./hooks/useDeskState";
+import { useDeskState, type DeskState } from "./hooks/useDeskState";
 import { useSeriesBars } from "./hooks/useSeriesBars";
+
+function isEditableTarget(target: EventTarget | null): boolean {
+  if (!(target instanceof HTMLElement)) return false;
+  const tag = target.tagName;
+  if (tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT") return true;
+  if (target.isContentEditable) return true;
+  return Boolean(target.closest("[contenteditable='true']"));
+}
+
+function hasOpenModal(d: DeskState): boolean {
+  return (
+    d.showSymbolSearch ||
+    d.showComparePicker ||
+    d.showIndicatorMenu ||
+    d.showSettings ||
+    d.showAbout ||
+    d.showTweetPaste ||
+    d.showToolsCatalog ||
+    d.showGoToDate ||
+    d.showHotkeyHelp
+  );
+}
+
+function hasOpenMenu(d: DeskState): boolean {
+  return d.showIntervalMenu || d.showStyleMenu || d.showLayoutMenu;
+}
 
 export function App() {
   const desk = useDeskState();
   const bars = useSeriesBars(desk);
+  const deskRef = useRef(desk);
+  deskRef.current = desk;
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
-      const tag = (e.target as HTMLElement)?.tagName;
-      const typing =
-        tag === "INPUT" ||
-        tag === "TEXTAREA" ||
-        (e.target as HTMLElement)?.isContentEditable;
+      const d = deskRef.current;
+      const typing = isEditableTarget(e.target);
 
       if (e.key === "Escape") {
-        desk.setShowSymbolSearch(false);
-        desk.setShowIntervalMenu(false);
-        desk.setShowStyleMenu(false);
-        desk.setShowIndicatorMenu(false);
-        desk.setShowSettings(false);
-        desk.setShowAbout(false);
-        desk.setShowTweetPaste(false);
-        desk.setShowToolsCatalog(false);
-        desk.setShowComparePicker(false);
-        desk.setShowLayoutMenu(false);
-        desk.setShowHotkeyHelp(false);
-        desk.setShowGoToDate(false);
-        desk.setTool("cursor");
-        desk.setSelectedDrawing(null);
-        return;
-      }
-
-      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "k") {
-        e.preventDefault();
-        desk.setShowSymbolSearch(true);
-        return;
-      }
-
-      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "g") {
-        e.preventDefault();
-        desk.setShowGoToDate(true);
-        return;
-      }
-
-      if ((e.ctrlKey || e.metaKey) && e.shiftKey && e.key.toLowerCase() === "t") {
-        e.preventDefault();
-        desk.setShowTweetPaste(true);
-        return;
-      }
-
-      if (typing) return;
-
-      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "z") {
-        e.preventDefault();
-        if (e.shiftKey) desk.redoDraw();
-        else desk.undoDraw();
-        return;
-      }
-      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "y") {
-        e.preventDefault();
-        desk.redoDraw();
-        return;
-      }
-
-      if (e.key === "Delete" || e.key === "Backspace") {
-        if (desk.selectedDrawing) {
-          e.preventDefault();
-          desk.removeDrawing(desk.selectedDrawing);
+        if (hasOpenModal(d) || hasOpenMenu(d)) {
+          d.setShowSymbolSearch(false);
+          d.setShowIntervalMenu(false);
+          d.setShowStyleMenu(false);
+          d.setShowIndicatorMenu(false);
+          d.setShowSettings(false);
+          d.setShowAbout(false);
+          d.setShowTweetPaste(false);
+          d.setShowToolsCatalog(false);
+          d.setShowComparePicker(false);
+          d.setShowLayoutMenu(false);
+          d.setShowHotkeyHelp(false);
+          d.setShowGoToDate(false);
+          return;
+        }
+        if (!typing) {
+          d.setTool("cursor");
+          d.setSelectedDrawing(null);
         }
         return;
       }
 
-      if (e.altKey) return;
+      if (typing || hasOpenModal(d)) return;
 
-      if (e.key === "?" && !e.ctrlKey && !e.metaKey) {
+      const key = e.key.toLowerCase();
+
+      if ((e.ctrlKey || e.metaKey) && key === "k") {
         e.preventDefault();
-        desk.setShowHotkeyHelp(true);
+        d.setShowSymbolSearch(true);
         return;
       }
 
-      if (e.key.toLowerCase() === "l" && !e.ctrlKey && !e.metaKey) {
+      if ((e.ctrlKey || e.metaKey) && key === "g") {
         e.preventDefault();
-        desk.setLogScale((v) => !v);
-        desk.setPctScale(false);
+        d.setShowGoToDate(true);
+        return;
+      }
+
+      if ((e.ctrlKey || e.metaKey) && e.shiftKey && key === "t") {
+        e.preventDefault();
+        d.setShowTweetPaste(true);
+        return;
+      }
+
+      if ((e.ctrlKey || e.metaKey) && key === "z") {
+        e.preventDefault();
+        if (e.shiftKey) d.redoDraw();
+        else d.undoDraw();
+        return;
+      }
+      if ((e.ctrlKey || e.metaKey) && key === "y") {
+        e.preventDefault();
+        d.redoDraw();
+        return;
+      }
+
+      if (e.key === "Delete" || e.key === "Backspace") {
+        if (d.selectedDrawing) {
+          e.preventDefault();
+          d.removeDrawing(d.selectedDrawing);
+        }
+        return;
+      }
+
+      if (e.altKey || e.ctrlKey || e.metaKey) return;
+
+      if (e.key === "?") {
+        e.preventDefault();
+        d.setShowHotkeyHelp(true);
+        return;
+      }
+
+      if (key === "l") {
+        e.preventDefault();
+        d.setLogScale((v) => !v);
+        d.setPctScale(false);
         return;
       }
 
       const map: Record<string, () => void> = {
-        v: () => desk.setTool("cursor"),
-        t: () => desk.setTool("trend"),
-        h: () => desk.setTool("horz"),
-        j: () => desk.setTool("vert"),
-        f: () => desk.setTool("fibRetrace"),
-        r: () => desk.setTool("rect"),
-        e: () => desk.setTool("ellipse"),
-        x: () => desk.setTool("text"),
-        m: () => desk.setTool("measure"),
-        a: () => desk.setShowIndicatorMenu(true),
-        "/": () => desk.setShowSymbolSearch(true),
+        v: () => d.setTool("cursor"),
+        t: () => d.setTool("trend"),
+        h: () => d.setTool("horz"),
+        j: () => d.setTool("vert"),
+        f: () => d.setTool("fibRetrace"),
+        r: () => d.setTool("rect"),
+        e: () => d.setTool("ellipse"),
+        x: () => d.setTool("text"),
+        m: () => d.setTool("measure"),
+        a: () => d.setShowIndicatorMenu(true),
+        "/": () => d.setShowSymbolSearch(true),
       };
-      const fn = map[e.key.toLowerCase()];
+      const fn = map[key];
       if (fn) {
         e.preventDefault();
         fn();
@@ -124,7 +156,7 @@ export function App() {
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [desk]);
+  }, []);
 
   return (
     <div
@@ -185,7 +217,6 @@ export function App() {
           desk={desk}
           bars={bars}
           onJump={(barIndex) => {
-            desk.enableReplay();
             desk.patchReplay({
               enabled: true,
               playing: false,

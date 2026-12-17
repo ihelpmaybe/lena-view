@@ -23,9 +23,13 @@ export function useSymbolBars(
     void feed({
       symbol: symbol.symbol,
       interval,
-    }).then((next) => {
-      if (!cancelled) setBars(next);
-    });
+    })
+      .then((next) => {
+        if (!cancelled) setBars(next);
+      })
+      .catch(() => {
+        if (!cancelled) setBars([]);
+      });
     return () => {
       cancelled = true;
     };

@@ -23,6 +23,12 @@ export type TweetPinParse = {
   detail: string;
 };
 
+function safeIsoFromUnixSec(timeSec: number): string | null {
+  if (!Number.isFinite(timeSec)) return null;
+  const d = new Date(timeSec * 1000);
+  return Number.isNaN(d.getTime()) ? null : d.toISOString();
+}
+
 export function snowflakeToUnixSec(id: string | bigint): number {
   const n = typeof id === "bigint" ? id : BigInt(id);
   const ms = Number((n >> 22n) + TW_EPOCH_MS);
@@ -45,48 +51,60 @@ export function parseTweetPaste(raw: string): TweetPinParse {
 
   const status = text.match(STATUS_RE);
   if (status) {
-    const tweetId = status[1];
+    const tweetId = status[1]!;
     const timeSec = snowflakeToUnixSec(tweetId);
-    return {
-      ok: true,
-      timeSec,
-      iso: new Date(timeSec * 1000).toISOString(),
-      tweetId,
-      url: status[0].startsWith("http") ? status[0] : `https://x.com/i/status/${tweetId}`,
-      snippet: clipSnippet(text),
-      detail: "Time from tweet snowflake id",
-    };
+    const isoStr = safeIsoFromUnixSec(timeSec);
+    if (isoStr) {
+      return {
+        ok: true,
+        timeSec,
+        iso: isoStr,
+        tweetId,
+        url: status[0].startsWith("http") ? status[0] : `https://x.com/i/status/${tweetId}`,
+        snippet: clipSnippet(text),
+        detail: "Time from tweet snowflake id",
+      };
+    }
   }
 
   const bare = text.match(BARE_ID_RE);
   if (bare) {
-    const tweetId = bare[1];
+    const tweetId = bare[1]!;
     const timeSec = snowflakeToUnixSec(tweetId);
-    return {
-      ok: true,
-      timeSec,
-      iso: new Date(timeSec * 1000).toISOString(),
-      tweetId,
-      url: `https://x.com/i/status/${tweetId}`,
-      snippet: clipSnippet(text),
-      detail: "Time from tweet id",
-    };
+    const isoStr = safeIsoFromUnixSec(timeSec);
+    if (isoStr) {
+      return {
+        ok: true,
+        timeSec,
+        iso: isoStr,
+        tweetId,
+        url: `https://x.com/i/status/${tweetId}`,
+        snippet: clipSnippet(text),
+        detail: "Time from tweet id",
+      };
+    }
   }
 
   const iso = text.match(ISO_RE);
   if (iso) {
-    const ms = Date.parse(iso[1].includes("T") ? iso[1] : iso[1].replace(" ", "T") + "Z");
-    if (!Number.isNaN(ms)) {
+    const rawIso = iso[1]!;
+    const normalized = rawIso.includes("T") ? rawIso : rawIso.replace(" ", "T");
+    const hasZone = /(?:Z|[+-]\d{2}:?\d{2})$/i.test(normalized);
+    const ms = Date.parse(hasZone ? normalized : `${normalized}Z`);
+    if (Number.isFinite(ms)) {
       const timeSec = Math.floor(ms / 1000);
-      return {
-        ok: true,
-        timeSec,
-        iso: new Date(ms).toISOString(),
-        tweetId: null,
-        url: null,
-        snippet: clipSnippet(text),
-        detail: "Time from date in paste",
-      };
+      const isoStr = safeIsoFromUnixSec(timeSec);
+      if (isoStr) {
+        return {
+          ok: true,
+          timeSec,
+          iso: new Date(ms).toISOString(),
+          tweetId: null,
+          url: null,
+          snippet: clipSnippet(text),
+          detail: "Time from date in paste",
+        };
+      }
     }
   }
 
@@ -115,10 +133,11 @@ export function snapUnixToBars(
   bars: { time: number }[],
   timeSec: number,
 ): number {
-  if (!bars.length) return timeSec;
-  let best = bars[0].time;
+  if (!bars.length || !Number.isFinite(timeSec)) return timeSec;
+  let best = bars[0]!.time;
   let bestDt = Math.abs(best - timeSec);
   for (const b of bars) {
+    if (!Number.isFinite(b.time)) continue;
     const dt = Math.abs(b.time - timeSec);
     if (dt < bestDt) {
       best = b.time;

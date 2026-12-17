@@ -14,42 +14,54 @@ type Props = {
  */
 export function PriceLineAlertDrag({ desk, priceHigh, priceLow }: Props) {
   const stripRef = useRef<HTMLDivElement | null>(null);
-  const [draftY, setDraftY] = useState<number | null>(null);
+  const [draftTop, setDraftTop] = useState<number | null>(null);
   const [draftPrice, setDraftPrice] = useState<number | null>(null);
 
-  const yToPrice = useCallback(
+  const measurePointer = useCallback(
     (clientY: number) => {
       const el = stripRef.current;
-      if (!el) return priceLow;
+      if (!el) return { top: 0, price: priceLow };
       const rect = el.getBoundingClientRect();
-      const t = Math.min(1, Math.max(0, (clientY - rect.top) / Math.max(1, rect.height)));
-      // Invert: top = high
+      const clampedY = Math.min(rect.height, Math.max(0, clientY - rect.top));
+      const t = clampedY / Math.max(1, rect.height);
       const hi = Math.max(priceHigh, priceLow);
       const lo = Math.min(priceHigh, priceLow);
-      return hi - t * (hi - lo || 1);
+      return { top: clampedY, price: hi - t * (hi - lo || 1) };
     },
     [priceHigh, priceLow],
   );
 
-  const onPointerDown = (e: React.PointerEvent) => {
+  const onPointerDown = (e: React.PointerEvent<HTMLDivElement>) => {
     e.preventDefault();
-    (e.target as HTMLElement).setPointerCapture?.(e.pointerId);
-    const p = yToPrice(e.clientY);
-    setDraftY(e.clientY);
-    setDraftPrice(p);
+    try {
+      e.currentTarget.setPointerCapture(e.pointerId);
+    } catch {
+      /* synthetic events without active pointer */
+    }
+    const { top, price } = measurePointer(e.clientY);
+    setDraftTop(top);
+    setDraftPrice(price);
   };
 
-  const onPointerMove = (e: React.PointerEvent) => {
-    if (draftY == null) return;
-    setDraftY(e.clientY);
-    setDraftPrice(yToPrice(e.clientY));
+  const onPointerMove = (e: React.PointerEvent<HTMLDivElement>) => {
+    if (draftTop == null) return;
+    const { top, price } = measurePointer(e.clientY);
+    setDraftTop(top);
+    setDraftPrice(price);
   };
 
-  const onPointerUp = (e: React.PointerEvent) => {
+  const onPointerUp = (e: React.PointerEvent<HTMLDivElement>) => {
     if (draftPrice == null) return;
-    const level = yToPrice(e.clientY);
-    desk.addPriceLineAlert(level);
-    setDraftY(null);
+    try {
+      if (e.currentTarget.hasPointerCapture(e.pointerId)) {
+        e.currentTarget.releasePointerCapture(e.pointerId);
+      }
+    } catch {
+      /* ignore */
+    }
+    const { price } = measurePointer(e.clientY);
+    desk.addPriceLineAlert(price);
+    setDraftTop(null);
     setDraftPrice(null);
   };
 
@@ -66,16 +78,14 @@ export function PriceLineAlertDrag({ desk, priceHigh, priceLow }: Props) {
         onPointerMove={onPointerMove}
         onPointerUp={onPointerUp}
         onPointerCancel={() => {
-          setDraftY(null);
+          setDraftTop(null);
           setDraftPrice(null);
         }}
       />
-      {draftPrice != null && draftY != null && stripRef.current && (
+      {draftPrice != null && draftTop != null && (
         <div
           className="price-alert-draft"
-          style={{
-            top: draftY - stripRef.current.getBoundingClientRect().top,
-          }}
+          style={{ top: draftTop }}
         >
           <span>{draftPrice.toPrecision(6)}</span>
         </div>

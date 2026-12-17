@@ -2,8 +2,8 @@ import type { Bar } from "../data/ohlc";
 import {
   evaluateDrawingBreak,
   type DrawingBreakRule,
-} from "./drawingBreakAlert";
-import { rsi } from "./indicators";
+} from "./drawingBreakAlert.ts";
+import { rsi } from "./indicators.ts";
 
 export type PriceCrossRule =
   | { type: "price_cross_above"; level: number }
@@ -24,10 +24,12 @@ function lastTwoCloses(bars: Bar[]): [number, number] | null {
   if (bars.length < 2) return null;
   const prev = bars[bars.length - 2]!.close;
   const cur = bars[bars.length - 1]!.close;
+  if (!Number.isFinite(prev) || !Number.isFinite(cur)) return null;
   return [prev, cur];
 }
 
 export function evaluatePriceCross(rule: PriceCrossRule, bars: Bar[]): boolean {
+  if (!Number.isFinite(rule.level)) return false;
   const pair = lastTwoCloses(bars);
   if (!pair) return false;
   const [prev, cur] = pair;
@@ -38,12 +40,14 @@ export function evaluatePriceCross(rule: PriceCrossRule, bars: Bar[]): boolean {
 }
 
 export function evaluateIndicatorCross(rule: IndicatorCrossRule, bars: Bar[]): boolean {
-  const period = rule.period;
-  const line = rsi(bars, period);
+  if (!Number.isFinite(rule.level) || !Number.isFinite(rule.period) || rule.period < 1) {
+    return false;
+  }
+  const line = rsi(bars, rule.period);
   if (line.length < 2) return false;
   const prev = line[line.length - 2]!.value;
   const cur = line[line.length - 1]!.value;
-  if (prev == null || cur == null || Number.isNaN(prev) || Number.isNaN(cur)) return false;
+  if (!Number.isFinite(prev) || !Number.isFinite(cur)) return false;
   if (rule.type === "rsi_cross_above") {
     return prev < rule.level && cur >= rule.level;
   }

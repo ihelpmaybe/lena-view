@@ -93,6 +93,7 @@ export function MyChart() {
 | `lena-view/data` | `dist/lib/data.js` | `dist/lib/data/index.d.ts` |
 | `lena-view/components` | `dist/lib/components.js` | `dist/lib/components/index.d.ts` |
 | `lena-view/styles.css` | `src/styles/lena.css` | — (CSS only) |
+| `lena-view/tokens.css` | `src/styles/lena-tokens.css` | — (CSS only) |
 
 Consumers resolve types from `dist/lib` only — not from `src/`. Run `build:lib` before `npm pack` / path install.
 
@@ -103,6 +104,7 @@ Consumers resolve types from `dist/lib` only — not from `src/`. Run `build:lib
 | `lena-view/data` | Bars / intervals (no desk) |
 | `lena-view/components` | Desk chrome |
 | `lena-view/styles.css` | Dark styles |
+| `lena-view/tokens.css` | Dark CSS custom properties only |
 
 Scale **Auto / Log / % / Invert** → bottom-right **⚙** (`PriceScaleDock`).
 

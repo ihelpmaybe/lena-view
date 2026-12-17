@@ -17,10 +17,15 @@ export function DetailsPanel({ desk }: Props) {
         </div>
         <div className="detail-cell">
           <label>Change</label>
-          <div className={s.changePct >= 0 ? "watch-chg up" : "watch-chg dn"}>
-            {s.changePct >= 0 ? "+" : ""}
-            {s.changePct.toFixed(2)}%
-          </div>
+          {(() => {
+            const chg = Number.isFinite(s.changePct) ? s.changePct : 0;
+            return (
+              <div className={chg >= 0 ? "watch-chg up" : "watch-chg dn"}>
+                {chg >= 0 ? "+" : ""}
+                {chg.toFixed(2)}%
+              </div>
+            );
+          })()}
         </div>
         <div className="detail-cell">
           <label>Open</label>

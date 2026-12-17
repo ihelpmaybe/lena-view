@@ -1,29 +1,22 @@
-import { useEffect } from "react";
+import { useModalDialog } from "../hooks/useModalDialog";
 import { DESK_HOTKEYS } from "../lib/hotkeyCatalog";
 
 type Props = { onClose: () => void };
 
 export function HotkeyHelpModal({ onClose }: Props) {
-  useEffect(() => {
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key === "Escape") onClose();
-    };
-    window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
-  }, [onClose]);
+  const { backdropProps, dialogProps } = useModalDialog(onClose);
 
   return (
-    <div className="backdrop" onClick={onClose}>
+    <div className="backdrop" {...backdropProps}>
       <div
         className="modal"
         style={{ width: 440 }}
-        role="dialog"
         aria-label="Keyboard shortcuts"
-        onClick={(e) => e.stopPropagation()}
+        {...dialogProps}
       >
         <div className="modal-head">
           <span>Keyboard shortcuts</span>
-          <button type="button" className="hdr-btn" onClick={onClose}>
+          <button type="button" className="hdr-btn" aria-label="Close" onClick={onClose}>
             ✕
           </button>
         </div>

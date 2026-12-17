@@ -1,6 +1,7 @@
 import { useMemo, useState } from "react";
 import { catalogStats, LENA_TOOLS_CATALOG } from "../data/toolsCatalog";
 import type { DrawToolId } from "../data/tools";
+import { useModalDialog } from "../hooks/useModalDialog";
 
 type Props = {
   onClose: () => void;
@@ -8,8 +9,9 @@ type Props = {
 };
 
 export function ToolsCatalogModal({ onClose, onPickTool }: Props) {
+  const { backdropProps, dialogProps } = useModalDialog(onClose);
   const [q, setQ] = useState("");
-  const stats = catalogStats();
+  const stats = useMemo(() => catalogStats(), []);
   const groups = useMemo(() => {
     const s = q.trim().toLowerCase();
     const filtered = LENA_TOOLS_CATALOG.filter(
@@ -28,19 +30,18 @@ export function ToolsCatalogModal({ onClose, onPickTool }: Props) {
   }, [q]);
 
   return (
-    <div className="backdrop" onClick={onClose}>
+    <div className="backdrop" {...backdropProps}>
       <div
         className="modal ind-modal"
-        role="dialog"
         aria-label="Drawing tools catalog"
-        onClick={(e) => e.stopPropagation()}
+        {...dialogProps}
       >
         <div className="modal-head">
           <span>
             Drawing tools · {stats.total} listed · {stats.wire} wired · {stats.map}{" "}
             mapped · {stats.stub} queued
           </span>
-          <button type="button" className="hdr-btn" onClick={onClose}>
+          <button type="button" className="hdr-btn" aria-label="Close" onClick={onClose}>
             ✕
           </button>
         </div>
@@ -58,6 +59,7 @@ export function ToolsCatalogModal({ onClose, onPickTool }: Props) {
             Lightweight Charts. Click a <strong>wire</strong>/<strong>map</strong>{" "}
             row to arm the tool.
           </p>
+          {!groups.length && <div className="tree-empty">No tools match “{q.trim()}”.</div>}
           {groups.map(([group, items]) => (
             <div key={group}>
               <div className="menu-section">{group}</div>

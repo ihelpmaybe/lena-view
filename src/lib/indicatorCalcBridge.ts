@@ -5,13 +5,38 @@ import type {
   IndicatorWorkerResponse,
 } from "./indicatorCalc.worker.ts";
 
+const WORKER_TIMEOUT_MS = 10_000;
+
+type PendingSlot = {
+  resolve: (r: IndicatorWorkerResponse) => void;
+  reject: (e: Error) => void;
+  timer: ReturnType<typeof setTimeout>;
+};
+
 let worker: Worker | null = null;
 let workerFailed = false;
 let nextId = 1;
-const pending = new Map<
-  number,
-  { resolve: (r: IndicatorWorkerResponse) => void; reject: (e: Error) => void }
->();
+const pending = new Map<number, PendingSlot>();
+
+function failAndTerminateWorker(reason: string, markFailed: boolean): void {
+  if (markFailed) workerFailed = true;
+  const err = new Error(reason);
+  for (const [, slot] of pending) {
+    clearTimeout(slot.timer);
+    slot.reject(err);
+  }
+  pending.clear();
+  try {
+    worker?.terminate();
+  } catch {
+    /* */
+  }
+  worker = null;
+}
+
+export function terminateIndicatorWorker(): void {
+  failAndTerminateWorker("indicator worker terminated", false);
+}
 
 function ensureWorker(): Worker | null {
   if (workerFailed || typeof Worker === "undefined") return null;
@@ -22,23 +47,18 @@ function ensureWorker(): Worker | null {
     });
     worker.onmessage = (ev: MessageEvent<IndicatorWorkerResponse>) => {
       const msg = ev.data;
+      if (!msg || typeof msg !== "object" || typeof msg.id !== "number") return;
       const slot = pending.get(msg.id);
       if (!slot) return;
+      clearTimeout(slot.timer);
       pending.delete(msg.id);
       slot.resolve(msg);
     };
     worker.onerror = () => {
-      workerFailed = true;
-      for (const [, slot] of pending) {
-        slot.reject(new Error("indicator worker error"));
-      }
-      pending.clear();
-      try {
-        worker?.terminate();
-      } catch {
-        /* */
-      }
-      worker = null;
+      failAndTerminateWorker("indicator worker error", true);
+    };
+    worker.onmessageerror = () => {
+      failAndTerminateWorker("indicator worker message error", true);
     };
     return worker;
   } catch {
@@ -51,8 +71,18 @@ function postToWorker(req: IndicatorWorkerRequest): Promise<IndicatorWorkerRespo
   const w = ensureWorker();
   if (!w) return Promise.reject(new Error("worker unavailable"));
   return new Promise((resolve, reject) => {
-    pending.set(req.id, { resolve, reject });
-    w.postMessage(req);
+    const timer = setTimeout(() => {
+      if (!pending.delete(req.id)) return;
+      reject(new Error("indicator worker timeout"));
+    }, WORKER_TIMEOUT_MS);
+    pending.set(req.id, { resolve, reject, timer });
+    try {
+      w.postMessage(req);
+    } catch (e) {
+      clearTimeout(timer);
+      pending.delete(req.id);
+      reject(e instanceof Error ? e : new Error(String(e)));
+    }
   });
 }
 

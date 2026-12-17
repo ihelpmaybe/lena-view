@@ -1,11 +1,14 @@
-﻿import { useEffect, useMemo, useState } from "react";
+﻿import { useCallback, useMemo, useState } from "react";
 import { filterWatchlist } from "../feeds/symbolCatalog";
 import type { WatchItem } from "../data/markets";
+import { fmtPrice } from "../lib/format";
 import type { DeskState } from "../hooks/useDeskState";
+import { useModalDialog } from "../hooks/useModalDialog";
 
 type Props = { desk: DeskState };
 
 function SymbolRow({ w, onPick }: { w: WatchItem; onPick: () => void }) {
+  const chg = Number.isFinite(w.changePct) ? w.changePct : 0;
   return (
     <div
       className="watch-row"
@@ -13,7 +16,10 @@ function SymbolRow({ w, onPick }: { w: WatchItem; onPick: () => void }) {
       role="button"
       tabIndex={0}
       onKeyDown={(e) => {
-        if (e.key === "Enter") onPick();
+        if (e.key === "Enter" || e.key === " ") {
+          e.preventDefault();
+          onPick();
+        }
       }}
     >
       <div className="watch-sym">
@@ -22,25 +28,21 @@ function SymbolRow({ w, onPick }: { w: WatchItem; onPick: () => void }) {
           {w.exchange} · {w.name}
         </span>
       </div>
-      <div className="watch-last">{w.last}</div>
-      <div className={`watch-chg ${w.changePct >= 0 ? "up" : "dn"}`}>
-        {w.changePct >= 0 ? "+" : ""}
-        {w.changePct.toFixed(2)}%
+      <div className="watch-last">{Number.isFinite(w.last) ? fmtPrice(w.last) : "—"}</div>
+      <div className={`watch-chg ${chg >= 0 ? "up" : "dn"}`}>
+        {chg >= 0 ? "+" : ""}
+        {chg.toFixed(2)}%
       </div>
     </div>
   );
 }
 
 export function SymbolSearchModal({ desk }: Props) {
-  const close = () => desk.setShowSymbolSearch(false);
-
-  useEffect(() => {
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key === "Escape") desk.setShowSymbolSearch(false);
-    };
-    window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
-  }, [desk]);
+  const close = useCallback(
+    () => desk.setShowSymbolSearch(false),
+    [desk.setShowSymbolSearch],
+  );
+  const { backdropProps, dialogProps } = useModalDialog(close);
 
   const [q, setQ] = useState("");
   const rows = useMemo(() => filterWatchlist(desk.watchlist, q), [q, desk.watchlist]);
@@ -53,16 +55,15 @@ export function SymbolSearchModal({ desk }: Props) {
   }, [desk.symbolRecent, desk.watchlist, q]);
 
   return (
-    <div className="backdrop" onClick={close}>
+    <div className="backdrop" {...backdropProps}>
       <div
         className="modal"
-        role="dialog"
         aria-label="Symbol Search"
-        onClick={(e) => e.stopPropagation()}
+        {...dialogProps}
       >
         <div className="modal-head">
           <span>Symbol Search</span>
-          <button type="button" className="hdr-btn" onClick={close}>
+          <button type="button" className="hdr-btn" aria-label="Close" onClick={close}>
             ✕
           </button>
         </div>
@@ -70,8 +71,15 @@ export function SymbolSearchModal({ desk }: Props) {
           <input
             autoFocus
             placeholder="Search"
+            maxLength={64}
             value={q}
             onChange={(e) => setQ(e.target.value)}
+            onKeyDown={(e) => {
+              if (e.key === "Enter" && rows.length > 0) {
+                e.preventDefault();
+                desk.pickSymbol(rows[0]!);
+              }
+            }}
           />
         </div>
         <div className="modal-body">
@@ -86,11 +94,15 @@ export function SymbolSearchModal({ desk }: Props) {
             </>
           )}
           <div className="modal-section">{q.trim() ? "Results" : "All symbols"}</div>
-          <div className="watch-grid">
-            {rows.map((w) => (
-              <SymbolRow key={w.symbol} w={w} onPick={() => desk.pickSymbol(w)} />
-            ))}
-          </div>
+          {!rows.length ? (
+            <div className="tree-empty">No matching symbols</div>
+          ) : (
+            <div className="watch-grid">
+              {rows.map((w) => (
+                <SymbolRow key={w.symbol} w={w} onPick={() => desk.pickSymbol(w)} />
+              ))}
+            </div>
+          )}
         </div>
       </div>
     </div>

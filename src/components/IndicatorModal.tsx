@@ -1,7 +1,8 @@
-import { useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { Bar } from "../data/ohlc";
 import { INDICATORS } from "../data/markets";
 import type { DeskState } from "../hooks/useDeskState";
+import { useModalDialog } from "../hooks/useModalDialog";
 import { exportIndicatorsCsv } from "../lib/indicatorExport";
 import { INDICATOR_PRESETS } from "../lib/indicatorPresets";
 import { IndicatorParamFields } from "./IndicatorParamFields";
@@ -10,27 +11,35 @@ type Props = { desk: DeskState; bars: Bar[] };
 type Tab = "catalog" | "active";
 
 export function IndicatorModal({ desk, bars }: Props) {
-  const close = () => desk.setShowIndicatorMenu(false);
+  const close = useCallback(
+    () => desk.setShowIndicatorMenu(false),
+    [desk.setShowIndicatorMenu],
+  );
+  const { backdropProps, dialogProps } = useModalDialog(close);
+  const revokeTimersRef = useRef<number[]>([]);
+
+  useEffect(() => {
+    return () => {
+      for (const id of revokeTimersRef.current) window.clearTimeout(id);
+      revokeTimersRef.current = [];
+    };
+  }, []);
 
   const downloadCsv = () => {
     const text = exportIndicatorsCsv(bars, desk.indicators);
     if (!text.trim()) return;
     const blob = new Blob([text], { type: "text/csv;charset=utf-8" });
     const url = URL.createObjectURL(blob);
+    const safeSym = desk.symbol.symbol.replace(/[^\w.-]+/g, "_");
     const a = document.createElement("a");
     a.href = url;
-    a.download = `lena-indicators-${desk.symbol.symbol}.csv`;
+    a.download = `lena-indicators-${safeSym}.csv`;
     a.click();
-    URL.revokeObjectURL(url);
+    const timer = window.setTimeout(() => {
+      URL.revokeObjectURL(url);
+    }, 1000);
+    revokeTimersRef.current.push(timer);
   };
-
-  useEffect(() => {
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key === "Escape") desk.setShowIndicatorMenu(false);
-    };
-    window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
-  }, [desk]);
 
   // Always land on Add so catalog items (RSI, …) are visible; Active is one click away.
   const [tab, setTab] = useState<Tab>("catalog");
@@ -44,16 +53,15 @@ export function IndicatorModal({ desk, bars }: Props) {
   }, [q]);
 
   return (
-    <div className="backdrop" onClick={close}>
+    <div className="backdrop" {...backdropProps}>
       <div
         className="modal ind-modal"
-        role="dialog"
         aria-label="Indicators"
-        onClick={(e) => e.stopPropagation()}
+        {...dialogProps}
       >
         <div className="modal-head">
           <span>Indicators</span>
-          <button type="button" className="hdr-btn" onClick={close}>
+          <button type="button" className="hdr-btn" aria-label="Close" onClick={close}>
             ✕
           </button>
         </div>
@@ -105,6 +113,7 @@ export function IndicatorModal({ desk, bars }: Props) {
               />
             </div>
             <div className="modal-body" style={{ padding: 8 }}>
+              {!groups.length && <div className="tree-empty">No matching indicators</div>}
               {groups.map((g) => (
                 <div key={g.group}>
                   <div className="menu-section">{g.group}</div>

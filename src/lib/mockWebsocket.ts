@@ -38,11 +38,20 @@ export function createMockWebsocketTickFeeder(
   handlers: MockWebsocketHandlers = {},
   options: MockWebsocketOptions = {},
 ): MockWebsocketFeeder {
-  const intervalMs = Math.max(50, options.intervalMs ?? 250);
-  const vol = options.volatility ?? 0.0004;
+  const intervalMs =
+    options.intervalMs != null && Number.isFinite(options.intervalMs)
+      ? Math.max(50, options.intervalMs)
+      : 250;
+  const vol =
+    options.volatility != null && Number.isFinite(options.volatility) && options.volatility >= 0
+      ? options.volatility
+      : 0.0004;
   const bucket = createTickBarBucket(options.barInterval ?? "1m");
-  let price = Math.max(1e-8, options.seedPrice ?? 100);
-  let timer: number | null = null;
+  let price =
+    options.seedPrice != null && Number.isFinite(options.seedPrice) && options.seedPrice > 0
+      ? options.seedPrice
+      : 100;
+  let timer: ReturnType<typeof setInterval> | null = null;
   let running = false;
 
   function emitOne() {
@@ -65,11 +74,11 @@ export function createMockWebsocketTickFeeder(
       running = true;
       handlers.onStatus?.("connecting");
       handlers.onStatus?.("open");
-      timer = window.setInterval(emitOne, intervalMs);
+      timer = globalThis.setInterval(emitOne, intervalMs);
     },
     stop() {
       if (timer != null) {
-        window.clearInterval(timer);
+        globalThis.clearInterval(timer);
         timer = null;
       }
       if (running) {

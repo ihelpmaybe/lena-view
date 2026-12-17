@@ -7,9 +7,10 @@
     "emitDeclarationOnly": true,
     "outDir": "dist/lib",
     "rootDir": "src",
-    "allowImportingTsExtensions": false,
+    "allowImportingTsExtensions": true,
+    "rewriteRelativeImportExtensions": true,
     "types": ["vite/client"]
   },
   "include": ["src"],
-  "exclude": ["src/main.tsx", "src/App.tsx"]
+  "exclude": ["src/main.tsx", "src/App.tsx", "src/feeds/recordedHttpFeed.ts"]
 }

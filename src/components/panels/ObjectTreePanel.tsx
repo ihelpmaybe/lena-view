@@ -20,6 +20,7 @@ import {
   encodeFreehandStroke,
   parseFreehandStroke,
 } from "../../lib/freehandStroke";
+import { safeStorageRead, safeStorageWrite } from "../../hooks/deskTypes";
 import type { DeskState } from "../../hooks/useDeskState";
 
 type Props = { desk: DeskState };
@@ -27,26 +28,32 @@ type Props = { desk: DeskState };
 export function ObjectTreePanel({ desk }: Props) {
   const [filter, setFilter] = useState("");
   const [kindFilter, setKindFilter] = useState<DrawingKind | "all">("all");
-  const [templates, setTemplates] = useState(() => listDrawingTemplates());
+  const [templates, setTemplates] = useState(() =>
+    safeStorageRead(() => listDrawingTemplates(), []),
+  );
 
   const drawingKinds = useMemo(() => {
     const kinds = new Set(desk.drawings.map((d) => d.kind));
     return [...kinds].sort();
   }, [desk.drawings]);
 
+  const effectiveKindFilter: DrawingKind | "all" =
+    kindFilter !== "all" && drawingKinds.includes(kindFilter) ? kindFilter : "all";
+
   const filteredDrawings = useMemo(() => {
     const q = filter.trim().toLowerCase();
     return desk.drawings.filter((d) => {
-      if (kindFilter !== "all" && d.kind !== kindFilter) return false;
+      if (effectiveKindFilter !== "all" && d.kind !== effectiveKindFilter) return false;
       if (!q) return true;
       const label = drawingLabel(d.kind, d.text).toLowerCase();
       return label.includes(q) || d.kind.includes(q);
     });
-  }, [desk.drawings, filter, kindFilter]);
+  }, [desk.drawings, filter, effectiveKindFilter]);
 
   const selected = desk.drawings.find((d) => d.id === desk.selectedDrawing);
 
-  const refreshTemplates = () => setTemplates(listDrawingTemplates());
+  const refreshTemplates = () =>
+    setTemplates(safeStorageRead(() => listDrawingTemplates(), []));
 
   return (
     <div className="object-tree">
@@ -76,7 +83,7 @@ export function ObjectTreePanel({ desk }: Props) {
         />
         <select
           className="tree-kind-filter"
-          value={kindFilter}
+          value={effectiveKindFilter}
           onChange={(e) => setKindFilter(e.target.value as DrawingKind | "all")}
           aria-label="Filter by kind"
         >
@@ -89,18 +96,34 @@ export function ObjectTreePanel({ desk }: Props) {
         </select>
       </div>
 
-      {kindFilter !== "all" && (
+      {effectiveKindFilter !== "all" && (
         <div className="tree-kind-actions">
-          <button type="button" className="hdr-btn" onClick={() => desk.setDrawingKindHidden(kindFilter, true)}>
+          <button
+            type="button"
+            className="hdr-btn"
+            onClick={() => desk.setDrawingKindHidden(effectiveKindFilter, true)}
+          >
             Hide all
           </button>
-          <button type="button" className="hdr-btn" onClick={() => desk.setDrawingKindHidden(kindFilter, false)}>
+          <button
+            type="button"
+            className="hdr-btn"
+            onClick={() => desk.setDrawingKindHidden(effectiveKindFilter, false)}
+          >
             Show all
           </button>
-          <button type="button" className="hdr-btn" onClick={() => desk.setDrawingKindLocked(kindFilter, true)}>
+          <button
+            type="button"
+            className="hdr-btn"
+            onClick={() => desk.setDrawingKindLocked(effectiveKindFilter, true)}
+          >
             Lock all
           </button>
-          <button type="button" className="hdr-btn" onClick={() => desk.setDrawingKindLocked(kindFilter, false)}>
+          <button
+            type="button"
+            className="hdr-btn"
+            onClick={() => desk.setDrawingKindLocked(effectiveKindFilter, false)}
+          >
             Unlock all
           </button>
         </div>
@@ -130,7 +153,9 @@ export function ObjectTreePanel({ desk }: Props) {
           title={selected ? "Save selected drawing as template" : "Select a drawing first"}
           onClick={() => {
             if (!selected) return;
-            templateFromDrawing(selected);
+            safeStorageWrite(() => {
+              templateFromDrawing(selected);
+            });
             refreshTemplates();
           }}
         >
@@ -144,7 +169,9 @@ export function ObjectTreePanel({ desk }: Props) {
             onClick={() => {
               const last = templates[templates.length - 1];
               if (last) {
-                removeDrawingTemplate(last.id);
+                safeStorageWrite(() => {
+                  removeDrawingTemplate(last.id);
+                });
                 refreshTemplates();
               }
             }}
@@ -207,16 +234,16 @@ export function ObjectTreePanel({ desk }: Props) {
               value={parsePositionMeta(selected.text).r}
               aria-label="Position R multiple"
               onChange={(e) => {
+                const raw = e.target.value.trim();
+                if (!raw) return;
+                const val = Number(raw);
+                if (!Number.isFinite(val)) return;
                 const meta = parsePositionMeta(selected.text);
                 const next = encodePositionMeta({
                   ...meta,
-                  r: clampPositionR(Number(e.target.value)),
+                  r: clampPositionR(val),
                 });
-                desk.replaceDrawings(
-                  desk.drawings.map((d) =>
-                    d.id === selected.id ? { ...d, text: next } : d,
-                  ),
-                );
+                desk.updateDrawing(selected.id, { text: next });
               }}
             />
           </label>
@@ -229,20 +256,13 @@ export function ObjectTreePanel({ desk }: Props) {
           {(() => {
             const stroke = parseFreehandStroke(selected.text);
             const patch = (width: number, opacity: number) => {
-              desk.replaceDrawings(
-                desk.drawings.map((d) =>
-                  d.id === selected.id
-                    ? {
-                        ...d,
-                        text: encodeFreehandStroke({
-                          kind: stroke.kind,
-                          width,
-                          opacity,
-                        }),
-                      }
-                    : d,
-                ),
-              );
+              desk.updateDrawing(selected.id, {
+                text: encodeFreehandStroke({
+                  kind: stroke.kind,
+                  width,
+                  opacity,
+                }),
+              });
             };
             return (
               <>
@@ -257,9 +277,13 @@ export function ObjectTreePanel({ desk }: Props) {
                     step={0.5}
                     value={stroke.width}
                     aria-label="Brush stroke width"
-                    onChange={(e) =>
-                      patch(clampStrokeWidth(Number(e.target.value)), stroke.opacity)
-                    }
+                    onChange={(e) => {
+                      const raw = e.target.value.trim();
+                      if (!raw) return;
+                      const val = Number(raw);
+                      if (!Number.isFinite(val)) return;
+                      patch(clampStrokeWidth(val), stroke.opacity);
+                    }}
                   />
                 </label>
                 <label className="tree-row" style={{ gap: 8 }}>
@@ -273,9 +297,13 @@ export function ObjectTreePanel({ desk }: Props) {
                     step={0.05}
                     value={stroke.opacity}
                     aria-label="Brush stroke opacity"
-                    onChange={(e) =>
-                      patch(stroke.width, clampStrokeOpacity(Number(e.target.value)))
-                    }
+                    onChange={(e) => {
+                      const raw = e.target.value.trim();
+                      if (!raw) return;
+                      const val = Number(raw);
+                      if (!Number.isFinite(val)) return;
+                      patch(stroke.width, clampStrokeOpacity(val));
+                    }}
                   />
                 </label>
               </>
@@ -299,8 +327,14 @@ export function ObjectTreePanel({ desk }: Props) {
             className={`tree-row${desk.selectedDrawing === d.id ? " active" : ""}${d.hidden ? " dim" : ""}${d.locked ? " is-locked" : ""}`}
             onClick={() => desk.setSelectedDrawing(d.id)}
             onKeyDown={(e) => {
-              if (e.key === "Enter") desk.setSelectedDrawing(d.id);
-              if (e.key === "Delete") desk.removeDrawing(d.id);
+              if (e.target !== e.currentTarget) return;
+              if (e.key === "Enter" || e.key === " ") {
+                e.preventDefault();
+                desk.setSelectedDrawing(d.id);
+              } else if (e.key === "Delete") {
+                e.preventDefault();
+                desk.removeDrawing(d.id);
+              }
             }}
             role="button"
             tabIndex={0}
@@ -328,7 +362,8 @@ export function ObjectTreePanel({ desk }: Props) {
               {d.locked ? "L" : "l"}
             </button>
             <span className="tree-drawing-label">
-              {drawingLabel(d.kind, d.text)} @ {d.a.price.toPrecision(4)}
+              {drawingLabel(d.kind, d.text)} @{" "}
+              {Number.isFinite(d.a?.price) ? d.a.price.toPrecision(4) : "—"}
             </span>
             <button
               type="button"

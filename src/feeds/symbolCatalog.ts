@@ -13,13 +13,22 @@ export function watchlistToFeedMeta(list: WatchItem[]): FeedSymbolMeta[] {
 }
 
 export function feedMetaToWatchItem(meta: FeedSymbolMeta): WatchItem {
-  const known = WATCHLIST.find((w) => w.symbol === meta.symbol);
+  const symbol = meta.symbol.trim().toUpperCase();
+  const known = WATCHLIST.find((w) => w.symbol === symbol);
+  const last =
+    typeof meta.last === "number" && Number.isFinite(meta.last)
+      ? meta.last
+      : (known?.last ?? 100);
+  const changePct =
+    typeof meta.changePct === "number" && Number.isFinite(meta.changePct)
+      ? meta.changePct
+      : (known?.changePct ?? 0);
   return {
-    symbol: meta.symbol,
-    name: meta.name ?? known?.name ?? meta.symbol,
+    symbol,
+    name: meta.name ?? known?.name ?? symbol,
     exchange: meta.exchange ?? known?.exchange ?? "—",
-    last: meta.last ?? known?.last ?? 100,
-    changePct: meta.changePct ?? known?.changePct ?? 0,
+    last,
+    changePct,
   };
 }
 

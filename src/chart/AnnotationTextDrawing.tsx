@@ -15,9 +15,12 @@ type Props = {
 
 /** One-click text annotations — variant-specific chrome. */
 export function AnnotationTextDrawing({ anchor, color, text, opacity, hit }: Props) {
+  if (!Number.isFinite(anchor.x) || !Number.isFinite(anchor.y)) return null;
+  const safeOpacity = Number.isFinite(opacity) ? opacity : 1;
   const label = annotationDisplayLabel(text);
   const variant = annotationVariant(text, color);
-  const w = annotationBubbleWidth(label);
+  const rawW = annotationBubbleWidth(label);
+  const w = Math.max(24, Number.isFinite(rawW) ? rawW : 48);
   const x = anchor.x;
   const y = anchor.y;
 
@@ -25,7 +28,7 @@ export function AnnotationTextDrawing({ anchor, color, text, opacity, hit }: Pro
     const poleH = 36;
     const flagH = 22;
     return (
-      <g opacity={opacity} {...hit}>
+      <g opacity={safeOpacity} {...hit}>
         <line
           x1={x}
           y1={y}
@@ -52,7 +55,7 @@ export function AnnotationTextDrawing({ anchor, color, text, opacity, hit }: Pro
   if (variant === "anchoredText") {
     const lineLen = 22;
     return (
-      <g opacity={opacity} {...hit}>
+      <g opacity={safeOpacity} {...hit}>
         <line x1={x} y1={y} x2={x} y2={y + lineLen} stroke="transparent" strokeWidth={12} />
         <line x1={x} y1={y} x2={x} y2={y + lineLen} stroke={color} strokeWidth={1} strokeDasharray="3 2" />
         <circle cx={x} cy={y + lineLen} r={2.5} fill={color} />
@@ -76,7 +79,8 @@ export function AnnotationTextDrawing({ anchor, color, text, opacity, hit }: Pro
       : "star";
     const d = LOCAL_ICON_PATHS[iconKey];
     return (
-      <g opacity={opacity} {...hit} transform={`translate(${x - 12}, ${y - 12})`}>
+      <g opacity={safeOpacity} {...hit} transform={`translate(${x - 12}, ${y - 12})`}>
+        <rect x={0} y={0} width={24} height={24} fill="transparent" />
         <path d={d} fill="none" stroke={color} strokeWidth={1.6} strokeLinejoin="round" />
       </g>
     );
@@ -85,7 +89,7 @@ export function AnnotationTextDrawing({ anchor, color, text, opacity, hit }: Pro
   if (variant === "emoji" || variant === "sticker") {
     const sticker = variant === "sticker";
     return (
-      <g opacity={opacity} {...hit}>
+      <g opacity={safeOpacity} {...hit}>
         {sticker && (
           <circle
             cx={x}
@@ -109,9 +113,9 @@ export function AnnotationTextDrawing({ anchor, color, text, opacity, hit }: Pro
   }
 
   if (variant === "priceNote") {
-    const tagW = Math.min(120, w);
+    const tagW = Math.max(24, Math.min(120, w));
     return (
-      <g opacity={opacity} {...hit}>
+      <g opacity={safeOpacity} {...hit}>
         <rect
           x={x - 2}
           y={y - 17}
@@ -131,7 +135,7 @@ export function AnnotationTextDrawing({ anchor, color, text, opacity, hit }: Pro
 
   const isNote = variant === "note" || color === "#f0b90b";
   return (
-    <g opacity={opacity} {...hit}>
+    <g opacity={safeOpacity} {...hit}>
       <rect
         x={x - 2}
         y={y - 16}

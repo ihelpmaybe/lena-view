@@ -145,8 +145,15 @@ export function LeftToolbar({ desk }: Props) {
     const onDown = (e: MouseEvent) => {
       if (!rootRef.current?.contains(e.target as Node)) setFly(null);
     };
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape") setFly(null);
+    };
     document.addEventListener("mousedown", onDown);
-    return () => document.removeEventListener("mousedown", onDown);
+    window.addEventListener("keydown", onKey);
+    return () => {
+      document.removeEventListener("mousedown", onDown);
+      window.removeEventListener("keydown", onKey);
+    };
   }, [fly]);
 
   const pick = (id: DrawToolId) => {

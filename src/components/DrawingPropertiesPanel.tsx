@@ -31,7 +31,7 @@ export function DrawingPropertiesPanel({ desk, drawing }: Props) {
         <span>Color</span>
         <input
           type="color"
-          value={drawing.color.length === 7 ? drawing.color : "#2962ff"}
+          value={/^#[0-9a-f]{6}$/i.test(drawing.color) ? drawing.color : "#2962ff"}
           onChange={(e) => desk.updateDrawing(drawing.id, { color: e.target.value })}
         />
       </label>
@@ -39,9 +39,10 @@ export function DrawingPropertiesPanel({ desk, drawing }: Props) {
         <span>Stroke</span>
         <select
           value={String(strokeWidth)}
-          onChange={(e) =>
-            desk.updateDrawing(drawing.id, { strokeWidth: Number(e.target.value) })
-          }
+          onChange={(e) => {
+            const w = Number(e.target.value);
+            if (Number.isFinite(w)) desk.updateDrawing(drawing.id, { strokeWidth: w });
+          }}
         >
           {WIDTHS.map((w) => (
             <option key={w} value={w}>

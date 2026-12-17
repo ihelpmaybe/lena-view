@@ -22,22 +22,39 @@ export function TopToolbar({ desk }: Props) {
   const styleRef = useRef<HTMLDivElement | null>(null);
   const layoutRef = useRef<HTMLDivElement | null>(null);
 
+  const {
+    showIntervalMenu,
+    showStyleMenu,
+    showLayoutMenu,
+    setShowIntervalMenu,
+    setShowStyleMenu,
+    setShowLayoutMenu,
+  } = desk;
+
   useEffect(() => {
+    if (!showIntervalMenu && !showStyleMenu && !showLayoutMenu) return;
     const onDown = (e: MouseEvent) => {
       const t = e.target as Node;
-      if (desk.showIntervalMenu && !intervalRef.current?.contains(t)) {
-        desk.setShowIntervalMenu(false);
+      if (showIntervalMenu && !intervalRef.current?.contains(t)) {
+        setShowIntervalMenu(false);
       }
-      if (desk.showStyleMenu && !styleRef.current?.contains(t)) {
-        desk.setShowStyleMenu(false);
+      if (showStyleMenu && !styleRef.current?.contains(t)) {
+        setShowStyleMenu(false);
       }
-      if (desk.showLayoutMenu && !layoutRef.current?.contains(t)) {
-        desk.setShowLayoutMenu(false);
+      if (showLayoutMenu && !layoutRef.current?.contains(t)) {
+        setShowLayoutMenu(false);
       }
     };
     document.addEventListener("mousedown", onDown);
     return () => document.removeEventListener("mousedown", onDown);
-  }, [desk]);
+  }, [
+    showIntervalMenu,
+    showStyleMenu,
+    showLayoutMenu,
+    setShowIntervalMenu,
+    setShowStyleMenu,
+    setShowLayoutMenu,
+  ]);
 
   return (
     <div className="lena-topbar">
@@ -269,7 +286,7 @@ export function TopToolbar({ desk }: Props) {
           onClick={() => {
             const stage = document.querySelector<HTMLElement>("[data-lena-stage]");
             const name = `${desk.symbol.symbol}-${desk.interval}.png`.replace(/[^\w.-]+/g, "_");
-            void downloadChartStagePng(stage, name);
+            void downloadChartStagePng(stage, name).catch(() => undefined);
           }}
         >
           <IconCamera />

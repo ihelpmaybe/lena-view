@@ -1,7 +1,7 @@
 /**
  * Drawing JSON clipboard — local export/import only (no cloud sync).
  */
-import type { Drawing } from "../chart/types";
+import type { ChartPoint, Drawing, DrawingKind, DrawingLineStyle } from "../chart/types";
 
 export const DRAWING_CLIP_MIME = "application/x-lena-drawings+json";
 export const DRAWING_CLIP_VERSION = 1 as const;
@@ -12,6 +12,52 @@ export type DrawingClipboardPayload = {
   drawings: Drawing[];
   exportedAt: string;
 };
+
+const LINE_STYLES = new Set<DrawingLineStyle>(["solid", "dashed", "dotted"]);
+
+function sanitizeChartPoint(raw: unknown): ChartPoint | null {
+  if (!raw || typeof raw !== "object" || Array.isArray(raw)) return null;
+  const pt = raw as Record<string, unknown>;
+  if (typeof pt.time !== "number" || !Number.isFinite(pt.time)) return null;
+  if (typeof pt.price !== "number" || !Number.isFinite(pt.price)) return null;
+  return { time: pt.time as ChartPoint["time"], price: pt.price };
+}
+
+function sanitizeDrawing(raw: unknown): Drawing | null {
+  if (!raw || typeof raw !== "object" || Array.isArray(raw)) return null;
+  const d = raw as Record<string, unknown>;
+  if (typeof d.id !== "string" || !d.id) return null;
+  if (typeof d.kind !== "string" || !d.kind) return null;
+  if (typeof d.color !== "string" || !d.color) return null;
+  const a = sanitizeChartPoint(d.a);
+  const b = sanitizeChartPoint(d.b);
+  if (!a || !b) return null;
+
+  const clean: Drawing = {
+    id: d.id,
+    kind: d.kind as DrawingKind,
+    a,
+    b,
+    color: d.color,
+  };
+  if (typeof d.strokeWidth === "number" && Number.isFinite(d.strokeWidth) && d.strokeWidth > 0) {
+    clean.strokeWidth = d.strokeWidth;
+  }
+  if (typeof d.lineStyle === "string" && LINE_STYLES.has(d.lineStyle as DrawingLineStyle)) {
+    clean.lineStyle = d.lineStyle as DrawingLineStyle;
+  }
+  if (typeof d.extendLeft === "boolean") clean.extendLeft = d.extendLeft;
+  if (typeof d.extendRight === "boolean") clean.extendRight = d.extendRight;
+  if (Array.isArray(d.points)) {
+    const pts = d.points.map(sanitizeChartPoint).filter((p): p is ChartPoint => p !== null);
+    if (pts.length >= 2) clean.points = pts;
+  }
+  if (typeof d.text === "string") clean.text = d.text;
+  if (typeof d.url === "string") clean.url = d.url;
+  if (typeof d.hidden === "boolean") clean.hidden = d.hidden;
+  if (typeof d.locked === "boolean") clean.locked = d.locked;
+  return clean;
+}
 
 export function drawingsToClipboardJson(drawings: Drawing[]): string {
   const payload: DrawingClipboardPayload = {
@@ -24,6 +70,7 @@ export function drawingsToClipboardJson(drawings: Drawing[]): string {
 }
 
 export function parseDrawingClipboardJson(raw: string): Drawing[] {
+  if (typeof raw !== "string") throw new Error("Invalid drawing clipboard JSON");
   const parsed = JSON.parse(raw) as unknown;
   if (!parsed || typeof parsed !== "object") {
     throw new Error("Invalid drawing clipboard JSON");
@@ -35,21 +82,7 @@ export function parseDrawingClipboardJson(raw: string): Drawing[] {
       ? (parsed as unknown[])
       : null;
   if (!list) throw new Error("No drawings array in clipboard JSON");
-  return list.filter(isDrawingShape) as Drawing[];
-}
-
-function isDrawingShape(x: unknown): x is Drawing {
-  if (!x || typeof x !== "object") return false;
-  const d = x as Partial<Drawing>;
-  return (
-    typeof d.id === "string" &&
-    typeof d.kind === "string" &&
-    typeof d.color === "string" &&
-    !!d.a &&
-    typeof (d.a as { price?: unknown }).price === "number" &&
-    !!d.b &&
-    typeof (d.b as { price?: unknown }).price === "number"
-  );
+  return list.map(sanitizeDrawing).filter((d): d is Drawing => d !== null);
 }
 
 export async function copyDrawingsToClipboard(drawings: Drawing[]): Promise<void> {
@@ -74,12 +107,13 @@ export function remappedDrawingPaste(
   incoming: Drawing[],
   existingIds: Set<string>,
 ): Drawing[] {
+  const used = new Set(existingIds);
   return incoming.map((d, i) => {
     let id = d.id;
-    if (existingIds.has(id)) {
+    if (used.has(id)) {
       id = `paste-${Date.now()}-${i}-${Math.random().toString(36).slice(2, 7)}`;
     }
-    existingIds.add(id);
+    used.add(id);
     return { ...d, id };
   });
 }

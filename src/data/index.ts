@@ -11,4 +11,4 @@ export {
   listKnownIntervals,
   INTERVAL_SECONDS,
 } from "./ohlc";
-export type { Bar } from "./ohlc";
+export type { Bar, KnownInterval } from "./ohlc";

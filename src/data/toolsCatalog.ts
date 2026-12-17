@@ -87,7 +87,7 @@ export const LENA_TOOLS_CATALOG: CatalogEntry[] = [
   { name: "Signpost", group: "Annotation", status: "wire", tool: "signpost" },
   { name: "Callout", group: "Annotation", status: "wire", tool: "callout" },
   { name: "Comment", group: "Annotation", status: "map", tool: "note" },
-  { name: "Price Label", group: "Annotation", status: "wire", tool: "priceNote" },
+  { name: "Price Label", group: "Annotation", status: "map", tool: "priceNote", note: "Maps to Price Note" },
   { name: "Price Note", group: "Annotation", status: "wire", tool: "priceNote" },
   { name: "Arrow Marker", group: "Annotation", status: "wire", tool: "arrowMarker" },
   { name: "Arrow", group: "Annotation", status: "wire", tool: "arrow" },
@@ -123,20 +123,6 @@ export const LENA_TOOLS_CATALOG: CatalogEntry[] = [
     tool: "elliottTripleCombo",
   },
   { name: "Cyclic Lines", group: "Patterns", status: "wire", tool: "cyclicLines" },
-  {
-    name: "Fixed Range Volume Profile",
-    group: "Measure",
-    status: "wire",
-    tool: "fixedRangeVp",
-    note: "Two-click time range + bucket pane when selected",
-  },
-  {
-    name: "Anchored Volume Profile",
-    group: "Measure",
-    status: "wire",
-    tool: "anchoredVp",
-    note: "Click anchor bar — profile through series end",
-  },
   { name: "Time Cycles", group: "Patterns", status: "wire", tool: "timeCycles" },
   { name: "Sine Line", group: "Patterns", status: "wire", tool: "sineLine" },
 
@@ -167,8 +153,28 @@ export const LENA_TOOLS_CATALOG: CatalogEntry[] = [
   },
   { name: "Price Range", group: "Measure", status: "map", tool: "measure" },
   { name: "Date Range", group: "Measure", status: "map", tool: "measure" },
-  { name: "Date and Price Range", group: "Measure", status: "wire", tool: "measure" },
+  {
+    name: "Date and Price Range",
+    group: "Measure",
+    status: "map",
+    tool: "measure",
+    note: "Maps to Measure",
+  },
   { name: "Sector", group: "Measure", status: "wire", tool: "sector" },
+  {
+    name: "Fixed Range Volume Profile",
+    group: "Measure",
+    status: "wire",
+    tool: "fixedRangeVp",
+    note: "Two-click time range + bucket pane when selected",
+  },
+  {
+    name: "Anchored Volume Profile",
+    group: "Measure",
+    status: "wire",
+    tool: "anchoredVp",
+    note: "Click anchor bar — profile through series end",
+  },
   {
     name: "Anchored VWAP",
     group: "Measure",
@@ -201,5 +207,6 @@ export function catalogStats() {
   const wire = LENA_TOOLS_CATALOG.filter((x) => x.status === "wire").length;
   const map = LENA_TOOLS_CATALOG.filter((x) => x.status === "map").length;
   const stub = LENA_TOOLS_CATALOG.filter((x) => x.status === "stub").length;
-  return { total: LENA_TOOLS_CATALOG.length, wire, map, stub };
+  const live = LENA_TOOLS_CATALOG.filter((x) => x.status === "live").length;
+  return { total: LENA_TOOLS_CATALOG.length, wire, map, stub, live };
 }

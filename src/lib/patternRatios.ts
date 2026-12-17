@@ -32,7 +32,10 @@ function pushRatio(
   sa: ScreenPoint,
   sb: ScreenPoint,
 ) {
-  if (den <= 0) return;
+  if (!Number.isFinite(num) || !Number.isFinite(den) || den <= 0) return;
+  if (!Number.isFinite(sa.x) || !Number.isFinite(sa.y) || !Number.isFinite(sb.x) || !Number.isFinite(sb.y)) {
+    return;
+  }
   const m = mid(sa, sb);
   out.push({
     x: m.x,

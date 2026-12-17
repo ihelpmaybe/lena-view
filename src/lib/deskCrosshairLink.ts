@@ -14,9 +14,11 @@ export type LinkedCrosshair = {
 };
 
 export function closePriceAtTime(bars: Bar[], time: number): number | null {
+  if (!Number.isFinite(time)) return null;
   let best: Bar | null = null;
   for (const bar of bars) {
     const t = Number(bar.time);
+    if (!Number.isFinite(t)) continue;
     if (t === time) return bar.close;
     if (t <= time) best = bar;
     if (t > time) break;

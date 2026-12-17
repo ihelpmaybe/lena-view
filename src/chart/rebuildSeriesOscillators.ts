@@ -1,0 +1,229 @@
+import { HistogramSeries, LineSeries, type IChartApi, type UTCTimestamp } from "lightweight-charts";
+import {
+  adx,
+  atr,
+  awesomeOscillator,
+  cci,
+  chaikinMoneyFlow,
+  fisherTransform,
+  macd,
+  mfi,
+  momentum,
+  obv,
+  rsi,
+  stochastic,
+  stochasticRsi,
+  ultimateOscillator,
+  williamsR,
+} from "../lib/indicators";
+import type { Bar } from "../data/ohlc";
+import type { ActiveIndicator } from "./types";
+import type { IndicatorPrecompute } from "../lib/indicatorPrecompute";
+import type { ExtraSeries } from "./rebuildSeriesMain";
+import { sanitizeSeriesPoints } from "./rebuildSeriesSanitize";
+
+type LinePoint = { time: UTCTimestamp; value: number };
+
+function addScaledLine(
+  chart: IChartApi,
+  scaleId: string,
+  color: string,
+  data: readonly LinePoint[],
+  opts?: { lineWidth?: 1 | 2; title?: string; lastValueVisible?: boolean; crosshairMarkerVisible?: boolean },
+) {
+  const line = chart.addSeries(LineSeries, {
+    color,
+    lineWidth: opts?.lineWidth ?? 2,
+    priceScaleId: scaleId,
+    priceLineVisible: false,
+    lastValueVisible: opts?.lastValueVisible ?? true,
+    ...(opts?.crosshairMarkerVisible === false ? { crosshairMarkerVisible: false } : {}),
+    ...(opts?.title ? { title: opts.title } : {}),
+  });
+  line.setData(sanitizeSeriesPoints(data));
+  return line;
+}
+
+function configureOscillatorScale(chart: IChartApi, scaleId: string, top = 0.82) {
+  chart.priceScale(scaleId).applyOptions({
+    scaleMargins: { top, bottom: 0 },
+  });
+}
+
+/**
+ * Attach separate-scale oscillator indicators (RSI, MACD, Stochastic, ATR, ADX, etc.).
+ * Returns true if the indicator matched an oscillator builder.
+ */
+export function attachOscillatorIndicator(
+  chart: IChartApi,
+  bars: Bar[],
+  ind: ActiveIndicator,
+  extras: ExtraSeries[],
+  nextScaleId: (prefix: string) => string,
+  indicatorPre?: IndicatorPrecompute,
+): boolean {
+  const name = ind.name;
+
+  if (/^momentum$/i.test(name)) {
+    const scaleId = nextScaleId("mom");
+    configureOscillatorScale(chart, scaleId);
+    extras.push(addScaledLine(chart, scaleId, "#42a5f5", momentum(bars, ind.period ?? 10)));
+    return true;
+  }
+
+  if (/chaikin/i.test(name)) {
+    const scaleId = nextScaleId("cmf");
+    configureOscillatorScale(chart, scaleId);
+    extras.push(addScaledLine(chart, scaleId, "#ff7043", chaikinMoneyFlow(bars, ind.period ?? 20)));
+    return true;
+  }
+
+  if (/ultimate/i.test(name)) {
+    const scaleId = nextScaleId("uo");
+    configureOscillatorScale(chart, scaleId);
+    extras.push(
+      addScaledLine(
+        chart,
+        scaleId,
+        "#7e57c2",
+        ultimateOscillator(bars, ind.period ?? 7, ind.period2 ?? 14, ind.signalPeriod ?? 28),
+      ),
+    );
+    return true;
+  }
+
+  if (/stochastic rsi/i.test(name)) {
+    const scaleId = nextScaleId("stochrsi");
+    const st = stochasticRsi(bars, ind.period ?? 14, ind.signalPeriod ?? 14, ind.period2 ?? 3);
+    configureOscillatorScale(chart, scaleId);
+    extras.push(
+      addScaledLine(chart, scaleId, "#26c6da", st.k, { lineWidth: 2, title: "%K" }),
+      addScaledLine(chart, scaleId, "#f23645", st.d, { lineWidth: 1, title: "%D" }),
+    );
+    return true;
+  }
+
+  if (/^rsi$/i.test(name)) {
+    const scaleId = nextScaleId("rsi");
+    const pre = indicatorPre?.byId.get(ind.id);
+    const data = pre?.kind === "rsi" ? pre.data : rsi(bars, ind.period ?? 14);
+    const line = addScaledLine(chart, scaleId, "#e040fb", data);
+    configureOscillatorScale(chart, scaleId);
+    extras.push(line);
+    return true;
+  }
+
+  if (/stochastic/i.test(name) && !/stochastic rsi/i.test(name)) {
+    const scaleId = nextScaleId("stoch");
+    const st = stochastic(bars, ind.period ?? 14, ind.period2 ?? 3);
+    configureOscillatorScale(chart, scaleId);
+    extras.push(
+      addScaledLine(chart, scaleId, "#26c6da", st.k, { lineWidth: 2, title: "%K" }),
+      addScaledLine(chart, scaleId, "#f23645", st.d, { lineWidth: 1, title: "%D" }),
+    );
+    return true;
+  }
+
+  if (/^atr$/i.test(name)) {
+    const scaleId = nextScaleId("atr");
+    const line = addScaledLine(chart, scaleId, "#ff9800", atr(bars, ind.period ?? 14));
+    configureOscillatorScale(chart, scaleId);
+    extras.push(line);
+    return true;
+  }
+
+  if (/^adx$/i.test(name)) {
+    const scaleId = nextScaleId("adx");
+    const d = adx(bars, ind.period ?? 14);
+    configureOscillatorScale(chart, scaleId);
+    extras.push(
+      addScaledLine(chart, scaleId, "#089981", d.plusDi, { lineWidth: 1, title: "+DI" }),
+      addScaledLine(chart, scaleId, "#f23645", d.minusDi, { lineWidth: 1, title: "-DI" }),
+      addScaledLine(chart, scaleId, "#f0b90b", d.adx, { lineWidth: 2, title: "ADX" }),
+    );
+    return true;
+  }
+
+  if (/^cci$/i.test(name)) {
+    const scaleId = nextScaleId("cci");
+    const line = addScaledLine(chart, scaleId, "#26c6da", cci(bars, ind.period ?? 20));
+    configureOscillatorScale(chart, scaleId);
+    extras.push(line);
+    return true;
+  }
+
+  if (/^obv$/i.test(name)) {
+    const scaleId = nextScaleId("obv");
+    const line = addScaledLine(chart, scaleId, "#7c4dff", obv(bars));
+    configureOscillatorScale(chart, scaleId);
+    extras.push(line);
+    return true;
+  }
+
+  if (/money flow index/i.test(name)) {
+    const scaleId = nextScaleId("mfi");
+    const line = addScaledLine(chart, scaleId, "#e040fb", mfi(bars, ind.period ?? 14));
+    configureOscillatorScale(chart, scaleId);
+    extras.push(line);
+    return true;
+  }
+
+  if (/awesome oscillator/i.test(name)) {
+    const scaleId = nextScaleId("ao");
+    const hist = chart.addSeries(HistogramSeries, {
+      priceScaleId: scaleId,
+      priceLineVisible: false,
+      lastValueVisible: true,
+    });
+    configureOscillatorScale(chart, scaleId);
+    hist.setData(sanitizeSeriesPoints(awesomeOscillator(bars)));
+    extras.push(hist);
+    return true;
+  }
+
+  if (/williams\s*%?\s*r/i.test(name)) {
+    const scaleId = nextScaleId("willr");
+    const line = addScaledLine(chart, scaleId, "#ab47bc", williamsR(bars, ind.period ?? 14));
+    configureOscillatorScale(chart, scaleId);
+    extras.push(line);
+    return true;
+  }
+
+  if (/fisher transform/i.test(name)) {
+    const scaleId = nextScaleId("fisher");
+    const line = addScaledLine(chart, scaleId, "#00bcd4", fisherTransform(bars, ind.period ?? 9));
+    configureOscillatorScale(chart, scaleId);
+    extras.push(line);
+    return true;
+  }
+
+  if (/macd/i.test(name)) {
+    const scaleId = nextScaleId("macd");
+    const fast = ind.period ?? 12;
+    const slow = ind.period2 ?? 26;
+    const signal = ind.signalPeriod ?? 9;
+    const pre = indicatorPre?.byId.get(ind.id);
+    const m = pre?.kind === "macd" ? pre.data : macd(bars, fast, slow, signal);
+    const hist = chart.addSeries(HistogramSeries, {
+      priceScaleId: scaleId,
+      priceLineVisible: false,
+      lastValueVisible: false,
+    });
+    configureOscillatorScale(chart, scaleId, 0.8);
+    hist.setData(sanitizeSeriesPoints(m.hist));
+    const macdLine = addScaledLine(chart, scaleId, "#7c4dff", m.macd, {
+      lineWidth: 1,
+      lastValueVisible: false,
+      crosshairMarkerVisible: false,
+    });
+    const sig = addScaledLine(chart, scaleId, "#f23645", m.signal, {
+      lineWidth: 1,
+      lastValueVisible: false,
+      crosshairMarkerVisible: false,
+    });
+    extras.push(hist, macdLine, sig);
+    return true;
+  }
+
+  return false;
+}

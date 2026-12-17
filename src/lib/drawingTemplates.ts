@@ -17,15 +17,29 @@ function readAll(): DrawingTemplate[] {
     if (!raw) return [];
     const v = JSON.parse(raw) as unknown;
     if (!Array.isArray(v)) return [];
-    return v.filter(
-      (row): row is DrawingTemplate =>
-        row &&
-        typeof row === "object" &&
-        typeof (row as DrawingTemplate).id === "string" &&
-        typeof (row as DrawingTemplate).name === "string" &&
-        typeof (row as DrawingTemplate).kind === "string" &&
-        typeof (row as DrawingTemplate).color === "string",
-    );
+    const out: DrawingTemplate[] = [];
+    for (const item of v) {
+      if (!item || typeof item !== "object" || Array.isArray(item)) continue;
+      const row = item as Record<string, unknown>;
+      if (
+        typeof row.id === "string" &&
+        row.id &&
+        typeof row.name === "string" &&
+        typeof row.kind === "string" &&
+        typeof row.color === "string"
+      ) {
+        const clean: DrawingTemplate = {
+          id: row.id,
+          name: row.name,
+          kind: row.kind as DrawingKind,
+          color: row.color,
+        };
+        if (typeof row.text === "string") clean.text = row.text;
+        out.push(clean);
+      }
+      if (out.length >= 24) break;
+    }
+    return out;
   } catch {
     return [];
   }
@@ -33,7 +47,11 @@ function readAll(): DrawingTemplate[] {
 
 function writeAll(rows: DrawingTemplate[]): void {
   if (typeof localStorage === "undefined") return;
-  localStorage.setItem(STORAGE_KEY, JSON.stringify(rows.slice(0, 24)));
+  try {
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(rows.slice(0, 24)));
+  } catch {
+    /* quota / private mode */
+  }
 }
 
 export function listDrawingTemplates(): DrawingTemplate[] {
@@ -46,7 +64,7 @@ export function saveDrawingTemplate(input: {
   color: string;
   text?: string;
 }): DrawingTemplate {
-  const id = `tpl_${Date.now().toString(36)}`;
+  const id = `tpl_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 6)}`;
   const row: DrawingTemplate = { id, ...input };
   writeAll([...readAll(), row]);
   return row;

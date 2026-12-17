@@ -148,28 +148,8 @@
   }
 }
 
-/* Right-rail peer panels: multi-column cards instead of one tall stack */
+/* Right-rail watchlist: multi-column cards on ultrawide viewports */
 @media (min-width: 1680px) {
-  .peer-grid {
-    display: grid;
-    grid-template-columns: repeat(auto-fill, minmax(var(--desk-peer-min), 1fr));
-    gap: 6px;
-    padding: 8px;
-    align-content: start;
-  }
-
-  .peer-grid .news-item,
-  .peer-grid .alert-item,
-  .peer-grid .idea-item {
-    margin: 0;
-    border: 1px solid var(--lena-border-soft);
-    border-radius: 6px;
-    padding: 8px 10px;
-    background: rgba(255, 255, 255, 0.02);
-    border-bottom: 1px solid var(--lena-border-soft);
-    min-height: 0;
-  }
-
   .watch-grid.peer-layout {
     display: grid;
     grid-template-columns: repeat(auto-fill, minmax(var(--desk-peer-min), 1fr));

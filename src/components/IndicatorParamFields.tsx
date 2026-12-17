@@ -67,8 +67,12 @@ export function IndicatorParamFields({ ind, onUpdate }: Props) {
               step={step}
               value={value}
               onChange={(e) => {
-                const n = Number(e.target.value);
-                onUpdate(ind.id, paramPatch(param, n));
+                const raw = e.target.value.trim();
+                if (!raw) return;
+                const n = Number(raw);
+                if (!Number.isFinite(n)) return;
+                const clamped = Math.min(max, Math.max(min, n));
+                onUpdate(ind.id, paramPatch(param, clamped));
               }}
             />
           </label>

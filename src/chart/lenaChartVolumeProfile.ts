@@ -1,0 +1,66 @@
+import type { IChartApi, Time } from "lightweight-charts";
+import type { Bar } from "../data/ohlc";
+import {
+  downloadProfileBinsJson,
+  menuVolumeProfileBins,
+  utcDayKey,
+  type VolumeProfileMode,
+} from "../lib/volumeProfile";
+
+export function captureVisibleVpRange(
+  chart: IChartApi | null,
+  bars: readonly Bar[],
+): { from: number; to: number } | null {
+  if (!chart || !bars.length) return null;
+  let vr;
+  try {
+    vr = chart.timeScale().getVisibleLogicalRange();
+  } catch {
+    return null;
+  }
+  if (!vr) return null;
+  const i0 = Math.max(0, Math.min(bars.length - 1, Math.floor(vr.from)));
+  const i1 = Math.max(0, Math.min(bars.length - 1, Math.ceil(vr.to)));
+  const from = bars[i0]?.time as number | undefined;
+  const to = bars[i1]?.time as number | undefined;
+  if (from == null || to == null) return null;
+  return { from, to };
+}
+
+export function resolveMenuVolumeProfileRightX(
+  chart: IChartApi | null,
+  mode: VolumeProfileMode,
+  vpFromTime: number | undefined,
+  vpToTime: number | undefined,
+): number | null {
+  if (!chart || mode !== "fixed" || vpFromTime == null || vpToTime == null) {
+    return null;
+  }
+  try {
+    const xA = chart.timeScale().timeToCoordinate(vpFromTime as Time);
+    const xB = chart.timeScale().timeToCoordinate(vpToTime as Time);
+    const plotW = chart.timeScale().width();
+    if (xA == null && xB == null) return plotW;
+    if (xA == null) return xB;
+    if (xB == null) return xA;
+    return Math.min(plotW, Math.max(xA, xB));
+  } catch {
+    return null;
+  }
+}
+
+export function exportMenuVolumeProfileBins(
+  symbol: string,
+  mode: VolumeProfileMode,
+  bars: Bar[],
+  vpFromTime: number | undefined,
+  vpToTime: number | undefined,
+  vpAnchorTime: number | undefined,
+): void {
+  const bins = menuVolumeProfileBins(mode, bars, vpFromTime, vpToTime, vpAnchorTime);
+  const last = bars[bars.length - 1];
+  const sessionUtcDay = last
+    ? utcDayKey(last.time as number)
+    : utcDayKey(Math.floor(Date.now() / 1000));
+  downloadProfileBinsJson(bins, { symbol, sessionUtcDay });
+}

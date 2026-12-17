@@ -1,18 +1,21 @@
+import { useModalDialog } from "../hooks/useModalDialog";
+
 type Props = { onClose: () => void };
 
 export function AboutModal({ onClose }: Props) {
+  const { backdropProps, dialogProps } = useModalDialog(onClose);
+
   return (
-    <div className="backdrop" onClick={onClose}>
+    <div className="backdrop" {...backdropProps}>
       <div
         className="modal"
         style={{ width: 520 }}
-        role="dialog"
         aria-label="About Lena View"
-        onClick={(e) => e.stopPropagation()}
+        {...dialogProps}
       >
         <div className="modal-head">
           <span>About Lena View</span>
-          <button type="button" className="hdr-btn" onClick={onClose}>
+          <button type="button" className="hdr-btn" aria-label="Close" onClick={onClose}>
             ✕
           </button>
         </div>
@@ -27,7 +30,7 @@ export function AboutModal({ onClose }: Props) {
             <a
               href="https://www.tradingview.com/lightweight-charts/"
               target="_blank"
-              rel="noreferrer"
+              rel="noopener noreferrer"
             >
               TradingView Lightweight Charts™
             </a>{" "}

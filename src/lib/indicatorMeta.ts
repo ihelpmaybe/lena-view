@@ -141,12 +141,13 @@ export function paramPatch(
   param: IndicatorParam,
   raw: number,
 ): Partial<Pick<ActiveIndicator, "period" | "period2" | "signalPeriod" | "stdDev">> {
-  const n = Math.max(1, Math.min(500, raw || 1));
   if (param === "stdDev") {
+    if (!Number.isFinite(raw) || raw <= 0) return { stdDev: 2 };
     // SAR AF step is typically 0.01–0.05; channels use 0.5–5.
-    if (raw > 0 && raw < 0.5) return { stdDev: Math.max(0.005, Math.min(0.2, raw)) };
-    return { stdDev: Math.max(0.5, Math.min(5, raw || 2)) };
+    if (raw < 0.5) return { stdDev: Math.max(0.005, Math.min(0.2, raw)) };
+    return { stdDev: Math.max(0.5, Math.min(5, raw)) };
   }
+  const n = Number.isFinite(raw) ? Math.max(1, Math.min(500, Math.round(raw))) : 1;
   if (param === "period") return { period: n };
   if (param === "period2") return { period2: n };
   return { signalPeriod: n };

@@ -1,6 +1,7 @@
-import { useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import type { Bar } from "../data/ohlc";
 import type { DeskState } from "../hooks/useDeskState";
+import { useModalDialog } from "../hooks/useModalDialog";
 
 type Props = {
   desk: DeskState;
@@ -9,7 +10,9 @@ type Props = {
 };
 
 function toLocalInputValue(unixSec: number): string {
+  if (!Number.isFinite(unixSec)) return "";
   const d = new Date(unixSec * 1000);
+  if (Number.isNaN(d.getTime())) return "";
   const pad = (n: number) => String(n).padStart(2, "0");
   return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`;
 }
@@ -30,7 +33,9 @@ function findNearestBarIndex(bars: Bar[], unixSec: number): number {
 
 /** Go-to-date / go-to-bar jump dialog (local series only). */
 export function GoToDateModal({ desk, bars, onJump }: Props) {
-  const close = () => desk.setShowGoToDate(false);
+  const close = useCallback(() => desk.setShowGoToDate(false), [desk.setShowGoToDate]);
+  const { backdropProps, dialogProps } = useModalDialog(close);
+
   const first = bars[0]?.time as number | undefined;
   const last = bars[bars.length - 1]?.time as number | undefined;
   const [mode, setMode] = useState<"date" | "bar">("date");
@@ -40,44 +45,53 @@ export function GoToDateModal({ desk, bars, onJump }: Props) {
   const [barVal, setBarVal] = useState(() =>
     bars.length ? String(bars.length) : "1",
   );
+  const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key === "Escape") close();
-    };
-    window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
-  });
+    if (!dateVal && last != null) {
+      setDateVal(toLocalInputValue(last));
+    }
+  }, [dateVal, last]);
 
   const rangeHint = useMemo(() => {
-    if (first == null || last == null) return "No bars loaded";
+    if (first == null || last == null || !Number.isFinite(first) || !Number.isFinite(last)) {
+      return "No bars loaded";
+    }
     return `${new Date(first * 1000).toLocaleString()} → ${new Date(last * 1000).toLocaleString()} · ${bars.length} bars`;
   }, [bars.length, first, last]);
 
   const jump = () => {
     if (!bars.length) return;
+    setError(null);
     if (mode === "bar") {
-      const n = Math.max(1, Math.min(bars.length, Number(barVal) || 1));
+      const raw = Number(barVal.trim());
+      if (!barVal.trim() || !Number.isFinite(raw)) {
+        setError(`Enter a bar number between 1 and ${bars.length}.`);
+        return;
+      }
+      const n = Math.max(1, Math.min(bars.length, Math.round(raw)));
       onJump(n - 1);
     } else {
       const ms = Date.parse(dateVal);
-      if (Number.isNaN(ms)) return;
+      if (!dateVal.trim() || Number.isNaN(ms)) {
+        setError("Enter a valid date and time.");
+        return;
+      }
       onJump(findNearestBarIndex(bars, Math.floor(ms / 1000)));
     }
     close();
   };
 
   return (
-    <div className="backdrop" onClick={close}>
+    <div className="backdrop" {...backdropProps}>
       <div
         className="modal go-to-date-modal"
-        role="dialog"
         aria-label="Go to date"
-        onClick={(e) => e.stopPropagation()}
+        {...dialogProps}
       >
         <div className="modal-head">
           <span>Go to date / bar</span>
-          <button type="button" className="hdr-btn" onClick={close}>
+          <button type="button" className="hdr-btn" aria-label="Close" onClick={close}>
             ✕
           </button>
         </div>
@@ -89,14 +103,20 @@ export function GoToDateModal({ desk, bars, onJump }: Props) {
             <button
               type="button"
               className={`ind-tab${mode === "date" ? " active" : ""}`}
-              onClick={() => setMode("date")}
+              onClick={() => {
+                setMode("date");
+                setError(null);
+              }}
             >
               Date
             </button>
             <button
               type="button"
               className={`ind-tab${mode === "bar" ? " active" : ""}`}
-              onClick={() => setMode("bar")}
+              onClick={() => {
+                setMode("bar");
+                setError(null);
+              }}
             >
               Bar #
             </button>
@@ -105,22 +125,48 @@ export function GoToDateModal({ desk, bars, onJump }: Props) {
             <label className="field">
               <span>Date & time</span>
               <input
+                autoFocus
                 type="datetime-local"
                 value={dateVal}
-                onChange={(e) => setDateVal(e.target.value)}
+                onChange={(e) => {
+                  setDateVal(e.target.value);
+                  setError(null);
+                }}
+                onKeyDown={(e) => {
+                  if (e.key === "Enter") {
+                    e.preventDefault();
+                    jump();
+                  }
+                }}
               />
             </label>
           ) : (
             <label className="field">
               <span>Bar index (1–{bars.length || 1})</span>
               <input
+                autoFocus
                 type="number"
                 min={1}
                 max={bars.length || 1}
+                step={1}
                 value={barVal}
-                onChange={(e) => setBarVal(e.target.value)}
+                onChange={(e) => {
+                  setBarVal(e.target.value);
+                  setError(null);
+                }}
+                onKeyDown={(e) => {
+                  if (e.key === "Enter") {
+                    e.preventDefault();
+                    jump();
+                  }
+                }}
               />
             </label>
+          )}
+          {error && (
+            <p role="alert" style={{ margin: "8px 0 0", fontSize: 12, color: "var(--lena-dn, #ef5350)" }}>
+              {error}
+            </p>
           )}
           <div style={{ display: "flex", gap: 8, marginTop: 12, justifyContent: "flex-end" }}>
             <button type="button" className="hdr-btn" onClick={close}>

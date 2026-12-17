@@ -32,31 +32,41 @@ export const INTERVAL_SECONDS = {
 export type KnownInterval = keyof typeof INTERVAL_SECONDS;
 
 export function intervalToSeconds(interval: string): number {
-  if (interval in INTERVAL_SECONDS) {
-    return INTERVAL_SECONDS[interval as KnownInterval];
+  const key = interval.trim();
+  if (Object.prototype.hasOwnProperty.call(INTERVAL_SECONDS, key)) {
+    return INTERVAL_SECONDS[key as KnownInterval];
   }
-  const m = /^(\d+)([smHdDwWM])$/.exec(interval);
+  const m = /^(\d+)([smhHdDwWM])$/.exec(key);
   if (!m) return 3600;
   const n = Number(m[1]);
+  if (!Number.isFinite(n) || n <= 0) return 3600;
+  let seconds: number;
   switch (m[2]) {
     case "s":
-      return n;
+      seconds = n;
+      break;
     case "m":
-      return n * 60;
+      seconds = n * 60;
+      break;
     case "H":
     case "h":
-      return n * 3600;
+      seconds = n * 3600;
+      break;
     case "D":
     case "d":
-      return n * 86400;
+      seconds = n * 86400;
+      break;
     case "W":
     case "w":
-      return n * 604800;
+      seconds = n * 604800;
+      break;
     case "M":
-      return n * 2_592_000;
+      seconds = n * 2_592_000;
+      break;
     default:
       return 3600;
   }
+  return Number.isFinite(seconds) && seconds > 0 ? seconds : 3600;
 }
 
 export function listKnownIntervals(): KnownInterval[] {

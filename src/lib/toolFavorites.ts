@@ -20,7 +20,11 @@ function readAll(): DrawToolId[] {
 
 function writeAll(ids: DrawToolId[]): void {
   if (typeof localStorage === "undefined") return;
-  localStorage.setItem(STORAGE_KEY, JSON.stringify(ids.slice(0, MAX)));
+  try {
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(ids.slice(0, MAX)));
+  } catch {
+    /* quota / private mode */
+  }
 }
 
 export function loadToolFavorites(): DrawToolId[] {

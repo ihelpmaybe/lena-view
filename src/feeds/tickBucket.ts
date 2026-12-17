@@ -1,6 +1,6 @@
 import type { UTCTimestamp } from "lightweight-charts";
 import type { Bar } from "../data/ohlc";
-import { intervalToSeconds } from "../data/intervals";
+import { intervalToSeconds } from "../data/intervals.ts";
 
 /** One trade print for streaming aggregation (no broker / chain required). */
 export type TradeTick = {
@@ -11,8 +11,8 @@ export type TradeTick = {
 };
 
 export function alignBarOpenTime(unixSec: number, stepSec: number): number {
-  const step = Math.max(1, Math.floor(stepSec));
-  return unixSec - (unixSec % step);
+  const step = Number.isFinite(stepSec) && stepSec >= 1 ? Math.floor(stepSec) : 1;
+  return Math.floor(unixSec / step) * step;
 }
 
 export type TickBarPushResult = {
@@ -29,9 +29,11 @@ export type TickBarBucket = {
 };
 
 function stepFromArg(stepSecOrInterval: number | string): number {
-  return typeof stepSecOrInterval === "string"
-    ? intervalToSeconds(stepSecOrInterval)
-    : stepSecOrInterval;
+  const raw =
+    typeof stepSecOrInterval === "string"
+      ? intervalToSeconds(stepSecOrInterval)
+      : stepSecOrInterval;
+  return Number.isFinite(raw) && raw >= 1 ? Math.floor(raw) : 1;
 }
 
 /** Stateful streaming aggregator: ticks → rolling OHLCV bars. */
@@ -41,9 +43,17 @@ export function createTickBarBucket(stepSecOrInterval: number | string): TickBar
   let openTime: number | null = null;
 
   function push(tick: TradeTick): TickBarPushResult {
+    if (!Number.isFinite(tick.time) || !Number.isFinite(tick.price)) {
+      throw new Error("lena tick bucket: tick time and price must be finite numbers");
+    }
     const bucket = alignBarOpenTime(tick.time, stepSec);
-    const vol = tick.size ?? 0;
+    const vol =
+      tick.size != null && Number.isFinite(tick.size) && tick.size >= 0 ? tick.size : 0;
     const p = tick.price;
+
+    if (openTime !== null && bucket < openTime && current !== null) {
+      return { bar: { ...current } };
+    }
 
     if (openTime === null || bucket !== openTime) {
       const closedBar =
@@ -57,7 +67,7 @@ export function createTickBarBucket(stepSecOrInterval: number | string): TickBar
         volume: vol,
       };
       openTime = bucket;
-      return { bar: current, closedBar };
+      return { bar: { ...current }, closedBar };
     }
 
     const prev = current;
@@ -73,7 +83,7 @@ export function createTickBarBucket(stepSecOrInterval: number | string): TickBar
       volume: prev.volume + vol,
     };
     current = next;
-    return { bar: next };
+    return { bar: { ...next } };
   }
 
   return {
