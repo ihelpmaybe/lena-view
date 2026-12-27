@@ -1,4 +1,4 @@
-import type { ChartOptions, DeepPartial, UTCTimestamp } from "lightweight-charts";
+import type { ChartOptions, DeepPartial, UTCTimestamp } from "./canvasChart";
 import type { DrawToolId } from "../data/tools";
 import type { Bar } from "../data/ohlc";
 import type { ChartStyleId } from "../data/markets";

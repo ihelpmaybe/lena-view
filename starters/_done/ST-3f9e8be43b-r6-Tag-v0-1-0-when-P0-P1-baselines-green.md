@@ -21,7 +21,7 @@ Tag `v0.1.0` when P0+P1 baselines green
 - Rank order: finish lower `rank` starters before promoting higher ranks
 
 # BANS
-- No TradingView cloud / accounts / brokers
+- No external cloud charting / accounts / brokers
 - No homemade chart engine
 - No Cursor Origin / secrets in commits
 - One starter per turn — move this file to `starters/_done/`

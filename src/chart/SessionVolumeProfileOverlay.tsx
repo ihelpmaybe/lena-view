@@ -1,4 +1,4 @@
-import type { IChartApi, ISeriesApi } from "lightweight-charts";
+import type { IChartApi, ISeriesApi } from "./canvasChart";
 import type { ProfileBin } from "../lib/volumeProfile";
 import { VolumeProfileHistogramOverlay } from "./VolumeProfileHistogramOverlay";
 

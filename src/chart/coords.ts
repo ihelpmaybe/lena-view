@@ -5,7 +5,7 @@ import type {
   Logical,
   Time,
   UTCTimestamp,
-} from "lightweight-charts";
+} from "./canvasChart";
 import type { ChartPoint, MagnetMode, ScreenPoint } from "./types";
 
 export type OhlcBar = {

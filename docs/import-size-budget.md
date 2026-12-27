@@ -1,6 +1,6 @@
 # Import size budget
 
-Sizes are **Lena publish chunks only** — `react`, `react-dom`, and `lightweight-charts`
+Sizes are **Lena publish chunks only** — `react` and `react-dom`
 stay **peer dependencies** in the host app.
 
 ## Subpaths

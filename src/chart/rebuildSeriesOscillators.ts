@@ -1,4 +1,4 @@
-import { HistogramSeries, LineSeries, type IChartApi, type UTCTimestamp } from "lightweight-charts";
+import { HistogramSeries, LineSeries, type IChartApi, type UTCTimestamp } from "./canvasChart";
 import { atr } from "../lib/indicatorsCore";
 import { adx } from "../lib/indicatorsTrend";
 import { macd, rsi, stochastic, stochasticRsi } from "../lib/indicatorsOscCore";

@@ -5,11 +5,11 @@ import {
   type IChartApi,
   type MouseEventParams,
   type Time,
-} from "lightweight-charts";
+} from "./canvasChart";
 import { LENA_CHART_DEFAULTS, mergeChartOptions } from "./chartDefaults";
 import { readVolHeightRatio, saveVolPaneHeightRatio } from "./volumePane";
 import type { PlacementUiCallbacks } from "./lenaChartDrawingHandlers";
-import type { DraftScreenState, LenaChartRefs } from "./lenaChartTypes";
+import { PASS_TOOLS, type DraftScreenState, type LenaChartRefs } from "./lenaChartTypes";
 
 type DrawEngine = typeof import("./lenaChartDrawEngine");
 type StrokeHandlers = ReturnType<DrawEngine["createPointerStrokeHandlers"]>;
@@ -71,7 +71,7 @@ type MountChartArgs = {
 };
 
 /**
- * Mount a Lightweight Charts v5 instance, wire all DOM/chart/ResizeObserver listeners,
+ * Mount a native canvas renderer instance, wire all DOM/chart/ResizeObserver listeners,
  * and return a leak-free teardown callback that unsubscribes every listener and RAF.
  */
 export function mountLenaChart({
@@ -94,6 +94,10 @@ export function mountLenaChart({
       LENA_CHART_DEFAULTS,
       refs.propsRef.current.chartOptions,
     ) as DeepPartial<ChartOptions>,
+    () => {
+      const p = refs.propsRef.current;
+      return PASS_TOOLS.has(p.tool) && !refs.dragRef.current && !refs.freehandRef.current;
+    },
   );
   refs.chartRef.current = chart;
   setReady(true);

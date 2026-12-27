@@ -1,6 +1,6 @@
 import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import "./chartChrome.css";
-import type { MouseEventParams, Time } from "lightweight-charts";
+import type { MouseEventParams, Time } from "./canvasChart";
 import { DEFAULT_SCALE_PREFS } from "./scalePrefs";
 import type { Bar } from "../data/ohlc";
 import type { MainSeries } from "./rebuildSeries";

@@ -1,7 +1,7 @@
 /**
  * CSV → BarFeed — local file / drop-zone import (no remote fetch).
  */
-import type { UTCTimestamp } from "lightweight-charts";
+import type { UTCTimestamp } from "../chart/canvasChart";
 import type { Bar } from "../data/ohlc";
 import type { BarFeed } from "../feeds/types";
 

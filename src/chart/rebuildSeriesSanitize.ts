@@ -1,10 +1,10 @@
-import type { UTCTimestamp } from "lightweight-charts";
+import type { UTCTimestamp } from "./canvasChart";
 import type { Bar } from "../data/ohlc";
 import type { CompareLinePoint } from "./compareSeries";
 
 /**
  * Filter non-finite OHLC bars, normalize high/low bounds and volume, and enforce
- * strictly ascending timestamps required by Lightweight Charts v5.
+ * strictly ascending timestamps required by native canvas renderer.
  */
 export function sanitizeOhlcBars(bars: readonly Bar[]): Bar[] {
   if (!bars.length) return [];
@@ -44,7 +44,7 @@ export function sanitizeOhlcBars(bars: readonly Bar[]): Bar[] {
       out.push(clean);
       lastTime = t;
     } else if (t === lastTime && out.length > 0) {
-      // Replace duplicate timestamp with latest snapshot instead of throwing in LW Charts.
+      // Replace duplicate timestamp with latest snapshot instead of throwing in native canvas.
       out[out.length - 1] = clean;
     }
   }

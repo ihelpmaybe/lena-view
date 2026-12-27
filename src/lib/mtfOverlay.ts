@@ -1,7 +1,7 @@
 /**
  * Multi-timeframe overlay — aggregate lower-TF bars into higher-TF OHLC ghosts.
  */
-import type { UTCTimestamp } from "lightweight-charts";
+import type { UTCTimestamp } from "../chart/canvasChart";
 import type { Bar } from "../data/ohlc";
 import type { IntervalId } from "../data/markets";
 import { intervalToSeconds } from "../data/intervals.ts";

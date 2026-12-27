@@ -49,7 +49,6 @@ export default defineConfig({
         "react",
         "react-dom",
         "react/jsx-runtime",
-        "lightweight-charts",
       ],
       output: {
         codeSplitting: true,

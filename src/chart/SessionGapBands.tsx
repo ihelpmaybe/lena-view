@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import type { IChartApi, ISeriesApi, UTCTimestamp } from "lightweight-charts";
+import type { IChartApi, ISeriesApi, UTCTimestamp } from "./canvasChart";
 import type { Bar } from "../data/ohlc";
 import { barsForInterval } from "../data/ohlc";
 import type { IntervalId } from "../data/markets";

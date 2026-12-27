@@ -47,7 +47,7 @@ export function saveChartTimezone(tz: ChartTimezone): void {
   }
 }
 
-/** IANA tz string for Lightweight Charts `localization.timezone`. */
+/** IANA tz string for native canvas renderer `localization.timezone`. */
 export function loadCompareDualAxis(): boolean {
   try {
     const raw = localStorage.getItem(DUAL_AXIS_KEY);

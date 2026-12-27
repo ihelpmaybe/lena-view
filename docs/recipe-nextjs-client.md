@@ -1,6 +1,6 @@
 # Recipe — Next.js (client-only) dynamic import
 
-Lightweight Charts and Lena View need the browser. Load them only on the client.
+Lena View needs the browser. Load it only on the client.
 
 ## App Router page
 

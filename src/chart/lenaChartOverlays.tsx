@@ -1,5 +1,5 @@
 import { lazy, Suspense, useEffect, useState, type MouseEvent as ReactMouseEvent } from "react";
-import type { IChartApi, Time } from "lightweight-charts";
+import type { IChartApi, Time } from "./canvasChart";
 import type { Bar } from "../data/ohlc";
 import type { ProfileBin, VolumeProfileMode } from "../lib/volumeProfile";
 import { LazyContextMenu } from "./LazyContextMenu";

@@ -1,7 +1,7 @@
 /**
  * Channel / pitchfork / fib-time drawing variants (stored on Drawing.text).
  */
-import type { UTCTimestamp } from "lightweight-charts";
+import type { UTCTimestamp } from "../chart/canvasChart";
 import type { ChartPoint, ScreenPoint } from "../chart/types";
 
 const CHANNEL_PREFIX = "lena-channel:";

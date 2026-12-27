@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 /**
  * Tree-shake / import-size budget: lena-view/chart vs root barrel.
- * Peers (react, lightweight-charts) are external — sizes are Lena publish chunks only.
+ * Peers (react) are external — sizes are Lena publish chunks only.
  */
 import { spawnSync } from "node:child_process";
 import { existsSync, readdirSync, readFileSync } from "node:fs";

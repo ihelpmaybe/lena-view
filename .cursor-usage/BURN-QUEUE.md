@@ -17,5 +17,5 @@ Do **not** divert to platinum maintain boards.
 - [ ] (9) BURN-ORDER.md #9 — INFRA-D1-indicators-core.md
 - [ ] (10) BURN-ORDER.md #10 — INFRA-D1-package-types-exports.md
 - [ ] (11) BURN-ORDER.md #11–#15 — remaining INFRA ships then ST-* runway
-- [ ] (12) Law: Sandbox owns feeds; Lena owns candles; no TradingView SaaS
+- [ ] (12) Law: Sandbox owns feeds; Lena owns candles; no external charting SaaS
 - [ ] (13) AFK-RUNWAY.md — keep ST farm ahead after INFRA clears

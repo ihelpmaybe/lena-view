@@ -13,7 +13,7 @@ Runs `scripts/pack-install-proof.mjs`, which:
 1. Ensures `dist/lib` exists (`build:lib` if needed; same as `prepack`).
 2. `npm pack --dry-run` — fails if `dist/lib/index.js`, types, `LICENSE`, or `package.json` are not listed.
 3. `npm pack` into gitignored `.pack-proof/` → `lena-view-<version>.tgz`.
-4. Creates a temp directory, `npm install` with `"lena-view": "file:./lena-view-<version>.tgz"` plus pinned peers (`react`, `react-dom`, `lightweight-charts` exact versions from root `package.json`).
+4. Creates a temp directory, `npm install` with `"lena-view": "file:./lena-view-<version>.tgz"` plus pinned peers (`react`, `react-dom` exact versions from root `package.json`).
 5. Imports `lena-view/chart` and `lena-view/data` from the installed tree.
 
 ## Local example (not tarball)

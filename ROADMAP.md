@@ -33,6 +33,6 @@ ROADMAP (horizons)
 
 ## Anti-goals
 
-- TradingView cloud / brokers / accounts
+- External cloud charting / brokers / accounts
 - Bots in the product UI
-- Homemade WebGL engine (keep Lightweight Charts)
+- WebGL engine (keep the in-house 2D canvas renderer)

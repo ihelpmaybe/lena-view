@@ -21,7 +21,7 @@ Document RPC polite usage (no hammer)
 - Rank order: finish lower `rank` starters before promoting higher ranks
 
 # BANS
-- No TradingView cloud / accounts / brokers
+- No external cloud charting / accounts / brokers
 - No homemade chart engine
 - No Cursor Origin / secrets in commits
 - One starter per turn — move this file to `starters/_done/`

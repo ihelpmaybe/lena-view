@@ -1,4 +1,4 @@
-import { LineType, type IChartApi, type ISeriesApi } from "lightweight-charts";
+import { LineType, type IChartApi, type ISeriesApi } from "./canvasChart";
 import type { Bar } from "../data/ohlc";
 import type { ChartStyleId } from "../data/markets";
 import {

@@ -1,4 +1,4 @@
-import type { UTCTimestamp } from "lightweight-charts";
+import type { UTCTimestamp } from "./canvasChart";
 import type { Bar } from "../data/ohlc";
 
 /** Equal-width bars on the time scale (session breaks off). */
@@ -12,7 +12,7 @@ export function compressBarTimes(bars: Bar[], stepSec: number): Bar[] {
 
 /**
  * Time-proportional spacing: keep feed gaps and add overnight skips on day rollover (intraday).
- * Used when session breaks are on (TradingView-style gaps).
+ * Used when session breaks are on (session gaps).
  */
 export function expandSessionBarTimes(bars: Bar[], stepSec: number): Bar[] {
   if (bars.length < 2 || !Number.isFinite(stepSec) || stepSec <= 0) return bars;

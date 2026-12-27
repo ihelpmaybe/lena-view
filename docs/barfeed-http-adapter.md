@@ -36,7 +36,7 @@ or:
 }
 ```
 
-`time` is bar open as Unix seconds (Lightweight Charts `UTCTimestamp`).
+`time` is bar open as Unix seconds (Lena View `UTCTimestamp`).
 
 ## Wire-up
 
@@ -54,5 +54,5 @@ Pass the feed into your host’s bar loader. The Lena desk does **not** call thi
 ## Honesty
 
 - Online HTTP is optional. Fixture keys keep CI and cold-open green without a network.
-- Do not point this at TradingView or any SaaS chart API.
+- Do not point this at any SaaS chart API.
 - Cache policy helpers live in `httpCachePolicy.ts` (`docs/barfeed-http-cache.md`).

@@ -4,7 +4,7 @@ Lena View evaluates price and indicator cross rules **in the browser** on the lo
 
 - Alerts persist in `localStorage` (`lena-view.alerts.v1`).
 - Firing uses the **Notification API** (when permitted) and a short **beep** — still no background push service.
-- There is **no** TradingView cloud, email, SMS, or webhook delivery. Tab must be open for evaluation.
+- There is no external charting cloud, email, SMS, or webhook delivery. Tab must be open for evaluation.
 
 To arm rules: use the Alerts panel rows seeded for the active symbol.
 

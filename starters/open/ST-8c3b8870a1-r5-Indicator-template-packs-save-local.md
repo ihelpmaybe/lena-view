@@ -17,5 +17,5 @@ Indicator template packs save local
 - Catalog wire or honest already-true park
 
 # BANS
-- No TradingView cloud / homemade chart engine / Origin
+- No external cloud charting / Origin; use the in-house canvas renderer
 - Move to starters/_done/ when done

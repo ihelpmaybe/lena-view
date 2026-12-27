@@ -1,7 +1,7 @@
-import type { Time } from "lightweight-charts";
+import type { Time } from "../chart/canvasChart";
 import { resolveChartTimezone, type ChartTimezone } from "./deskPrefs";
 
-/** Format a LW Charts time value in the desk timezone. */
+/** Format a native canvas time value in the desk timezone. */
 export function localizationForTimezone(tz: ChartTimezone | undefined): {
   timeFormatter: (time: Time) => string;
 } {

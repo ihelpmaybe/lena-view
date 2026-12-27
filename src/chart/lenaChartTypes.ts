@@ -1,5 +1,5 @@
 import type { MutableRefObject } from "react";
-import type { IChartApi, ISeriesApi } from "lightweight-charts";
+import type { IChartApi, ISeriesApi } from "./canvasChart";
 import type { Bar } from "../data/ohlc";
 import type { ExtraSeries, MainSeries } from "./rebuildSeries";
 import type { ChartPoint, Drawing, LenaChartProps, ScreenPoint } from "./types";

@@ -1,11 +1,11 @@
-import { PriceScaleMode, type IChartApi, type UTCTimestamp } from "lightweight-charts";
+import { PriceScaleMode, type IChartApi, type UTCTimestamp } from "./canvasChart.ts";
 import type { Bar } from "../data/ohlc";
 
 export type CompareLinePoint = { time: UTCTimestamp; value: number };
 
 /**
  * Overlay line data for a compare symbol: % change from the first finite non-zero close
- * of that leg, tail-aligned to the main series index (TradingView compare scale).
+ * of that leg, tail-aligned to the main series index (percentage comparison scale).
  */
 export function comparePercentLineData(mainBars: Bar[], compareBars: Bar[]): CompareLinePoint[] {
   if (!compareBars.length) return [];

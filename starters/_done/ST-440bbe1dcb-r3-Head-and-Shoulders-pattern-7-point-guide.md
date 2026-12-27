@@ -19,15 +19,15 @@ Head and Shoulders pattern 7-point guide
 
 # TOUCH
 - Prefer existing modules — no homemade chart engine
-- Lightweight Charts only for series; drawings stay SVG overlays
+- In-house canvas renderer only for series; drawings stay SVG overlays
 
 # BANS
-- No TradingView cloud / accounts / brokers
+- No external cloud charting / accounts / brokers
 - No homemade chart engine
 - No Cursor Origin / secrets in commits
 - One starter per turn — move this file to `starters/_done/`
 
 
 # DONE
-7-point H&S guide (patternTools count=7) + neckline N1�N2 in DrawingLayer
+7-point H&S guide (patternTools count=7) + neckline N1�N2 in DrawingLayer
 

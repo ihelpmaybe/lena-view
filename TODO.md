@@ -64,7 +64,7 @@ Warehouse ranks below — humans edit leaves under `todos/`; starters are what a
 
 ## Kill / defer (do not promote into NOW)
 
-- TradingView cloud, accounts, social, brokers
+- External cloud charting, accounts, social networks, brokers
 - Bot fleet UI in the desk
 - Homemade chart engine
 - Paying for data to “finish” Rank 2

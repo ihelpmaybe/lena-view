@@ -1,4 +1,4 @@
-import type { IChartApi, MouseEventParams, Time } from "lightweight-charts";
+import type { IChartApi, MouseEventParams, Time } from "./canvasChart";
 import type { Bar } from "../data/ohlc";
 import type { DrawToolId } from "../data/tools";
 import type { ContextMenuItem } from "./ContextMenu";

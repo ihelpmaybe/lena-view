@@ -1,4 +1,4 @@
-/** Composite LW chart canvases inside a host node and download PNG. */
+/** Composite native canvas chart canvases inside a host node and download PNG. */
 
 function triggerDownload(href: string, filename: string): void {
   const a = document.createElement("a");
@@ -11,7 +11,7 @@ function triggerDownload(href: string, filename: string): void {
 }
 
 /**
- * Finds descendant canvas elements (LW creates one or more), composites to one PNG.
+ * Finds descendant canvas elements (native canvas creates one or more), composites to one PNG.
  */
 export async function downloadChartStagePng(
   stageRoot: HTMLElement | null,

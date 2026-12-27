@@ -10,7 +10,7 @@ type Props = {
 
 /**
  * Honest MTF chrome strip — lists higher-TF OHLC ghosts.
- * Full SVG candle sync stays with Lightweight Charts compare path when wired.
+ * Full SVG candle sync stays with native canvas renderer compare path when wired.
  */
 export function MtfGhostOverlay({ bars, baseCount, higherLabel }: Props) {
   if (!bars.length) return null;

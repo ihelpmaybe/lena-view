@@ -17,8 +17,8 @@ Callout annotation pointer + text box
 - Catalog wire or honest already-true park
 
 # BANS
-- No TradingView cloud / homemade chart engine / Origin
+- No external cloud charting / Origin; use the in-house canvas renderer
 - Move to starters/_done/ when done
 
 # PARK
-Already true: `kind: callout` — stem pointer from tip?box + rounded text rect in `DrawingLayer`; `defaultAnnotationText("callout")`; catalog `wire`.
+Already true: `kind: callout` ï¿½ stem pointer from tip?box + rounded text rect in `DrawingLayer`; `defaultAnnotationText("callout")`; catalog `wire`.

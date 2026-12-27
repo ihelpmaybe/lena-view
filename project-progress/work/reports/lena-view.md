@@ -36,7 +36,7 @@
 
 - **2026-12-08 — ST-5d2c09390f Heikin/hollow/line/area styles:** `chartStyleSeries.ts` centralizes HA transform, hollow body (theme bg + bordered up wicks), line/area/candle routing; `rebuildSeries` + `LenaChart` live/OHLC use `prepareMainBars` / `usesClosePointUpdate`; raw feed in `useSeriesBars` (no double HA). Proof: `npm run typecheck` exit 0; `node src/chart/chartStyleSmoke.mjs` exit 0. Residual: renko/kagi/pnf/linebreak candle fallback; columns/highLow area-on-close.
 
-- **2026-12-08 — ST-6f83d06a9b volume pane resize:** Dedicated LW Charts volume pane (`addPane` + pane index 1); `layout.panes.enableResize` for separator drag; ~22% default height; per-symbol ratio in localStorage (`src/chart/volumePane.ts`). Proof: `npm run typecheck` exit 0.
+- **2026-12-08 — ST-6f83d06a9b volume pane resize:** Dedicated canvas volume pane (`addPane` + pane index 1); `layout.panes.enableResize` for separator drag; ~22% default height; per-symbol ratio in localStorage (`src/chart/volumePane.ts`). Proof: `npm run typecheck` exit 0.
 
 - **2026-12-08 — ST-23d33dc9 compare series:** Documented compare overlay path (`docs/compare-series.md`). Extracted `comparePercentLineData` / `alignCompareBarsToMain`; desk `useCompareBars` loads legs via `createDefaultBarFeed` (fixture + synthetic). `npm run smoke:compare` → `compareSeriesSmoke: OK`. `npm run typecheck` exit 0.
 

@@ -15,5 +15,5 @@
 
 ## Nested
 
-- [x] ADR folder `docs/adr/` for any engine decisions — `0001-lightweight-charts-engine.md`
+- [x] ADR folder `docs/adr/` for any engine decisions — `0001-canvas-chart-engine.md`
 - [x] Contributor note: exact versions, no Origin

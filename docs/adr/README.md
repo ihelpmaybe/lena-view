@@ -4,4 +4,4 @@ Short, dated notes for choices that are costly to reverse. New ADRs use `NNNN-sh
 
 | ADR | Title |
 |-----|--------|
-| [0001](./0001-lightweight-charts-engine.md) | Chart rendering via Lightweight Charts |
+| [0001](./0001-canvas-chart-engine.md) | Chart rendering via the in-house canvas engine |

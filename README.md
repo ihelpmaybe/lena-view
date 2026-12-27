@@ -4,9 +4,9 @@
 
 Local chart front-end you can import. MIT. No accounts, no brokers, no SaaS tax.
 
-> **Not affiliated with TradingView, Inc.** Rendering uses
-> [TradingView Lightweight Charts™](https://www.tradingview.com/lightweight-charts/) (Apache-2.0).
-> This project is not a TradingView cloud, social, or brokerage product. See `NOTICE` + `TRADEMARKS.md`.
+> Rendering uses Lena View's built-in HTML canvas renderer.
+> TradingView Lightweight Charts was removed on December 26, 2026. See [`PROVENANCE.md`](./PROVENANCE.md).
+> This project is a local charting tool. See `NOTICE` + `TRADEMARKS.md`.
 
 ## Quick start (desk)
 
@@ -37,7 +37,7 @@ npm install /path/to/lena-view
 
 Automated tarball proof (no registry): `npm run pack:proof` — see [`docs/pack-publish-dry-run.md`](./docs/pack-publish-dry-run.md).
 
-Peers: `react`, `react-dom` (≥18). Install `lightweight-charts` in the host app (same major as `lena-view`).
+Peers: `react`, `react-dom` (≥18).
 
 **One-liner:** `import { LenaChart } from "lena-view/chart"; import { generateBars } from "lena-view/data"; import "lena-view/styles.css";` then
 `<LenaChart bars={yourBars} symbol="…" interval="1H" chartStyle="candles" indicators={[]} logScale={false} pctScale={false} invertScale={false} autoScale={true} tool="cursor" drawings={[]} />`.
@@ -146,5 +146,5 @@ AI handoff: open `TODO.md`, then `AGENTS.md`. Loop rules: `bots/AGENT-LOOP.md`.
 ## License / scope
 
 - Lena View: **MIT**
-- Lightweight Charts: **Apache-2.0**
-- Not a TradingView cloud / social / broker clone
+- Chart renderer: **in-house HTML canvas (MIT)**
+- No cloud charting service, social network, or broker integration

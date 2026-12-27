@@ -61,7 +61,7 @@ export function StatusBar({ desk, onAbout }: Props) {
         onClick={onAbout}
         title="About Lena View"
       >
-        Lena View · not affiliated with TradingView
+        Lena View
       </button>
       <span>
         {tzLabel} {new Date().toLocaleTimeString()}

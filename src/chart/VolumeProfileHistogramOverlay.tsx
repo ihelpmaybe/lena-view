@@ -1,4 +1,4 @@
-import type { IChartApi, ISeriesApi } from "lightweight-charts";
+import type { IChartApi, ISeriesApi } from "./canvasChart";
 import { computeProfileValueArea, type ProfileBin, type ProfileValueArea } from "../lib/volumeProfile";
 
 type AnySeries = ISeriesApi<"Candlestick" | "Bar" | "Line" | "Area" | "Baseline">;

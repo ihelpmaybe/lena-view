@@ -1,4 +1,4 @@
-import { LineSeries, LineType, type IChartApi } from "lightweight-charts";
+import { LineSeries, LineType, type IChartApi } from "./canvasChart";
 import {
   bollinger,
   donchian,

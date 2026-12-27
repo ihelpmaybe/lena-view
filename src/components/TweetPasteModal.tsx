@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from "react";
-import type { UTCTimestamp } from "lightweight-charts";
+import type { UTCTimestamp } from "../chart/canvasChart";
 import { newDrawingId, type Drawing } from "../chart/types";
 import { useModalDialog } from "../hooks/useModalDialog";
 import { parseTweetPaste, snapUnixToBars } from "../lib/tweetTime";

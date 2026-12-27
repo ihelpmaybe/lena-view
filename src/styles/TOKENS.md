@@ -19,6 +19,6 @@ import "lena-view/styles.css";
 **Files**
 
 - `lena-tokens.css` — custom properties + component aliases (`--lena-bg`, …)
-- `themeTokens.ts` — same palette for LW Charts defaults and embeds
+- `themeTokens.ts` — same palette for native canvas defaults and embeds
 
 First paint: host `index.html` should set `html`/`body`/`#root` background `#000` and `color-scheme: dark` before JS loads (see app `index.html`).

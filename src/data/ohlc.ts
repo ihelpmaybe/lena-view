@@ -1,4 +1,4 @@
-import type { UTCTimestamp } from "lightweight-charts";
+import type { UTCTimestamp } from "../chart/canvasChart";
 import { intervalToSeconds } from "./intervals.ts";
 
 export type Bar = {

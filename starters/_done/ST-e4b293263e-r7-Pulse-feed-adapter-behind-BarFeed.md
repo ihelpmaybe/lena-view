@@ -21,7 +21,7 @@ Pulse feed adapter behind BarFeed
 - Prefer existing modules — no homemade chart engine
 
 # BANS
-- No TradingView cloud / accounts / brokers
+- No external cloud charting / accounts / brokers
 - No homemade chart engine
 - No Cursor Origin / secrets in commits
 - One starter per turn — move this file to `starters/_done/`

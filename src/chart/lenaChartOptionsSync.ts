@@ -1,5 +1,5 @@
 import { useEffect, useRef } from "react";
-import { CrosshairMode, PriceScaleMode, type ISeriesApi } from "lightweight-charts";
+import { CrosshairMode, PriceScaleMode, type ISeriesApi } from "./canvasChart";
 import { intervalToSeconds } from "../data/ohlc";
 import { prepareMainBars, usesClosePointUpdate } from "./chartStyleSeries";
 import { mapBarsForSessionBreaks } from "./sessionBreaks";
@@ -37,7 +37,7 @@ type OptionsSyncParams = {
 
 /**
  * Keeps scale preferences, crosshair/price-line/scale/timezone options, and
- * simulated live ticks synchronized with the Lightweight Charts instance.
+ * simulated live ticks synchronized with the native canvas renderer instance.
  */
 export function useChartOptionsSync({
   ready,

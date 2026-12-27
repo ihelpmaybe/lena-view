@@ -164,8 +164,8 @@ export function SettingsModal({ desk }: Props) {
             <span>Browser tab + local sound only (no cloud push)</span>
           </div>
           <div className="settings-legal">
-            Lena View (MIT) · not affiliated with TradingView, Inc. Chart engine:
-            TradingView Lightweight Charts™ (Apache-2.0).
+            Lena View (MIT) · Chart engine:
+            built-in canvas renderer.
           </div>
           <button
             type="button"

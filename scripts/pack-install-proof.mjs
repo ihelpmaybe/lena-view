@@ -110,7 +110,6 @@ function main() {
     type: "module",
     dependencies: {
       "lena-view": `file:${tgzName}`,
-      "lightweight-charts": "5.0.9",
       react: "19.3.1",
       "react-dom": "19.3.1",
     },

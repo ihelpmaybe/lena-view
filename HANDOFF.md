@@ -13,7 +13,7 @@ npm run smoke:server   # http://127.0.0.1:5191/  (CLI bots only)
 
 ## Shipped
 
-- Desk: Vite/React, LW Charts 5, dark UI
+- Desk: Vite/React, in-house canvas renderer, dark UI
 - Package exports: `lena-view`, `./chart`, `./components`, `./styles.css`
 - Draw rail + ~100-name catalog (many stubs)
 - Tweet paste → time pin (snowflake, no X API)

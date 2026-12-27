@@ -1,4 +1,4 @@
-import type { IChartApi } from "lightweight-charts";
+import type { IChartApi } from "./canvasChart";
 import type { Bar } from "../data/ohlc";
 
 export function applyDefaultViewportToChart(chart: IChartApi | null, barCount: number): void {

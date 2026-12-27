@@ -18,11 +18,6 @@ export default defineConfig({
               test: /[\\/]node_modules[\\/](react|react-dom|scheduler)[\\/]/,
               priority: 20,
             },
-            {
-              name: "vendor-charts",
-              test: /[\\/]node_modules[\\/]lightweight-charts[\\/]/,
-              priority: 15,
-            },
           ],
         },
       },

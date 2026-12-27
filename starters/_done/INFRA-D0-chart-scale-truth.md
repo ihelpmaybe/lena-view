@@ -33,7 +33,7 @@ Lock zoom/scale/series leaves under `todos/01-chart.md` green: pan/zoom stable, 
 
 # BANS
 - No new draw-tool catalog in this ticket
-- No TradingView SaaS / homemade engine
+- No external charting SaaS; use the in-house canvas renderer
 ## Residual (honest)
 - Compare series path documented smoke still open (todos/01-chart.md)
 - Heikin/hollow/line/area parity + volume resize + session breaks deferred to ST farm

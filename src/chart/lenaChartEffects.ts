@@ -45,7 +45,7 @@ export function useChartSeriesSync({
   const styleBootSkipRef = useRef(true);
   const compareSymbolsKey = (props.compareSymbols ?? []).join("\u0000");
 
-  // Drop LW series when feed clears and cancel any in-flight async rebuild.
+  // Drop native canvas series when feed clears and cancel any in-flight async rebuild.
   useEffect(() => {
     if (!ready || !refs.chartRef.current) return;
     if (props.bars.length) return;

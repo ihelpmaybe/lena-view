@@ -22,7 +22,7 @@ Multi-layout 2×2 desk panes sync crosshair
 - Prefer wrap + existing drawings/indicator modules — no homemade chart engine
 
 # BANS
-- No TradingView cloud / accounts / brokers
+- No external cloud charting / accounts / brokers
 - No homemade chart engine
 - No Cursor Origin / secrets in commits
 - One starter per turn — move this file to `starters/_done/`

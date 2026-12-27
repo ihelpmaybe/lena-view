@@ -68,8 +68,7 @@ export function ToolsCatalogModal({ onClose, onPickTool }: Props) {
         </div>
         <div className="modal-body" style={{ padding: 8 }}>
           <p className="catalog-blurb">
-            Common drawing tools for local charts. Lena View is MIT + Apache-2.0
-            Lightweight Charts. Click a <strong>wire</strong>/<strong>map</strong>{" "}
+            Common drawing tools for local charts. Lena View is MIT licensed. Click a <strong>wire</strong>/<strong>map</strong>{" "}
             row to arm the tool.
           </p>
           {!groups.length && <div className="tree-empty">No tools match “{q.trim()}”.</div>}

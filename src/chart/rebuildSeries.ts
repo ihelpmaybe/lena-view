@@ -1,4 +1,4 @@
-import { LineSeries, type IChartApi, type ISeriesApi } from "lightweight-charts";
+import { LineSeries, type IChartApi, type ISeriesApi } from "./canvasChart";
 import { prepareMainBars } from "./chartStyleSeries";
 import { applyComparePriceScale } from "./compareSeries";
 import { symbolColor } from "../lib/symbolColor";

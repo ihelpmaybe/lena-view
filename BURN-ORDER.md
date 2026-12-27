@@ -24,5 +24,5 @@
 
 **Hive:** #2 — only after Sandbox desk burn window (**operator override 2026-12-08: burn now**).
 
-**Law:** Sandbox owns feeds; Lena owns candles. No TradingView SaaS. No homemade engine.
-After INFRA #1–#15: cook entire `ST-*` runway toward TradingView-class local UX — do not early-exit.
+**Law:** Sandbox owns feeds; Lena owns candles. No external charting SaaS. Use the in-house canvas renderer.
+After INFRA #1–#15: cook entire `ST-*` runway toward feature-rich local chart UX — do not early-exit.

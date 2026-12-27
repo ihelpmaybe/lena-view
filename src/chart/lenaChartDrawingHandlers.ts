@@ -1,4 +1,4 @@
-import type { IChartApi, Time } from "lightweight-charts";
+import type { IChartApi, Time } from "./canvasChart";
 import type { Bar } from "../data/ohlc";
 import type { MainSeries } from "./rebuildSeries";
 import { chartPointForPlacement, chartToScreen, screenToChart } from "./coords";

@@ -17,7 +17,7 @@ Dark-first **theme tokens** for Lena (bg/ink/line/accent) — hosts and Sandbox 
 Ideal UI base layer — shared look with desk later; zero white flash.
 
 # WHAT IT DOES
-Document or ship CSS vars / tokens file; loading screen + pane black; LW Charts theme dark.
+Document or ship CSS vars / tokens file; loading screen + pane black; Canvas chart theme dark.
 
 # TOUCH
 - `src/styles/` / package `styles.css` / optional tokens export

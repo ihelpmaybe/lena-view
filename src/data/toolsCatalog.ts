@@ -1,8 +1,7 @@
 /**
  * Lena View drawing-tool catalog (common charting tool names traders expect).
  *
- * Built on Apache-2.0 Lightweight Charts plus Lena overlays — not any
- * proprietary third-party charting library.
+ * Built on Lena View's own canvas renderer and overlays.
  *
  * wire: full Lena behavior · map: closest Lena kind · stub: listed, not drawn yet
  */

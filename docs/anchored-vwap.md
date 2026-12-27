@@ -1,6 +1,6 @@
 # Anchored VWAP (indicator path)
 
-TradingView’s **Anchored VWAP** drawing (click-to-anchor on chart) is not implemented as a left-toolbar draw tool yet. Parity ships on the **indicator overlay** path instead.
+The **Anchored VWAP** drawing (click-to-anchor on chart) is not implemented as a left-toolbar draw tool yet. Parity ships on the **indicator overlay** path instead.
 
 ## Add on chart
 

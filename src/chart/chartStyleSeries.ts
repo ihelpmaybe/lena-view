@@ -1,10 +1,10 @@
-import type { CandlestickSeriesOptions, DeepPartial } from "lightweight-charts";
+import type { CandlestickSeriesOptions, DeepPartial } from "./canvasChart";
 import type { Bar } from "../data/ohlc.ts";
 import { toHeikinAshi } from "../data/ohlc.ts";
 import type { ChartStyleId } from "../data/markets.ts";
 import { LENA_THEME_TOKENS } from "../styles/themeTokens.ts";
 
-/** Lightweight Charts series family used for the main pane. */
+/** native canvas renderer series family used for the main pane. */
 export type MainSeriesKind = "bar" | "line" | "area" | "baseline" | "candlestick";
 
 /** TV menu ids that still use OHLC candles until Renko/Kagi/P&F builders ship. */

@@ -324,7 +324,7 @@
   position: absolute;
   left: 0;
   right: 72px;
-  /* Sit above the LW Charts time-scale canvas (≈28px), not on top of it */
+  /* Sit above the native canvas time-scale canvas (≈28px), not on top of it */
   bottom: 30px;
   height: 26px;
   display: flex;

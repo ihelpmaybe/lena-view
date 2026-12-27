@@ -1,4 +1,4 @@
-import type { IChartApi, MouseEventParams, Time } from "lightweight-charts";
+import type { IChartApi, MouseEventParams, Time } from "./canvasChart";
 import type { Bar } from "../data/ohlc";
 import type { MainSeries } from "./rebuildSeries";
 import { computeOhlcChangePct } from "./rebuildSeriesSanitize";

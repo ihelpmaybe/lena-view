@@ -1,4 +1,4 @@
-import { LineSeries, type IChartApi } from "lightweight-charts";
+import { LineSeries, type IChartApi } from "./canvasChart";
 import { anchoredVwap, vwap } from "../lib/indicators";
 import type { Bar } from "../data/ohlc";
 import type { ActiveIndicator } from "./types";

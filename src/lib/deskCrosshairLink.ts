@@ -2,7 +2,7 @@
  * Dual desk pane crosshair sync — time-aligned link only (no layout OS).
  * Quad layout uses the same time-aligned link; see docs/desk-layout-crosshair.md.
  */
-import type { UTCTimestamp } from "lightweight-charts";
+import type { UTCTimestamp } from "../chart/canvasChart";
 import type { Bar } from "../data/ohlc";
 
 export type DeskPaneId = "main" | "pane2" | "pane3" | "pane4";

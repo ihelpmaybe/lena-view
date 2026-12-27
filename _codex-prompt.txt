@@ -14,6 +14,6 @@ QUALITY:
 - One starter per turn. Smallest real slice. No rubber-stamp _done/.
 - npm run typecheck green when code touched. One-sentence proof.
 - Update project-progress/work/reports/lena-view.md Done/Next after each ship.
-- No TradingView SaaS / accounts / brokers. No homemade chart engine. No Origin.
+- No external charting SaaS / accounts / brokers. Use the in-house canvas renderer. No Origin.
 
 START NOW on the next PICKER ticket.

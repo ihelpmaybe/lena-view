@@ -3,11 +3,11 @@ import {
   CrosshairMode,
   type ChartOptions,
   type DeepPartial,
-} from "lightweight-charts";
+} from "./canvasChart";
 import { LENA_THEME_TOKENS } from "../styles/themeTokens";
 
 /**
- * Shared LW Charts chrome — grid, price scale, time/date axis, crosshair.
+ * Shared native canvas chrome — grid, price scale, time/date axis, crosshair.
  * Import this when embedding Lena View so your app gets the same look without
  * copying createChart options.
  */
@@ -19,7 +19,6 @@ export const LENA_CHART_DEFAULTS: DeepPartial<ChartOptions> = {
     fontSize: 11,
     fontFamily:
       '-apple-system, BlinkMacSystemFont, "Trebuchet MS", Roboto, Ubuntu, sans-serif',
-    attributionLogo: true,
     panes: {
       enableResize: true,
       separatorColor: LENA_THEME_TOKENS.line,

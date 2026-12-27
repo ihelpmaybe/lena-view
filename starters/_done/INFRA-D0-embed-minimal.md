@@ -34,5 +34,5 @@ Minimal host: dark page, `<LenaChart bars={…} />`, pinned deps, soft if option
 `INFRA-D0-theme-tokens-dark` + widescreen density — ideal UI base.
 
 # BANS
-- No TradingView embed as default
+- No external charting embed as default
 - Don't invent a second chart stack in the example

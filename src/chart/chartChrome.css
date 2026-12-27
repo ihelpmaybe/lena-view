@@ -1,4 +1,4 @@
-/* Chart-owned layout — time range chips sit in a strip *below* the LW time scale. */
+/* Chart-owned layout — time range chips sit in a strip *below* the native canvas time scale. */
 
 .lena-chart .replay-scrubber {
   position: absolute;

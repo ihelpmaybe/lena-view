@@ -26,15 +26,7 @@ export function AboutModal({ onClose }: Props) {
             backend, no “platform” business model.
           </p>
           <p>
-            Not affiliated with TradingView, Inc. Candles use{" "}
-            <a
-              href="https://www.tradingview.com/lightweight-charts/"
-              target="_blank"
-              rel="noopener noreferrer"
-            >
-              TradingView Lightweight Charts™
-            </a>{" "}
-            (Apache-2.0) — attribution stays on the chart. See{" "}
+            Charts use Lena View's built-in canvas renderer. See{" "}
             <code>NOTICE</code>.
           </p>
           <p>

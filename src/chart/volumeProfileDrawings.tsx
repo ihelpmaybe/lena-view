@@ -1,4 +1,4 @@
-import type { IChartApi, ISeriesApi } from "lightweight-charts";
+import type { IChartApi, ISeriesApi } from "./canvasChart";
 import type { Bar } from "../data/ohlc";
 import {
   anchoredVolumeProfileBins,

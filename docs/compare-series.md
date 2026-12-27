@@ -1,6 +1,6 @@
 # Compare series path
 
-TradingView-style **compare** overlays a second symbol as a **% change from its first visible close**, on a hidden `compare` price scale. No cloud data — same **BarFeed** stack as the main chart.
+The **compare** feature overlays a second symbol as a **% change from its first visible close**, on a hidden `compare` price scale. No cloud data — same **BarFeed** stack as the main chart.
 
 ## Data flow
 
@@ -28,7 +28,7 @@ rebuildSeries → comparePercentLineData(mainBars, leg)
 | Desk state | `src/hooks/useDeskState.ts` (`compare`, `setCompare`) |
 | Fetch legs | `src/hooks/useCompareBars.ts` |
 | % math + align | `src/chart/compareSeries.ts` |
-| LW paint | `src/chart/rebuildSeries.ts` |
+| Canvas paint | `src/chart/rebuildSeries.ts` |
 | Props | `src/chart/types.ts` (`compareBars?: Bar[][]`) |
 | Toggle UI | `src/components/TopToolbar.tsx` → `CompareSymbolPickerModal` |
 | Stable colors | `src/lib/symbolColor.ts` (`compare` scope) |

@@ -1,4 +1,4 @@
-import type { IChartApi } from "lightweight-charts";
+import type { IChartApi } from "./canvasChart";
 
 const STORAGE_KEY = "lena-view.volPaneStretch.v1";
 export const VOL_PANE_INDEX = 1;

@@ -2,7 +2,7 @@
   "name": "lena-view",
   "private": false,
   "version": "0.1.0",
-  "description": "Lena View — open local chart front-end you can import. MIT. Not affiliated with TradingView, Inc. Built on Lightweight Charts (Apache-2.0).",
+  "description": "Lena View — open local chart front-end you can import. MIT. Built on an in-house canvas renderer.",
   "license": "MIT",
   "type": "module",
   "sideEffects": [
@@ -79,9 +79,6 @@
     "react": ">=18",
     "react-dom": ">=18"
   },
-  "dependencies": {
-    "lightweight-charts": "5.4.0"
-  },
   "devDependencies": {
     "@types/node": "26.6.12",
     "@types/react": "19.3.3",
@@ -98,7 +95,7 @@
     "charts",
     "candlestick",
     "trading",
-    "lightweight-charts",
+    "canvas-charts",
     "react",
     "open-source"
   ]

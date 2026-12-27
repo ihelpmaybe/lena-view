@@ -1,5 +1,5 @@
 ﻿import type React from "react";
-import type { IChartApi, ISeriesApi, UTCTimestamp } from "lightweight-charts";
+import type { IChartApi, ISeriesApi, UTCTimestamp } from "./canvasChart";
 import { parseChannelVariant, regressionLineChartPoints } from "../lib/channelTools";
 import { drawingVertices, isTextAnnotationTool, measureRangeStats } from "../lib/drawings";
 import type { ChartPoint, Drawing, ScreenPoint } from "./types";
