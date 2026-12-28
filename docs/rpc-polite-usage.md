@@ -31,4 +31,4 @@ Optional JSON adapter (`docs/barfeed-http-adapter.md`) should implement range qu
 
 ## DEX / Pulse candles
 
-Live DEX candle plumbing stays **out of core** until a sibling adapter ships (`docs/dex-candle-adapter.md`). When wired, same rules: throttle, cache, custom RPC first, never required for desk boot.
+Live DEX candle plumbing stays **out of core** in the sibling adapter (`docs/dex-candle-adapter.md`). When wired, same rules: throttle, cache, custom RPC first, never required for desk boot.

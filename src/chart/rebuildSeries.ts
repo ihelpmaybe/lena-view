@@ -46,6 +46,12 @@ export function loadIndicatorSeriesModule(): Promise<IndicatorSeriesModule> {
   return indicatorModulePromise;
 }
 
+export function reportIndicatorError(error: unknown): void {
+  if (typeof window === "undefined") return;
+  const message = error instanceof Error ? error.message : String(error);
+  window.dispatchEvent(new CustomEvent("lena-indicator-error", { detail: message }));
+}
+
 /** True when any visible indicator requires the lazy indicator math module. */
 export function hasNonVolumeIndicators(
   indicators: readonly Pick<ActiveIndicator, "name" | "visible">[],
@@ -86,7 +92,7 @@ export function rebuildSeries(
   const stepSec = intervalToSeconds(p.interval);
   const sessionBreaks = p.sessionBreaks ?? false;
   const cleanRaw = sanitizeOhlcBars(p.bars);
-  const spaced = mapBarsForSessionBreaks(cleanRaw, stepSec, sessionBreaks);
+  const spaced = mapBarsForSessionBreaks(cleanRaw, stepSec, sessionBreaks, p.symbol);
   const bars = sanitizeOhlcBars(prepareMainBars(spaced, style));
 
   let main: MainSeries | null = null;
@@ -105,15 +111,23 @@ export function rebuildSeries(
       if (indMod) {
         indMod.buildIndicatorSeries(chart, bars, active, extras, p.indicatorPre);
       } else {
-        void loadIndicatorSeriesModule().catch(() => {
-          /* ignore background preload errors */
+        void loadIndicatorSeriesModule().catch((error: unknown) => {
+          reportIndicatorError(error);
         });
       }
     }
 
     let attachedCompareCount = 0;
     (p.compareBars ?? []).forEach((cmp, idx) => {
-      const lineData = safeComparePercentLineData(bars, cmp);
+      const displayTimes = new Map<number, (typeof cleanRaw)[number]["time"]>();
+      cleanRaw.forEach((bar, index) => {
+        const mapped = spaced[index];
+        if (mapped) displayTimes.set(Number(bar.time), mapped.time);
+      });
+      const lineData = safeComparePercentLineData(cleanRaw, cmp).flatMap((point) => {
+        const time = displayTimes.get(Number(point.time));
+        return time === undefined ? [] : [{ ...point, time }];
+      });
       if (!lineData.length) return;
       const sym = p.compareSymbols?.[idx] ?? `compare-${idx}`;
       const line = chart.addSeries(LineSeries, {
@@ -158,14 +172,14 @@ export function rebuildSeries(
  */
 export function restyleMainSeries(
   chart: IChartApi,
-  p: Pick<LenaChartProps, "bars" | "chartStyle" | "interval"> & { sessionBreaks?: boolean },
+  p: Pick<LenaChartProps, "bars" | "chartStyle" | "interval"> & { sessionBreaks?: boolean; symbol?: string },
   prevMain: MainSeries | null,
 ): MainSeries {
   killSeries(chart, prevMain);
   const style = p.chartStyle;
   const stepSec = intervalToSeconds(p.interval);
   const cleanRaw = sanitizeOhlcBars(p.bars);
-  const spaced = mapBarsForSessionBreaks(cleanRaw, stepSec, p.sessionBreaks ?? false);
+  const spaced = mapBarsForSessionBreaks(cleanRaw, stepSec, p.sessionBreaks ?? false, p.symbol);
   const bars = sanitizeOhlcBars(prepareMainBars(spaced, style));
   return createMainSeries(chart, bars, style);
 }

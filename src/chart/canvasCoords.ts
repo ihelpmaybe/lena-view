@@ -23,9 +23,9 @@ export function xToIndex(x: number, view: ViewRange, left: number, width: number
   return view.from + ((x - left) / width) * (view.to - view.from);
 }
 
-export function clampView(view: ViewRange, count: number): ViewRange {
+export function clampView(view: ViewRange, count: number, maxAllowedSpan = Infinity): ViewRange {
   const total = Math.max(1, count);
-  const maxSpan = Math.max(10, total + 20);
+  const maxSpan = Math.max(3, Math.min(Math.max(10, total + 20), maxAllowedSpan));
   const span = Math.max(3, Math.min(maxSpan, view.to - view.from));
   const minStart = -span * 0.8;
   const maxStart = total - span * 0.2;

@@ -1,4 +1,5 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef } from "react";
+import { usePersistentState } from "../hooks/usePersistentState";
 import type { BottomTab, DeskState } from "../hooks/useDeskState";
 import { CsvImportDropZone } from "./CsvImportDropZone";
 import { createMockWebsocketTickFeeder } from "../lib/mockWebsocket";
@@ -17,7 +18,7 @@ type Props = { desk: DeskState };
 
 export function BottomDock({ desk }: Props) {
   const { replay, replayBarCount, live, mockWsRunning, setMockWsRunning } = desk;
-  const [notes, setNotes] = useState(DEFAULT_NOTES);
+  const [notes, setNotes] = usePersistentState("notes", DEFAULT_NOTES);
   const mockRef = useRef<ReturnType<typeof createMockWebsocketTickFeeder> | null>(null);
 
   useEffect(() => {

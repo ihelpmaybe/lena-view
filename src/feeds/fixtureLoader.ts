@@ -20,9 +20,12 @@ const FIXTURE_ENTRIES: FixtureEntry[] = [
     symbol: "BTCUSD",
     interval: "1H",
     load: async () => {
-      const mod = await import("../../fixtures/ohlc/BTCUSD-1H.json", {
-        with: { type: "json" },
-      });
+      // Vite serves JSON as a JavaScript module; Node requires the JSON import attribute.
+      const mod = import.meta.env
+        ? await import("../../fixtures/ohlc/BTCUSD-1H.json")
+        : await import("../../fixtures/ohlc/BTCUSD-1H.json", {
+            with: { type: "json" },
+          });
       return mod.default as FixtureFile;
     },
   },
@@ -44,7 +47,11 @@ export async function loadFixtureBarsFor(
   if (!entry) return undefined;
   let pending = LOADED_CACHE.get(key);
   if (!pending) {
-    pending = entry.load().then((doc) => barsFromJson(doc.bars));
+    const loading = entry.load().then((doc) => barsFromJson(doc.bars));
+    pending = loading.catch((error: unknown) => {
+      if (LOADED_CACHE.get(key) === pending) LOADED_CACHE.delete(key);
+      throw error;
+    });
     LOADED_CACHE.set(key, pending);
   }
   const bars = await pending;

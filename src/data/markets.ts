@@ -28,7 +28,9 @@ export type IntervalId =
   | "1M"
   | "3M"
   | "6M"
-  | "12M";
+  | "12M"
+  | `${number}s`
+  | `${number}m`;
 
 export type ChartStyleId =
   | "candles"

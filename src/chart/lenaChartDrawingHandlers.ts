@@ -2,7 +2,23 @@ import type { IChartApi, Time } from "./canvasChart";
 import type { Bar } from "../data/ohlc";
 import type { MainSeries } from "./rebuildSeries";
 import { chartPointForPlacement, chartToScreen, screenToChart } from "./coords";
+import { projectAnchoredVwap } from "./drawingLayerVwap";
 import { forecastToolMeta } from "../lib/forecastTools";
+import {
+  forecastVariant,
+  generateGhostFeed,
+  PROJECTION_RATIOS,
+  projectionChartPoints,
+} from "../lib/forecastGeometry";
+import {
+  captureBarsPattern,
+  futureChartPoint,
+  logicalToChartTime,
+  makeBarsPatternDrawing,
+  positionBarsPattern,
+  projectGhostCandles,
+  revealFutureDrawing,
+} from "../lib/ghostCandles";
 import { DEFAULT_POSITION_R, encodePositionMeta } from "../lib/positionTools";
 import { defaultFreehandStrokeForTool, encodeFreehandStroke } from "../lib/freehandStroke";
 import {
@@ -75,12 +91,59 @@ export function projectDrawingToScreen(
   d: Drawing,
 ): { a: ScreenPoint; b: ScreenPoint; verts?: ScreenPoint[] } | null {
   if (!series) return null;
+  if (forecastVariant(d.kind, d.text) === "ghostFeed") {
+    const candles = projectGhostCandles(
+      chart,
+      series,
+      generateGhostFeed(d.a, d.b, displayBars),
+      displayBars,
+    );
+    if (candles.length) {
+      const verts = candles.flatMap((c) => [
+        { x: c.x, y: c.high },
+        { x: c.x, y: c.low },
+      ]);
+      return { a: verts[0]!, b: verts[verts.length - 1]!, verts };
+    }
+  }
+  if (d.kind === "anchoredVwap") {
+    const { points } = projectAnchoredVwap(chart, series, displayBars, d.a);
+    if (points.length) return { a: points[0]!, b: points[points.length - 1]!, verts: points };
+    const anchor = chartToScreen(chart, series, d.a, displayBars);
+    return anchor ? { a: anchor, b: anchor, verts: [anchor] } : null;
+  }
+  if (d.kind === "barsPattern" && d.barsPattern) {
+    const candles = projectGhostCandles(
+      chart,
+      series,
+      positionBarsPattern(d.barsPattern, d.a, displayBars),
+      displayBars,
+    );
+    if (!candles.length) return null;
+    const verts = candles.flatMap((c) => [
+      { x: c.x, y: c.high },
+      { x: c.x, y: c.low },
+    ]);
+    return { a: verts[0]!, b: verts[verts.length - 1]!, verts };
+  }
   const verts = drawingVertices(d)
     .map((cp) => chartToScreen(chart, series, cp, displayBars))
     .filter((p): p is ScreenPoint => p != null);
   const a = verts[0] ?? chartToScreen(chart, series, d.a, displayBars);
   const b = verts[verts.length - 1] ?? chartToScreen(chart, series, d.b, displayBars);
   if (!a || !b) return null;
+  if (forecastVariant(d.kind, d.text) === "projection") {
+    const source = drawingVertices(d);
+    const origin = source.length >= 3 ? verts[2] : verts[1];
+    const projected = projectionChartPoints(source, displayBars)
+      .map((item) => chartToScreen(chart, series, item.point, displayBars))
+      .filter((p): p is ScreenPoint => p != null);
+    if (origin && projected.length === PROJECTION_RATIOS.length) {
+      // Preserve source vertices and append the projected levels.
+      const base = source.length >= 3 ? verts.slice(0, 3) : [verts[0]!, verts[1]!, origin];
+      return { a, b, verts: [...base, ...projected] };
+    }
+  }
   return { a, b, verts: verts.length >= 2 ? verts : undefined };
 }
 
@@ -111,9 +174,10 @@ export function buildDraftScreenPreview(
   pend: PendingDrawing,
   point: ScreenPoint,
   time: Time,
+  futurePoint?: ChartPoint,
 ): DraftScreenState | null {
   const replayClamp = Boolean(props.replay?.enabled && props.replay.hideFuture);
-  const b = chartPointForPlacement(chart, series, point, time, props.magnet, displayBars, {
+  const b = futurePoint ?? chartPointForPlacement(chart, series, point, time, props.magnet, displayBars, {
     clampToBars: replayClamp,
   });
   const anchors = pend.points;
@@ -128,6 +192,30 @@ export function buildDraftScreenPreview(
       ? [...screens, bScreen]
       : undefined;
 
+  if (pend.kind === "barsPattern" && b) {
+    const captured =
+      anchors.length >= 2 ? captureBarsPattern(displayBars, anchors[0]!, anchors[1]!) : null;
+    if (captured) {
+      const placed = makeBarsPatternDrawing(
+        "draft",
+        captured,
+        b,
+        displayBars,
+        colorForDrawingKind(pend.kind, props.placementColor),
+      );
+      const end = chartToScreen(chart, series, placed.b, displayBars) ?? bScreen;
+      return {
+        a: bScreen,
+        b: end,
+        kind: pend.kind,
+        color: placed.color,
+        chartA: placed.a,
+        chartB: placed.b,
+        barsPattern: placed.barsPattern,
+      };
+    }
+  }
+
   return {
     a: screens[0],
     b: bScreen,
@@ -140,7 +228,11 @@ export function buildDraftScreenPreview(
         : undefined,
     chartA: anchors[0],
     chartB: b ?? undefined,
-    vertices: isPolylineDrawKind(pend.kind) ? [...screens, bScreen] : triPreview,
+    chartVertices: pend.kind === "projection" && b ? [...anchors, b] : undefined,
+    vertices:
+      isPolylineDrawKind(pend.kind) || pend.kind === "trianglePattern"
+        ? [...screens, bScreen]
+        : triPreview,
   };
 }
 
@@ -161,7 +253,9 @@ export function commitVertexDrawing(
     ? patternSpecForTool(props.tool)?.count
     : undefined;
   const need =
-    props.tool === "disjoint" ? 4 : patternNeed ?? (isThreeClickDrawKind(kind) ? 3 : 2);
+    props.tool === "disjoint" || kind === "trianglePattern"
+      ? 4
+      : patternNeed ?? (isThreeClickDrawKind(kind) ? 3 : 2);
   if (points.length < need) return;
 
   const ft = forecastToolMeta(props.tool);
@@ -169,6 +263,7 @@ export function commitVertexDrawing(
   const storeVerts =
     isPolylineDrawKind(drawKind) ||
     isThreeClickDrawKind(drawKind) ||
+    drawKind === "trianglePattern" ||
     props.tool === "disjoint";
   const positionText =
     drawKind === "long" || drawKind === "short"
@@ -199,6 +294,56 @@ export function commitVertexDrawing(
   if (!props.stayInDrawing) props.onToolChange?.("cursor");
 }
 
+export function finishBarsPattern(
+  props: LenaChartProps,
+  displayBars: Bar[],
+  snapshot: NonNullable<Drawing["barsPattern"]>,
+  destination: ChartPoint,
+  ui: PlacementUiCallbacks,
+): Drawing {
+  const drawing = makeBarsPatternDrawing(
+    newDrawingId(),
+    snapshot,
+    destination,
+    displayBars,
+    colorForDrawingKind("barsPattern", props.placementColor),
+  );
+  props.onAddDrawing?.(drawing);
+  ui.setPending(null);
+  ui.setDraftScreen(null);
+  ui.setHint("");
+  if (!props.stayInDrawing) props.onToolChange?.("cursor");
+  return drawing;
+}
+
+/** Place the selected bars pattern immediately after the latest displayed bar. */
+export function finishBarsPatternAfterLatest(
+  refs: LenaChartRefs,
+  ui: PlacementUiCallbacks,
+): boolean {
+  const p = refs.propsRef.current;
+  const pend = refs.pendingRef.current;
+  if (p.tool !== "barsPattern" || p.lockDrawings || !pend || pend.kind !== "barsPattern") {
+    return false;
+  }
+  if (pend.points.length < 2) return false;
+  const bars = refs.displayBarsRef.current;
+  const last = bars[bars.length - 1];
+  if (!last) return false;
+  const captured = captureBarsPattern(bars, pend.points[0]!, pend.points[1]!);
+  if (!captured) return false;
+  const drawing = finishBarsPattern(
+    p,
+    bars,
+    captured,
+    { time: logicalToChartTime(bars, bars.length), price: last.close },
+    ui,
+  );
+  refs.pendingRef.current = null;
+  if (refs.chartRef.current) revealFutureDrawing(refs.chartRef.current, bars, drawing.b.time);
+  return true;
+}
+
 /** Handle multi-click pattern, disjoint channel, and regression tools. Returns true if consumed. */
 export function handleSpecialMultiClickTool(
   props: LenaChartProps,
@@ -208,6 +353,46 @@ export function handleSpecialMultiClickTool(
   ui: PlacementUiCallbacks,
 ): boolean {
   const tool = props.tool;
+  if (tool === "trianglePattern") {
+    const points = pend?.kind === "trianglePattern" ? [...pend.points, pt] : [pt];
+    if (points.length >= 4) {
+      commitVertexDrawing(props, "trianglePattern", points.slice(0, 4), ui);
+      return true;
+    }
+    ui.setPending({ kind: "trianglePattern", points });
+    ui.setHint(`Triangle Pattern: click alternating swing point ${points.length + 1}/4`);
+    return true;
+  }
+  if (tool === "barsPattern") {
+    if (!displayBars.length) {
+      ui.setHint("Bars Pattern: no bars available");
+      return true;
+    }
+    if (!pend || pend.kind !== "barsPattern") {
+      ui.setPending({ kind: "barsPattern", points: [pt] });
+      ui.setHint("Bars Pattern: click the last source bar (2/3)");
+      return true;
+    }
+    if (pend.points.length === 1) {
+      const captured = captureBarsPattern(displayBars, pend.points[0]!, pt);
+      if (!captured) {
+        ui.setHint("Bars Pattern: select a valid range of up to 1000 bars");
+        return true;
+      }
+      ui.setPending({ kind: "barsPattern", points: [pend.points[0]!, pt] });
+      ui.setHint("Bars Pattern: click destination (3/3) · Enter places after the latest bar");
+      return true;
+    }
+    const captured = captureBarsPattern(displayBars, pend.points[0]!, pend.points[1]!);
+    if (!captured) {
+      ui.setHint("Bars Pattern: source bars are no longer available");
+      ui.setPending(null);
+      ui.setDraftScreen(null);
+      return true;
+    }
+    finishBarsPattern(props, displayBars, captured, pt, ui);
+    return true;
+  }
   const patternSpec = patternSpecForTool(tool);
   if (patternSpec) {
     if (!pend || pend.kind !== "polyline") {
@@ -425,12 +610,16 @@ export function beginMoveDrawingOnChart(
   const p = refs.propsRef.current;
   if (!chart || !series || p.lockDrawings || !p.onReplaceDrawings) return;
   const d = p.drawings.find((x) => x.id === id);
-  if (!d || d.locked || d.hidden) return;
+  if (!d || d.kind === "tweet" || d.locked || d.hidden) return;
   const rect = chart.chartElement().getBoundingClientRect();
-  const anchorChart = screenToChart(chart, series, {
-    x: client.x - rect.left,
-    y: client.y - rect.top,
-  });
+  const pointer = { x: client.x - rect.left, y: client.y - rect.top };
+  const anchorChart =
+    (d.kind === "barsPattern" ||
+    d.kind === "forecast" ||
+    d.kind === "projection" ||
+    d.kind === "ghostFeed"
+      ? futureChartPoint(chart, series, pointer, refs.displayBarsRef.current)
+      : null) ?? screenToChart(chart, series, pointer);
   if (!anchorChart) return;
   refs.dragRef.current = {
     id,

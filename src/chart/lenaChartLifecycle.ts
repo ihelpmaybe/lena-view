@@ -10,6 +10,7 @@ import { LENA_CHART_DEFAULTS, mergeChartOptions } from "./chartDefaults";
 import { readVolHeightRatio, saveVolPaneHeightRatio } from "./volumePane";
 import type { PlacementUiCallbacks } from "./lenaChartDrawingHandlers";
 import { PASS_TOOLS, type DraftScreenState, type LenaChartRefs } from "./lenaChartTypes";
+import { cleanPolylinePoints, polylineHint } from "../lib/polylineFinish";
 
 type DrawEngine = typeof import("./lenaChartDrawEngine");
 type StrokeHandlers = ReturnType<DrawEngine["createPointerStrokeHandlers"]>;
@@ -237,19 +238,28 @@ export function mountLenaChart({
   chartEl.addEventListener("pointercancel", onPointerCancel);
 
   const tryFinishOpenPolyline = () => {
-    if (PATTERN_TOOLS.has(refs.propsRef.current.tool)) return;
-    const pend = refs.pendingRef.current;
-    if (!pend || pend.kind !== "polyline" || pend.points.length < 2) return;
     const propsNow = refs.propsRef.current;
+    if (PATTERN_TOOLS.has(propsNow.tool) || propsNow.lockDrawings) return;
+    const pend = refs.pendingRef.current;
+    if (!pend || (pend.kind !== "polyline" && pend.kind !== "path")) return;
     const kind = pend.kind;
-    const pts = pend.points;
-    if (cachedDrawEngine) {
-      cachedDrawEngine.commitVertexDrawing(propsNow, kind, pts, ui);
+    const pts = cleanPolylinePoints(pend.points);
+    if (pts.length < 2) {
+      ui.setHint(polylineHint(kind, pts.length));
       return;
     }
-    void loadDrawEngine().then((eng) => {
-      if (!disposed) eng.commitVertexDrawing(propsNow, kind, pts, ui);
-    });
+    const finish = (eng: DrawEngine) => {
+      if (disposed || refs.pendingRef.current !== pend) return;
+      refs.pendingRef.current = null;
+      refs.polylineFinishedAt = Date.now();
+      cancelAnimationFrame(draftRaf);
+      eng.commitVertexDrawing(refs.propsRef.current, kind, pts, ui);
+    };
+    if (cachedDrawEngine) {
+      finish(cachedDrawEngine);
+      return;
+    }
+    void loadDrawEngine().then(finish);
   };
 
   const onKeyDown = (e: KeyboardEvent) => {
@@ -264,7 +274,47 @@ export function mountLenaChart({
       return;
     }
     if (e.key === "Enter") {
+      if (refs.propsRef.current.tool === "barsPattern") {
+        const pend = refs.pendingRef.current;
+        if (pend?.kind === "barsPattern" && pend.points.length >= 2 && !refs.propsRef.current.lockDrawings) {
+          e.preventDefault();
+          if (e.repeat) return;
+          const finish = (eng: DrawEngine) => {
+            if (disposed || refs.pendingRef.current !== pend) return;
+            if (eng.finishBarsPatternAfterLatest(refs, ui)) cancelAnimationFrame(draftRaf);
+          };
+          if (cachedDrawEngine) finish(cachedDrawEngine);
+          else void loadDrawEngine().then(finish);
+        }
+        return;
+      }
+      const pendingKind = refs.pendingRef.current?.kind;
+      if (
+        (pendingKind === "polyline" || pendingKind === "path") &&
+        !PATTERN_TOOLS.has(refs.propsRef.current.tool)
+      ) {
+        e.preventDefault();
+      }
       tryFinishOpenPolyline();
+    } else if (
+      e.key === "Backspace" &&
+      refs.pendingRef.current &&
+      (refs.pendingRef.current.kind === "polyline" || refs.pendingRef.current.kind === "path") &&
+      (refs.propsRef.current.tool === "polyline" || refs.propsRef.current.tool === "path") &&
+      !refs.propsRef.current.lockDrawings
+    ) {
+      e.preventDefault();
+      const pend = refs.pendingRef.current;
+      const points = pend.points.slice(0, -1);
+      const next = points.length ? { ...pend, points } : null;
+      refs.pendingRef.current = next;
+      ui.setPending(next);
+      ui.setDraftScreen(null);
+      ui.setHint(
+        next
+          ? polylineHint(pend.kind === "path" ? "path" : "polyline", points.length)
+          : "Click first point",
+      );
     } else if (e.key === "Escape" && (refs.pendingRef.current || refs.freehandRef.current)) {
       refs.pendingRef.current = null;
       refs.freehandRef.current = null;
@@ -275,7 +325,8 @@ export function mountLenaChart({
   };
   const onDblClick = (e: MouseEvent) => {
     if (PATTERN_TOOLS.has(refs.propsRef.current.tool)) return;
-    if (refs.pendingRef.current?.kind === "polyline") {
+    const kind = refs.pendingRef.current?.kind;
+    if (kind === "polyline" || kind === "path") {
       e.preventDefault();
       tryFinishOpenPolyline();
     }

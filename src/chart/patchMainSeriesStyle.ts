@@ -8,6 +8,7 @@ import {
   type MainSeriesKind,
 } from "./chartStyleSeries";
 import type { MainSeries } from "./rebuildSeries";
+import { isCustomChartStyle } from "./priceBasedCharts.ts";
 
 function closeLineData(bars: Bar[]) {
   return bars.map((b) => ({ time: b.time, value: b.close }));
@@ -24,6 +25,10 @@ export function patchMainSeriesStyle(
   const prevKind = mainSeriesKind(prevStyle);
   const nextKind = mainSeriesKind(nextStyle);
   if (prevKind !== nextKind) return null;
+  if (isCustomChartStyle(nextStyle)) {
+    // Recreate custom series so the renderer and its cached transformation stay consistent.
+    return null;
+  }
 
   const prepared = prepareMainBars(bars, nextStyle);
   const kind = nextKind as MainSeriesKind;

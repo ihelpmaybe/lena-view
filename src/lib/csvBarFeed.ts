@@ -4,6 +4,7 @@
 import type { UTCTimestamp } from "../chart/canvasChart";
 import type { Bar } from "../data/ohlc";
 import type { BarFeed } from "../feeds/types";
+import { filterBarsByRange } from "../feeds/range.ts";
 
 export type CsvParseResult = {
   bars: Bar[];
@@ -11,7 +12,7 @@ export type CsvParseResult = {
   skipped: number;
 };
 
-const HEADER_ALIASES: Record<string, keyof Omit<Bar, "time"> | "time"> = {
+const HEADER_ALIASES: Record<string, keyof Omit<Bar, "time" | "preserveTime"> | "time"> = {
   time: "time",
   timestamp: "time",
   date: "time",
@@ -150,8 +151,8 @@ export function parseOhlcCsv(text: string): CsvParseResult {
   return { bars, rowCount: lines.length - start, skipped };
 }
 
-/** Fixed-series BarFeed from already-parsed bars (ignores request range). */
+/** Fixed-series BarFeed from already-parsed bars, filtered to the requested range. */
 export function createCsvBarFeed(bars: Bar[]): BarFeed {
   const snapshot = bars.slice();
-  return async () => snapshot.slice();
+  return async (request) => filterBarsByRange(snapshot, request?.from, request?.to).slice();
 }

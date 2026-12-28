@@ -247,3 +247,16 @@
 .impact.low {
   background: var(--lena-green);
 }
+
+.watch-favorite {
+  border: 0;
+  background: transparent;
+  color: var(--lena-muted);
+  cursor: pointer;
+  padding: 0 2px;
+  font-size: 14px;
+}
+.watch-favorite[aria-pressed="true"] {
+  color: #f0b90b;
+}
+

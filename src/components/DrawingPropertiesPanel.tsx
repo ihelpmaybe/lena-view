@@ -1,6 +1,8 @@
 import type { Drawing } from "../chart/types";
 import type { DeskState } from "../hooks/useDeskState";
 import { drawingLabel } from "../lib/drawings";
+import { TweetPreview } from "./TweetPreview";
+import { formatTweetTimeUTC } from "../lib/tweetTimeline";
 
 type LineStyle = "solid" | "dashed" | "dotted";
 
@@ -45,6 +47,26 @@ export function DrawingPropertiesPanel({ desk, drawing }: Props) {
         <strong>{drawingLabel(drawing.kind, drawing.text)}</strong>
         <span className="draw-props-muted">{isLocked ? "Locked" : "Properties"}</span>
       </div>
+      {drawing.tweet && (
+        <div className="draw-props-tweet" aria-label="Tweet details">
+          <TweetPreview
+            id={drawing.tweet.id}
+            url={drawing.tweet.url}
+            text={drawing.tweet.text}
+            content={drawing.tweet.content}
+            note={drawing.tweet.note}
+            onResolved={(content) => desk.enrichTweet?.(drawing.tweet!.id, content)}
+          />
+          <div className="draw-props-muted">
+            Posted {formatTweetTimeUTC(drawing.tweet.postedAt)}
+            <br />
+            Pinned on timeline {formatTweetTimeUTC(drawing.tweet?.postedAt ?? drawing.a.time as number)}
+          </div>
+          <a href={drawing.tweet.url} target="_blank" rel="noopener noreferrer">
+            Open original post
+          </a>
+        </div>
+      )}
       <label className="draw-props-field">
         <span>Color</span>
         <input

@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from "react";
+import { oneOf, usePersistentState } from "./usePersistentState";
 import { WATCHLIST, type WatchItem } from "../data/markets";
-import type { DeskPaneId, LinkedCrosshair } from "../lib/deskCrosshairLink";
+import type { DeskPaneId, LinkedCrosshair, LinkedCrosshairPrice } from "../lib/deskCrosshairLink";
 import { loadSymbolRecent, pushSymbolRecent } from "../lib/symbolRecent";
 import {
   distinctPaneSymbol,
@@ -29,23 +30,31 @@ export function useDeskLayout({
   setShowSymbolSearch,
   setShowLayoutMenu,
 }: Opts) {
-  const [symbol, setSymbol] = useState<WatchItem>(() => watchlist[0] ?? WATCHLIST[0]);
+  const restoreSymbol = (value: unknown): WatchItem | undefined => {
+    if (!value || typeof value !== "object") return undefined;
+    const item = value as WatchItem;
+    if (typeof item.symbol !== "string" || !item.symbol.trim() ||
+        typeof item.name !== "string" || typeof item.exchange !== "string" ||
+        !Number.isFinite(item.last) || !Number.isFinite(item.changePct)) return undefined;
+    return watchlist.find((w) => w.symbol === item.symbol) ?? item;
+  };
+  const [symbol, setSymbol] = usePersistentState<WatchItem>("symbol", () => watchlist[0] ?? WATCHLIST[0], restoreSymbol);
   const [symbolRecent, setSymbolRecent] = useState<string[]>(() =>
     safeStorageRead(() => loadSymbolRecent(), []),
   );
-  const [chartLayout, setChartLayout] = useState<ChartLayout>("single");
-  const [activePane, setActivePane] = useState<0 | 1 | 2 | 3>(0);
-  const [pane2Symbol, setPane2Symbol] = useState<WatchItem>(
-    () => watchlist[1] ?? watchlist[0] ?? WATCHLIST[1] ?? WATCHLIST[0],
+  const [chartLayout, setChartLayout] = usePersistentState<ChartLayout>("chartLayout", "single", oneOf(["single", "dual", "quad"]));
+  const [activePane, setActivePane] = usePersistentState<0 | 1 | 2 | 3>("activePane", 0, oneOf([0, 1, 2, 3]));
+  const [pane2Symbol, setPane2Symbol] = usePersistentState<WatchItem>(
+    "pane2Symbol", () => watchlist[1] ?? watchlist[0] ?? WATCHLIST[1] ?? WATCHLIST[0], restoreSymbol,
   );
-  const [pane3Symbol, setPane3Symbol] = useState<WatchItem>(
-    () => watchlist[2] ?? watchlist[1] ?? watchlist[0] ?? WATCHLIST[2] ?? WATCHLIST[0],
+  const [pane3Symbol, setPane3Symbol] = usePersistentState<WatchItem>(
+    "pane3Symbol", () => watchlist[2] ?? watchlist[1] ?? watchlist[0] ?? WATCHLIST[2] ?? WATCHLIST[0], restoreSymbol,
   );
-  const [pane4Symbol, setPane4Symbol] = useState<WatchItem>(
-    () => watchlist[3] ?? watchlist[2] ?? watchlist[0] ?? WATCHLIST[3] ?? WATCHLIST[0],
+  const [pane4Symbol, setPane4Symbol] = usePersistentState<WatchItem>(
+    "pane4Symbol", () => watchlist[3] ?? watchlist[2] ?? watchlist[0] ?? WATCHLIST[3] ?? WATCHLIST[0], restoreSymbol,
   );
   const [symbolPickTarget, setSymbolPickTarget] = useState<SymbolPickTarget>("main");
-  const [layoutName, setLayoutName] = useState("Untitled");
+  const [layoutName, setLayoutName] = usePersistentState("layoutName", "Untitled");
   const [linkedCrosshair, setLinkedCrosshair] = useState<LinkedCrosshair | null>(null);
 
   // If the symbol picker closes without a pick (Escape/backdrop), reset target to main.
@@ -97,16 +106,17 @@ export function useDeskLayout({
   }, [watchlist, symbol]);
 
   const publishLinkedCrosshair = useCallback(
-    (source: DeskPaneId, time: number | null, logical?: number) => {
+    (source: DeskPaneId, time: number | null, logical?: number, price?: LinkedCrosshairPrice) => {
       if (time == null) {
-        setLinkedCrosshair(null);
+        setLinkedCrosshair((prev) => prev && prev.source !== source ? prev : null);
         return;
       }
       setLinkedCrosshair((prev) => {
-        if (prev?.source === source && prev.time === time && prev.logical === logical) {
+        if (prev?.source === source && prev.time === time && prev.logical === logical &&
+            prev.price === price?.price && prev.symbol === price?.symbol) {
           return prev;
         }
-        return { source, time: time as LinkedCrosshair["time"], logical };
+        return { source, time: time as LinkedCrosshair["time"], logical, ...price };
       });
     },
     [],
@@ -149,6 +159,13 @@ export function useDeskLayout({
     symbolRecent,
     chartLayout,
     setChartLayout: setChartLayoutMode,
+    restoreChartLayout: (mode: ChartLayout) => {
+      setChartLayout(mode);
+      setActivePane(0);
+      setSymbolPickTarget("main");
+      setLinkedCrosshair(null);
+      setShowLayoutMenu(false);
+    },
     activePane,
     setActivePane,
     pane2Symbol,

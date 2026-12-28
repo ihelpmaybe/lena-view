@@ -1,26 +1,4 @@
 {
-  "updated": "2026-12-08T17:55:59.413Z",
-  "items": [
-    {
-      "id": "f-build-mxf02zp0",
-      "next": true,
-      "text": "LENA BUILD: [high] build-fail — npm warn Unknown env config \"devdir\". This will stop working in the next major version of npm. See `npm help npmrc` for supported config options.\n",
-      "severity": "high",
-      "bot": "builder"
-    },
-    {
-      "id": "f-mxezu0d7-vwye",
-      "next": false,
-      "text": "LENA BUILD: [med] playwright-chromium — Chromium launch failed: Error: browserType.launch: Executable doesn't exist at C:\\Users\\user\\AppData\\Local\\Temp\\cursor-sandbox-cache\\9bbc6931d5530f4a76fff9875adffee3\\playwright\\chromium_headless_shell-1255\\chrome-headless-s",
-      "severity": "med",
-      "bot": "smokerUi"
-    },
-    {
-      "id": "f-mxezu02b-8wbg",
-      "next": false,
-      "text": "LENA BUILD: [high] desk-http — TypeError: fetch failed",
-      "severity": "high",
-      "bot": "smokerUi"
-    }
-  ]
+  "updated": "2026-12-27T00:56:44.335Z",
+  "items": []
 }

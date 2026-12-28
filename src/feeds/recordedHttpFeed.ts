@@ -1,3 +1,5 @@
+// Node-only filesystem feed. Excluded from the browser library build and
+// type-checked separately with `npx tsc -p tsconfig.recorded.json`.
 import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";

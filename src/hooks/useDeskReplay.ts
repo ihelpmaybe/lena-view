@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { DEFAULT_REPLAY, type ReplayState } from "./deskTypes";
+import { usePersistentState } from "./usePersistentState";
 
 export const REPLAY_SPEED_MIN = 0.25;
 export const REPLAY_SPEED_MAX = 20;
@@ -18,7 +19,19 @@ function clampCursor(cursor: number, barCount: number, fallback: number): number
 
 export function useDeskReplay(seriesKey?: string) {
   const [replayBarCount, setReplayBarCount] = useState(0);
-  const [replay, setReplay] = useState<ReplayState>(DEFAULT_REPLAY);
+  const [replay, setReplay] = usePersistentState<ReplayState>("replay", DEFAULT_REPLAY, (value) => {
+    if (!value || typeof value !== "object") return undefined;
+    const r = value as ReplayState;
+    if (typeof r.enabled !== "boolean" || typeof r.hideFuture !== "boolean" ||
+        !Number.isFinite(r.cursor) || !Number.isFinite(r.speed)) return undefined;
+    return {
+      enabled: r.enabled,
+      playing: false,
+      cursor: Math.max(0, Math.round(r.cursor)),
+      speed: clampSpeed(r.speed, DEFAULT_REPLAY.speed),
+      hideFuture: r.hideFuture,
+    };
+  });
   const prevSeriesKeyRef = useRef<string | undefined>(seriesKey);
 
   // Reset replay cleanly when the user switches symbol, interval, or CSV source.

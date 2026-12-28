@@ -10,9 +10,14 @@ import type { Bar } from "../data/ohlc";
 import { defaultBarFeed, type BarFeed } from "../feeds";
 import { watchlistFromFeed } from "../feeds/symbolCatalog";
 import { activeIndicatorFromName } from "../lib/indicatorPresets";
-import type { DrawToolId } from "../data/tools";
+import { DRAW_TOOLS, type DrawToolId } from "../data/tools";
 import { loadDeskChromePrefs, saveDeskChromePrefs } from "../lib/deskChromePrefs";
 import { loadToolFavorites, saveToolFavorites } from "../lib/toolFavorites";
+import {
+  isWatchlistFavorite,
+  loadWatchlistFavorites,
+  toggleWatchlistFavorite,
+} from "../lib/watchlistFavorites";
 import {
   type ChartTimezone,
   loadChartTimezone,
@@ -28,6 +33,8 @@ import {
   type Ohlc,
   type RightTab,
 } from "./deskTypes";
+import { usePersistentState, oneOf } from "./usePersistentState";
+import { usePersistentCsv } from "./usePersistentCsv";
 import { useDeskAlerts } from "./useDeskAlerts";
 import { useDeskCompare } from "./useDeskCompare";
 import { useDeskDrawings } from "./useDeskDrawings";
@@ -61,9 +68,8 @@ export function useDeskState(options?: DeskStateOptions) {
     () => safeStorageRead(() => loadDeskChromePrefs(), {}),
     [],
   );
-  const [csvBars, setCsvBars] = useState<Bar[] | null>(null);
-  const [csvLabel, setCsvLabel] = useState<string | null>(null);
-  const [mtfOverlay, setMtfOverlay] = useState(false);
+  const { csvBars, csvLabel, setCsvBars, setCsvLabel } = usePersistentCsv();
+  const [mtfOverlay, setMtfOverlay] = usePersistentState("mtfOverlay", false);
   const [mockWsRunning, setMockWsRunning] = useState(false);
 
   const barFeed = useMemo<BarFeed>(() => {
@@ -83,14 +89,16 @@ export function useDeskState(options?: DeskStateOptions) {
     setShowLayoutMenu: modals.setShowLayoutMenu,
   });
 
-  const [interval, setInterval] = useState<IntervalId>("1H");
-  const [chartStyle, setChartStyle] = useState<ChartStyleId>("candles");
-  const [tool, setTool] = useState<DrawToolId>("cursor");
-  const [logScale, setLogScale] = useState(true);
-  const [autoScale, setAutoScale] = useState(true);
-  const [pctScale, setPctScale] = useState(false);
-  const [invertScale, setInvertScale] = useState(false);
-  const [magnet, setMagnet] = useState<"off" | "weak" | "strong">("weak");
+  const [interval, setInterval] = usePersistentState<IntervalId>("interval", "1H", (v) => typeof v === "string" &&
+    (INTERVALS.some((x) => x.id === v) || (/^[1-9]\d*[sm]$/.test(v) && Number.isFinite(Number(v.slice(0, -1)))))
+      ? v as IntervalId : undefined);
+  const [chartStyle, setChartStyle] = usePersistentState<ChartStyleId>("chartStyle", "candles", oneOf(CHART_STYLES.map((x) => x.id)));
+  const [tool, setTool] = usePersistentState<DrawToolId>("tool", "cursor", oneOf(DRAW_TOOLS.map((x) => x.id)));
+  const [logScale, setLogScale] = usePersistentState("logScale", true);
+  const [autoScale, setAutoScale] = usePersistentState("autoScale", true);
+  const [pctScale, setPctScale] = usePersistentState("pctScale", false);
+  const [invertScale, setInvertScale] = usePersistentState("invertScale", false);
+  const [magnet, setMagnet] = usePersistentState<"off" | "weak" | "strong">("magnet", "weak", oneOf(["off", "weak", "strong"] as const));
   const [stayInDrawing, setStayInDrawing] = useState(
     () => chromePrefs.stayInDrawing ?? safeStorageRead(() => loadStayInDrawing(), false),
   );
@@ -105,20 +113,45 @@ export function useDeskState(options?: DeskStateOptions) {
   const [compareDualAxis, setCompareDualAxis] = useState(
     () => chromePrefs.compareDualAxis ?? true,
   );
-  const [favorite, setFavorite] = useState(true);
-  const [rightOpen, setRightOpen] = useState(true);
-  const [rightTab, setRightTab] = useState<RightTab>("watchlist");
-  const [bottomOpen, setBottomOpen] = useState(false);
-  const [bottomTab, setBottomTab] = useState<BottomTab>("data");
-  const [bottomHeight, setBottomHeight] = useState(180);
-  const [indicators, setIndicators] = useState<ActiveIndicator[]>([
+  const [watchlistFavorites, setWatchlistFavorites] = useState<string[]>(loadWatchlistFavorites);
+  const favoriteSymbol = layout.symbol.symbol;
+  const favorite = isWatchlistFavorite(favoriteSymbol, watchlistFavorites);
+  useEffect(() => {
+    const refresh = () => setWatchlistFavorites(loadWatchlistFavorites());
+    window.addEventListener("storage", refresh);
+    window.addEventListener("lena-watchlist-favorites", refresh);
+    return () => {
+      window.removeEventListener("storage", refresh);
+      window.removeEventListener("lena-watchlist-favorites", refresh);
+    };
+  }, []);
+  const setFavorite = useCallback(
+    (next: boolean | ((current: boolean) => boolean)) => {
+      const current = loadWatchlistFavorites();
+      const active = isWatchlistFavorite(favoriteSymbol, current);
+      const desired = typeof next === "function" ? next(active) : next;
+      if (desired !== active) {
+        setWatchlistFavorites(toggleWatchlistFavorite(favoriteSymbol, current));
+        window.dispatchEvent(new Event("lena-watchlist-favorites"));
+      }
+    },
+    [favoriteSymbol],
+  );
+  const [rightOpen, setRightOpen] = usePersistentState("rightOpen", true);
+  const [rightTab, setRightTab] = usePersistentState<RightTab>("rightTab", "watchlist", oneOf<RightTab>(["watchlist", "details", "news", "calendar", "alerts", "hotlist", "ideas", "objecttree"]));
+  const [bottomOpen, setBottomOpen] = usePersistentState("bottomOpen", false);
+  const [bottomTab, setBottomTab] = usePersistentState<BottomTab>("bottomTab", "data", oneOf<BottomTab>(["notes", "replay", "data"]));
+  const [bottomHeight, setBottomHeight] = usePersistentState("bottomHeight", 180, (v) => typeof v === "number" && Number.isFinite(v) ? Math.max(80, Math.min(800, v)) : undefined);
+  const [indicators, setIndicators] = usePersistentState<ActiveIndicator[]>("indicators", [
     { id: "vol", name: "Volume", pane: "separate", visible: true },
     { id: "ema21", name: "EMA 21", pane: "overlay", visible: true, period: 21 },
     { id: "ema55", name: "EMA 55", pane: "overlay", visible: true, period: 55 },
-  ]);
+  ], (v) => Array.isArray(v) ? v.filter((i): i is ActiveIndicator =>
+    !!i && typeof i === "object" && typeof i.id === "string" && typeof i.name === "string" &&
+    (i.pane === "overlay" || i.pane === "separate")) : undefined);
   const [ohlc, setOhlc] = useState<Ohlc>({ o: 0, h: 0, l: 0, c: 0, v: 0, chg: 0 });
-  const [live, setLive] = useState(true);
-  const [session, setSession] = useState<"regular" | "extended">("regular");
+  const [live, setLive] = usePersistentState("live", true);
+  const [session, setSession] = usePersistentState<"regular" | "extended">("session", "regular", oneOf(["regular", "extended"] as const));
 
   const drawingsState = useDeskDrawings(setTool);
   const compareState = useDeskCompare({
@@ -316,6 +349,7 @@ export function useDeskState(options?: DeskStateOptions) {
     bottomHeight,
     setBottomHeight,
     indicators,
+    setIndicators,
     addIndicator,
     applyIndicatorPreset,
     removeIndicator,

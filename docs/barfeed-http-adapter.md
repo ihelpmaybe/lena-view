@@ -14,7 +14,7 @@ GET {baseUrl}/api/bars?symbol=BTCUSD&interval=1H&from=1700000000&to=1700100000
 | `interval` | yes | Same strings as desk intervals (`1`, `5`, `1H`, `1D`, …) |
 | `from` / `to` | no | Unix seconds; adapter still filters client-side if the server ignores them |
 
-Build the URL with `barsApiUrl(baseUrl, request)` from `lena-view` / `src/feeds/httpFeed.ts`.
+Build the URL with `barsApiUrl(baseUrl, request)` from `src/feeds/httpFeed.ts`. Consumers of the published package can let `createHttpBarFeed` build the request URL.
 
 ## Response shapes
 
@@ -41,8 +41,8 @@ or:
 ## Wire-up
 
 ```ts
+// Both adapters are exported by the root "lena-view" package entry.
 import { createHttpBarFeed, createCachedHttpBarFeed } from "lena-view";
-// or from the package feeds entry your host already imports
 
 const feed = createHttpBarFeed("https://localhost:8787");
 // optional: ETag / Cache-Control memory cache — see barfeed-http-cache.md

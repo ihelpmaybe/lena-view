@@ -1,13 +1,23 @@
 /** Browser-only alert feedback — tab notification + optional sound file + beep fallback. */
 
-import { resolveAlertSoundUrl } from "./alertSoundPrefs";
+import { alertSoundRestored, resolveAlertSoundUrl } from "./alertSoundPrefs";
 
 let audioCtx: AudioContext | null = null;
 let alertSound: HTMLAudioElement | null = null;
 let alertSoundSrc: string | null = null;
 
+let soundRestored = false;
+void alertSoundRestored.then(() => { soundRestored = true; });
+
 function playAlertSoundFile(): void {
   if (typeof window === "undefined") return;
+  if (!soundRestored) {
+    void alertSoundRestored.then(() => {
+      soundRestored = true;
+      playAlertSoundFile();
+    });
+    return;
+  }
   try {
     const url = resolveAlertSoundUrl();
     if (!alertSound || alertSoundSrc !== url) {

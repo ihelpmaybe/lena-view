@@ -3,6 +3,8 @@ import { anchoredVwap, vwap } from "../lib/indicators";
 import type { Bar } from "../data/ohlc";
 import type { ActiveIndicator } from "./types";
 import type { ExtraSeries } from "./rebuildSeries";
+import { getChartIndicatorData } from "../lib/indicatorCalculations";
+import type { IndicatorPrecompute } from "../lib/indicatorPrecompute";
 
 /** Overlay VWAP / Anchored VWAP when the active indicator name matches. */
 export function attachVwapSeries(
@@ -10,6 +12,7 @@ export function attachVwapSeries(
   bars: Bar[],
   ind: ActiveIndicator,
   extras: ExtraSeries[],
+  indicatorPre?: IndicatorPrecompute,
 ): boolean {
   const name = ind.name;
   const isSession = /^vwap$/i.test(name);
@@ -17,7 +20,9 @@ export function attachVwapSeries(
   if (!isSession && !isAnchored) return false;
 
   const anchorBar = isSession ? 0 : Math.max(0, (ind.period ?? 1) - 1);
-  const data = isSession ? vwap(bars) : anchoredVwap(bars, anchorBar);
+  const data = isSession
+    ? getChartIndicatorData("vwap", ind, indicatorPre, () => vwap(bars))
+    : getChartIndicatorData("anchoredVwap", ind, indicatorPre, () => anchoredVwap(bars, anchorBar));
   if (!data.length) return true;
 
   const line = chart.addSeries(LineSeries, {

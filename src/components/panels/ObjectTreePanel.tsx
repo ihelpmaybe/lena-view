@@ -1,6 +1,8 @@
+import { usePersistentState } from "../../hooks/usePersistentState";
 ﻿import { DrawingPropertiesPanel } from "../DrawingPropertiesPanel";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { drawingLabel } from "../../lib/drawings";
+import { formatTweetTimeUTC, tweetTime } from "../../lib/tweetTimeline";
 import type { DrawingKind } from "../../chart/types";
 import {
   listDrawingTemplates,
@@ -10,12 +12,15 @@ import {
 import { safeStorageRead, safeStorageWrite } from "../../hooks/deskTypes";
 import type { DeskState } from "../../hooks/useDeskState";
 import { ObjectTreeDrawingExtras } from "./ObjectTreeDrawingExtras";
+import { deletableObjectTreeIds, selectObjectTreeRows } from "../../lib/objectTreeSelection";
 
 type Props = { desk: DeskState };
 
 export function ObjectTreePanel({ desk }: Props) {
-  const [filter, setFilter] = useState("");
-  const [kindFilter, setKindFilter] = useState<DrawingKind | "all">("all");
+  const [filter, setFilter] = usePersistentState("ObjectTreePanel.filter", "");
+  const [checkedIds, setCheckedIds] = useState<string[]>([]);
+  const selectionAnchorRef = useRef<string | null>(null);
+  const [kindFilter, setKindFilter] = usePersistentState<DrawingKind | "all">("ObjectTreePanel.kindFilter", "all");
   const [clipNote, setClipNote] = useState<string | null>(null);
   const clipTimerRef = useRef<number | null>(null);
   const [templates, setTemplates] = useState(() =>
@@ -60,6 +65,36 @@ export function ObjectTreePanel({ desk }: Props) {
   const hasUnlockedDrawings =
     !desk.lockDrawings && desk.drawings.some((d) => !d.locked);
   const hasLockedState = desk.lockDrawings || desk.drawings.some((d) => d.locked);
+
+  const filteredIds = filteredDrawings.map((d) => d.id);
+  const checkedSet = new Set(checkedIds);
+  // Only act on rows currently shown by the filters.
+  const visibleChecked = filteredIds.filter((id) => checkedSet.has(id));
+  const deletableChecked = deletableObjectTreeIds(desk.drawings, visibleChecked, desk.lockDrawings);
+  const allVisibleChecked =
+    filteredIds.length > 0 && visibleChecked.length === filteredIds.length;
+
+  const toggleChecked = (id: string, checked: boolean, range = false) => {
+    const existing = new Set(desk.drawings.map((d) => d.id));
+    setCheckedIds((prev) =>
+      selectObjectTreeRows(
+        prev.filter((item) => existing.has(item)),
+        filteredIds,
+        id,
+        checked,
+        range ? selectionAnchorRef.current : null,
+      ),
+    );
+    selectionAnchorRef.current = id;
+  };
+
+  const deleteChecked = () => {
+    if (!deletableChecked.length) return;
+    desk.removeDrawings(deletableChecked);
+    const removed = new Set(deletableChecked);
+    setCheckedIds((prev) => prev.filter((id) => !removed.has(id)));
+    selectionAnchorRef.current = null;
+  };
 
   const refreshTemplates = () =>
     setTemplates(safeStorageRead(() => listDrawingTemplates(), []));
@@ -276,10 +311,79 @@ export function ObjectTreePanel({ desk }: Props) {
         <ObjectTreeDrawingExtras desk={desk} selected={selected} locked={selectedLocked} />
       )}
 
-      <div className="tree-group">
+      <div
+        className="tree-group"
+        onKeyDown={(e) => {
+          if ((e.key !== "Delete" && e.key !== "Backspace") || !visibleChecked.length) return;
+          const target = e.target as HTMLElement;
+          if (
+            target instanceof HTMLInputElement &&
+            target.type !== "checkbox"
+          ) return;
+          e.preventDefault();
+          e.stopPropagation();
+          deleteChecked();
+        }}
+      >
         <div className="tree-label">
           Drawings ({filteredDrawings.length}/{desk.drawings.length})
         </div>
+        {filteredDrawings.length > 0 && (
+          <div
+            className="tree-multi-actions"
+            style={{ display: "flex", flexWrap: "wrap", alignItems: "center", gap: 6, padding: "4px 0" }}
+          >
+            <label style={{ display: "inline-flex", alignItems: "center", gap: 4, fontSize: 11 }}>
+              <input
+                type="checkbox"
+                aria-label="Select all shown drawings"
+                checked={allVisibleChecked}
+                ref={(el) => {
+                  if (el) el.indeterminate = visibleChecked.length > 0 && !allVisibleChecked;
+                }}
+                onChange={(e) => {
+                  const checked = e.target.checked;
+                  const shown = new Set(filteredIds);
+                  setCheckedIds((prev) => {
+                    const rest = prev.filter(
+                      (id) => !shown.has(id) && desk.drawings.some((d) => d.id === id),
+                    );
+                    return checked ? [...rest, ...filteredIds] : rest;
+                  });
+                  selectionAnchorRef.current = null;
+                }}
+              />
+              {visibleChecked.length ? `${visibleChecked.length} selected` : "Select all shown"}
+            </label>
+            {visibleChecked.length > 0 && (
+              <>
+                <button
+                  type="button"
+                  className="hdr-btn"
+                  disabled={!deletableChecked.length}
+                  title={
+                    deletableChecked.length < visibleChecked.length
+                      ? "Delete selected unlocked drawings; locked drawings are kept"
+                      : "Delete selected drawings"
+                  }
+                  onClick={deleteChecked}
+                >
+                  Delete selected ({deletableChecked.length})
+                </button>
+                <button
+                  type="button"
+                  className="hdr-btn"
+                  onClick={() => {
+                    setCheckedIds([]);
+                    selectionAnchorRef.current = null;
+                  }}
+                >
+                  Clear selection
+                </button>
+              </>
+            )}
+          </div>
+        )}
         {!filteredDrawings.length && (
           <div className="tree-empty">
             {desk.drawings.length ? "No drawings match filter" : "No drawings on this chart"}
@@ -291,8 +395,14 @@ export function ObjectTreePanel({ desk }: Props) {
           return (
             <div
               key={d.id}
-              className={`tree-row${desk.selectedDrawing === d.id ? " active" : ""}${d.hidden ? " dim" : ""}${d.locked ? " is-locked" : ""}`}
-              onClick={() => desk.setSelectedDrawing(d.id)}
+              className={`tree-row${desk.selectedDrawing === d.id || checkedSet.has(d.id) ? " active" : ""}${d.hidden ? " dim" : ""}${d.locked ? " is-locked" : ""}`}
+              onClick={(e) => {
+                if (e.shiftKey || e.ctrlKey || e.metaKey) {
+                  toggleChecked(d.id, e.shiftKey ? true : !checkedSet.has(d.id), e.shiftKey);
+                  return;
+                }
+                desk.setSelectedDrawing(d.id);
+              }}
               onKeyDown={(e) => {
                 if (e.target !== e.currentTarget) return;
                 if (e.key === "Enter" || e.key === " ") {
@@ -306,6 +416,19 @@ export function ObjectTreePanel({ desk }: Props) {
               role="button"
               tabIndex={0}
             >
+              <input
+                type="checkbox"
+                className="tree-select"
+                aria-label={`Select ${label} @ ${d.tweet
+                  ? formatTweetTimeUTC(tweetTime(d))
+                  : Number.isFinite(d.a?.price) ? d.a.price.toPrecision(4) : "—"}`}
+                checked={checkedSet.has(d.id)}
+                onChange={() => {}}
+                onClick={(e) => {
+                  e.stopPropagation();
+                  toggleChecked(d.id, e.currentTarget.checked, e.shiftKey);
+                }}
+              />
               <button
                 type="button"
                 className="tree-eye"
@@ -331,7 +454,9 @@ export function ObjectTreePanel({ desk }: Props) {
                 {d.locked ? "L" : "l"}
               </button>
               <span className="tree-drawing-label">
-                {label} @ {Number.isFinite(d.a?.price) ? d.a.price.toPrecision(4) : "—"}
+                {label} @ {d.tweet
+                  ? formatTweetTimeUTC(tweetTime(d))
+                  : Number.isFinite(d.a?.price) ? d.a.price.toPrecision(4) : "—"}
               </span>
               <button
                 type="button"

@@ -1,0 +1,118 @@
+.tweet-drop-overlay {
+  position: fixed;
+  inset: 8px;
+  z-index: 10000;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  pointer-events: none;
+  border: 2px dashed #1d9bf0;
+  border-radius: 8px;
+  background: rgba(10, 20, 35, 0.45);
+  color: #fff;
+  font-size: 18px;
+  font-weight: 600;
+}
+
+.tweet-drop-card {
+  position: fixed;
+  right: 16px;
+  bottom: 48px;
+  z-index: 10001;
+  box-sizing: border-box;
+  width: min(360px, calc(100vw - 32px));
+  max-height: 50vh;
+  overflow: auto;
+  padding: 12px 14px;
+  border: 1px solid #1d9bf0;
+  border-radius: 8px;
+  background: #131722;
+  color: #e6e8ef;
+  box-shadow: 0 8px 28px rgba(0, 0, 0, 0.45);
+  font-size: 13px;
+  overflow-wrap: anywhere;
+}
+
+.tweet-drop-head,
+.tweet-drop-actions {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.tweet-drop-card p {
+  margin: 10px 0;
+}
+
+.tweet-drop-actions {
+  margin-top: 12px;
+}
+
+.tweet-drop-actions a {
+  color: #58b9f5;
+}
+
+.tweet-preview-author {
+  margin: 10px 0 6px;
+  font-weight: 600;
+}
+
+.tweet-preview-text {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.tweet-preview-reference {
+  margin: 8px 0;
+  padding: 6px 10px;
+  border-left: 2px solid #536078;
+  background: rgba(127, 140, 160, 0.1);
+  border-radius: 3px;
+}
+
+.tweet-preview-reference a,
+.tweet-parse a {
+  color: #58b9f5;
+}
+
+.tweet-preview-images {
+  display: grid;
+  gap: 8px;
+  margin: 10px 0;
+}
+
+.tweet-preview-images a {
+  display: block;
+}
+
+.tweet-preview-images img {
+  display: block;
+  width: 100%;
+  max-height: 280px;
+  object-fit: contain;
+  border-radius: 6px;
+  background: #0b0e14;
+}
+
+.tweet-drop-card:has(.tweet-preview-images) {
+  max-height: calc(100vh - 100px);
+}
+
+.tweet-range-warning {
+  color: #f5c451;
+  margin: 10px 0;
+}
+
+.tweet-demo-data-note {
+  position: absolute;
+  right: 80px;
+  bottom: 88px;
+  z-index: 4;
+  padding: 3px 7px;
+  border-radius: 4px;
+  background: rgba(19, 23, 34, 0.88);
+  color: #d1d4dc;
+  font-size: 11px;
+  pointer-events: none;
+}

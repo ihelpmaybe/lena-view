@@ -44,7 +44,8 @@ input:focus {
 
 .desk {
   display: grid;
-  grid-template-rows: var(--header-h) var(--top-h) 1fr var(--status-h);
+  grid-template-rows: var(--header-h) var(--top-h) minmax(0, 1fr) var(--status-h);
+  grid-template-columns: minmax(0, 1fr);
   height: 100%;
   width: 100%;
   min-width: 0;

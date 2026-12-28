@@ -3,6 +3,9 @@ import type { ChartPoint, Drawing, ScreenPoint } from "./types";
 
 export type DrawingHitProps = {
   onPointerDown: (e: React.PointerEvent) => void;
+  onClick?: (e: React.MouseEvent) => void;
+  className?: string;
+  draggable?: boolean;
 };
 
 export type DrawingDraft = {
@@ -13,6 +16,8 @@ export type DrawingDraft = {
   text?: string;
   chartA?: ChartPoint;
   chartB?: ChartPoint;
+  barsPattern?: Drawing["barsPattern"];
+  chartVertices?: ChartPoint[];
   /** Confirmed verts + cursor (polyline / path draft). */
   vertices?: ScreenPoint[];
 };

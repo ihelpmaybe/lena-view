@@ -1,6 +1,9 @@
 import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties } from "react";
 import type { DeskState } from "../hooks/useDeskState";
 import { downloadChartStagePng } from "../lib/chartSnapshot";
+import { NamedLayoutsMenu } from "./NamedLayoutsMenu";
+import { CustomIntervalInput } from "./CustomIntervalInput";
+import { customIntervalLabel } from "../lib/customInterval";
 import {
   IconCamera,
   IconCandle,
@@ -152,10 +155,14 @@ export function TopToolbar({ desk }: Props) {
             }}
             title="Interval"
           >
-            ··· <span className="caret">▾</span>
+            {desk.allIntervals.some((i) => i.id === desk.interval)
+              ? "···"
+              : customIntervalLabel(desk.interval)}{" "}
+            <span className="caret">▾</span>
           </button>
           {desk.showIntervalMenu && (
             <div className="menu interval-menu" role="menu" style={menuStyle}>
+              <CustomIntervalInput desk={desk} />
               <div className="menu-section">Ticks & seconds</div>
               {desk.allIntervals
                 .filter((i) => i.id.endsWith("s"))
@@ -348,6 +355,7 @@ export function TopToolbar({ desk }: Props) {
               <p className="menu-hint" style={{ margin: "4px 12px 8px", fontSize: 11, opacity: 0.65 }}>
                 Same interval on every pane — pick symbols per tile.
               </p>
+              <NamedLayoutsMenu desk={desk} />
             </div>
           )}
         </div>

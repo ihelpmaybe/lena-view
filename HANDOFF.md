@@ -1,6 +1,6 @@
-# Handoff — Lena View 0.1.0
+# Handoff — Lena View 0.2.0
 
-**Next agent:** follow `TODO.md` Rank 1→7. Active leaves: `todos/00-NOW.md`.  
+**Next agent:** select work from `starters/open/` as described in `AGENTS.md`. Planning priorities: `TODO.md`. Active shortlist: `todos/00-NOW.md`.
 Cadence: `bots/AGENT-LOOP.md`. Smoker override: `bots/BUILD-NEXT.json`.
 
 ## Run
@@ -22,11 +22,15 @@ npm run smoke:server   # http://127.0.0.1:5191/  (CLI bots only)
 - CLI smokers + builder (`/run` on :5191)
 - **No bot panel in the desk** (watchlist default)
 
+- Data: `BarFeed` contract with fixture, synthetic, CSV, and optional HTTP adapters
+- Embedding: `examples/minimal/` and the Storybook-free `examples/embedding/` gallery; `chartOnly` mode
+- Common drawing tools, including trend lines, rays, horizontal lines, Fibonacci retracements, and shapes
+- Bar replay and an optional PulseChain/DEX adapter in `packages/pulsechain/`
+
 ## Gaps (ranked in TODO.md)
 
-- Real `BarFeed` + example app (Rank 2)
-- Common draw tools still stubby (Rank 2.3)
-- Deep fib/patterns, replay, Pulse = later ranks
+- Some entries in the broader tools catalog remain stubs; check `src/data/toolsCatalog.ts`
+- Remaining tasks are listed in `starters/open/` and `todos/00-NOW.md`
 
 ## Versioning (semver)
 

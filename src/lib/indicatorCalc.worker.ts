@@ -3,8 +3,14 @@ import type { Bar } from "../data/ohlc";
 import { bollinger } from "./indicatorsCore.ts";
 import { ichimoku } from "./indicatorsTrend.ts";
 import { macd, rsi } from "./indicatorsOscCore.ts";
+import {
+  calculateChartIndicator,
+  type CalculatedIndicatorEntry,
+  type ChartIndicatorJob,
+} from "./indicatorCalculations.ts";
 
 export type IndicatorWorkerRequest =
+  | { id: number; kind: "batch"; bars: Bar[]; jobs: ChartIndicatorJob[] }
   | { id: number; kind: "rsi"; bars: Bar[]; period: number }
   | {
       id: number;
@@ -31,6 +37,7 @@ export type IndicatorWorkerRequest =
     };
 
 export type IndicatorWorkerResponse =
+  | { id: number; ok: true; kind: "batch"; data: (CalculatedIndicatorEntry | null)[] }
   | { id: number; ok: true; kind: "rsi"; data: ReturnType<typeof rsi> }
   | { id: number; ok: true; kind: "macd"; data: ReturnType<typeof macd> }
   | { id: number; ok: true; kind: "bollinger"; data: ReturnType<typeof bollinger> }
@@ -41,6 +48,19 @@ self.onmessage = (ev: MessageEvent<IndicatorWorkerRequest>) => {
   const msg = ev.data;
   if (!msg || typeof msg !== "object" || typeof msg.id !== "number") return;
   try {
+    if (msg.kind === "batch") {
+      const data = msg.jobs.map((job) => {
+        try {
+          return calculateChartIndicator(msg.bars, job);
+        } catch {
+          // Leave failed calculations to the synchronous renderer.
+          return null;
+        }
+      });
+      const out: IndicatorWorkerResponse = { id: msg.id, ok: true, kind: "batch", data };
+      self.postMessage(out);
+      return;
+    }
     if (msg.kind === "rsi") {
       const data = rsi(msg.bars, msg.period);
       const out: IndicatorWorkerResponse = { id: msg.id, ok: true, kind: "rsi", data };

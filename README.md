@@ -19,12 +19,12 @@ npm run typecheck    # tsc --noEmit
 
 Demo bars are synthetic until you plug a feed.
 
-![Lena View desk — dark theme (illustrative)](public/screenshots/desk-dark.svg)
-
-Static dark asset lives under `public/screenshots/` (see that folder’s README to refresh from a live capture).
+![Lena View desk showing the BTCUSD hourly canvas chart in dark theme](public/screenshots/desk-dark.png)
 
 **Minimal embed host** (chart only, no desk chrome): `npm run install:minimal` once, then
 `npm run dev:minimal` → http://127.0.0.1:5192/ (see `examples/minimal/`). **Pulse / chain RPC is optional** — cold boot never requires it.
+
+**Embedding examples** (no Storybook required): `npm run dev:embedding` → http://127.0.0.1:5193/ (see [`examples/embedding/`](./examples/embedding/README.md)). Pass `chartOnly` to `LenaChart` to remove the price-scale dock and time-range bar.
 
 Security posture: local-only, no telemetry, no broker rails — see [`SECURITY.md`](./SECURITY.md).
 
@@ -32,7 +32,7 @@ Security posture: local-only, no telemetry, no broker rails — see [`SECURITY.m
 
 ```bash
 npm install /path/to/lena-view
-# or: npm pack && npm install ./lena-view-0.1.0.tgz
+# or: npm pack && npm install ./lena-view-0.2.0.tgz
 ```
 
 Automated tarball proof (no registry): `npm run pack:proof` — see [`docs/pack-publish-dry-run.md`](./docs/pack-publish-dry-run.md).

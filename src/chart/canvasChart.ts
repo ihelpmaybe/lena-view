@@ -7,6 +7,10 @@ import {
   clampView, indexToX, lowerBound, priceTicks, xToIndex, zoomView,
   type ViewRange,
 } from "./canvasCoords.ts";
+import { registerChartConverter, registerChartNavigator, registerChartTimeLocator, registerChartTimeNavigator } from "./chartRegistry.ts";
+import { buildPriceChart, isPriceChartStyle, type CustomChartStyle, type PriceChartData } from "./priceBasedCharts.ts";
+import { buildCompressedLayout, compressedIndexToX, compressedXToIndex, type CompressedLayout } from "./priceChartLayout.ts";
+import { drawPriceChart } from "./priceChartDraw.ts";
 
 export type UTCTimestamp = number;
 export type Logical = number;
@@ -48,6 +52,8 @@ export type SeriesData = {
 };
 
 export type SeriesOptions = {
+  displayStyle?: CustomChartStyle;
+  boxSize?: number;
   visible?: boolean;
   priceScaleId?: string;
   color?: string;
@@ -282,6 +288,7 @@ type NativeSeries = ISeriesApi & {
   opts: SeriesOptions;
   points: SeriesData[];
   lookup: Map<number, SeriesData>;
+  priceChart?: PriceChartData;
 };
 
 export function createChart(
@@ -320,7 +327,7 @@ export function createChart(
   let timelineDirty = true;
   let scalesDirty = true;
   let scaleCache = new Map<PriceScale, Scale>();
-  let crosshair: { x: number; y: number } | null = null;
+  let crosshair: { x: number; y: number; anchor?: { price: number; time: Time; series: ISeriesApi } } | null = null;
   const series: NativeSeries[] = [];
   const panes: Pane[] = [];
   const scales = new Map<Pane, Map<string, PriceScale>>();
@@ -330,9 +337,20 @@ export function createChart(
   const clickListeners = new Set<(event: MouseEventParams<Time>) => void>();
   const moveListeners = new Set<(event: MouseEventParams<Time>) => void>();
 
+  let compressedCache: {
+    data: PriceChartData;
+    timeline: number[];
+    from: number;
+    to: number;
+    layout: CompressedLayout | null;
+  } | null = null;
+
+  let layoutCache: { left: number; right: number; plotWidth: number } | null = null;
+
   function invalidate(data = false) {
     if (data) timelineDirty = true;
     scalesDirty = true;
+    layoutCache = null;
     if (!disposed && !frame) {
       frame = requestAnimationFrame(() => {
         frame = 0;
@@ -507,6 +525,21 @@ export function createChart(
         }
       }
     }
+    for (const s of series) {
+      if (s.opts.visible === false || seriesScale(s) !== ps) continue;
+      const transformed = getPriceChart(s);
+      if (!transformed) continue;
+      const m = compressed();
+      if (!m || m.data !== transformed) continue;
+      for (const { element: e } of m.slots) {
+        const half = transformed.style === "pnf" ? transformed.size / 2 : 0;
+        for (const v of [e.low - half, e.high + half]) {
+          if (log && v <= 0) continue;
+          min = Math.min(min, v);
+          max = Math.max(max, v);
+        }
+      }
+    }
     if (!Number.isFinite(min) || !Number.isFinite(max)) {
       min = log ? 1 : 0;
       max = log ? 10 : 1;
@@ -545,6 +578,10 @@ export function createChart(
       const base = computeScale(ps).base;
       if (base) return `${((price / base - 1) * 100).toFixed(2)}%`;
     }
+    if (ps.opts.mode === PriceScaleMode.IndexTo100) {
+      const base = computeScale(ps).base;
+      if (base) return `${((price / base) * 100).toFixed(2)}`;
+    }
     if (s?.opts.priceFormat?.type === "volume") return formatNumber(price, true);
     if (ps.id === "right" && ps.pane === panes[0] && options.localization?.priceFormatter) {
       return options.localization.priceFormatter(price);
@@ -567,13 +604,15 @@ export function createChart(
   }
 
   function layout() {
+    if (layoutCache && !scalesDirty && !timelineDirty) return layoutCache;
     const ctx = canvas.getContext("2d");
     let right = 64;
     let left = 0;
     const fontSize = options.layout?.fontSize ?? 11;
+    const font = `${fontSize}px ${options.layout?.fontFamily ?? "system-ui, sans-serif"}`;
     const measure = (text: string) => {
       if (ctx) {
-        ctx.font = `${fontSize}px ${options.layout?.fontFamily ?? "system-ui, sans-serif"}`;
+        if (ctx.font !== font) ctx.font = font;
         return ctx.measureText(text).width;
       }
       return text.length * fontSize * 0.6;
@@ -595,12 +634,53 @@ export function createChart(
     }
     right = Math.min(right, Math.max(30, width * 0.35));
     left = Math.min(left, Math.max(0, width * 0.25));
-    return { left, right, plotWidth: Math.max(1, width - left - right) };
+    layoutCache = { left, right, plotWidth: Math.max(1, width - left - right) };
+    return layoutCache;
+  }
+
+  function getPriceChart(s: NativeSeries): PriceChartData | null {
+    const style = s.opts.displayStyle;
+    if (!style || !isPriceChartStyle(style)) return null;
+    if (!s.priceChart || s.priceChart.style !== style) {
+      const bars = s.points.flatMap((d) =>
+        finite(d.open) && finite(d.high) && finite(d.low) && finite(d.close)
+          ? [{ time: timeSeconds(d.time), open: d.open, high: d.high, low: d.low, close: d.close, volume: 0 }]
+          : []);
+      s.priceChart = buildPriceChart(bars, style, { size: s.opts.boxSize });
+    }
+    return s.priceChart;
+  }
+
+  function compressed(): CompressedLayout | null {
+    const s = series.find((item) => item.pane === panes[0] && item.opts.visible !== false &&
+      item.opts.displayStyle !== undefined && isPriceChartStyle(item.opts.displayStyle));
+    if (!s) return null;
+    const data = getPriceChart(s);
+    if (!data) return null;
+    ensureTimeline();
+    if (!compressedCache || compressedCache.data !== data || compressedCache.timeline !== timeline ||
+        compressedCache.from !== view.from || compressedCache.to !== view.to) {
+      compressedCache = {
+        data, timeline, from: view.from, to: view.to,
+        layout: buildCompressedLayout(data, timeline, timelineIndex, view),
+      };
+    }
+    return compressedCache.layout;
+  }
+
+  function chartX(index: number, range: ViewRange, left: number, plotWidth: number): number {
+    const m = compressed();
+    return m ? compressedIndexToX(m, index, left, plotWidth) : indexToX(index, range, left, plotWidth);
+  }
+
+  function chartIndex(x: number, range: ViewRange, left: number, plotWidth: number): number {
+    const m = compressed();
+    return m ? compressedXToIndex(m, x, left, plotWidth) : xToIndex(x, range, left, plotWidth);
   }
 
   function xOf(index: number): number {
     const l = layout();
-    return indexToX(index, view, l.left, l.plotWidth);
+    return chartX(index, view, l.left, l.plotWidth);
   }
 
   function visibleTimeRange(): { from: Time; to: Time } | null {
@@ -614,7 +694,11 @@ export function createChart(
   function setView(next: ViewRange) {
     if (!finite(next.from) || !finite(next.to) || next.to <= next.from) return;
     ensureTimeline();
-    const clamped = clampView(next, timeline.length);
+    const minSpacing = options.timeScale?.minBarSpacing;
+    const maxSpan = finite(minSpacing) && minSpacing > 0
+      ? Math.max(3, layout().plotWidth / minSpacing)
+      : Infinity;
+    const clamped = clampView(next, timeline.length, maxSpan);
     if (clamped.from === view.from && clamped.to === view.to) return;
     view = clamped;
     initialized = true;
@@ -646,12 +730,12 @@ export function createChart(
     },
     coordinateToTime(x) {
       const l = layout();
-      return indexTime(xToIndex(x, view, l.left, l.plotWidth));
+      return indexTime(chartIndex(x, view, l.left, l.plotWidth));
     },
     logicalToCoordinate: (index) => finite(index) ? xOf(index) : null,
     coordinateToLogical(x) {
       const l = layout();
-      return xToIndex(x, view, l.left, l.plotWidth);
+      return chartIndex(x, view, l.left, l.plotWidth);
     },
     subscribeVisibleLogicalRangeChange: (cb) => { logicalListeners.add(cb); },
     unsubscribeVisibleLogicalRangeChange: (cb) => { logicalListeners.delete(cb); },
@@ -662,12 +746,15 @@ export function createChart(
   };
 
   function dataChanged(s: NativeSeries) {
+    s.priceChart = undefined;
     s.lookup = new Map(s.points.map((d) => [timeSeconds(d.time), d]));
     invalidate(true);
     if (!initialized && s.points.length) {
       ensureTimeline();
       initialized = true;
-      view = { from: -0.5, to: Math.max(2.5, timeline.length - 0.5) };
+      const offset = options.timeScale?.rightOffset;
+      const right = finite(offset) ? Math.max(0, offset) : 0;
+      view = { from: -0.5, to: Math.max(2.5, timeline.length - 0.5 + right) };
     }
   }
 
@@ -771,13 +858,75 @@ export function createChart(
       points.length = 0;
     };
 
+    const transformed = getPriceChart(s);
+    const mapping = compressed();
+    if (transformed) {
+      if (mapping && mapping.data === transformed) {
+        drawPriceChart({
+          ctx, layout: mapping, left: l.left, width: l.plotWidth,
+          top: rect.top, height: rect.height, y: (price) => toY(sc, price),
+          up: o.upColor ?? "#089981", down: o.downColor ?? "#f23645",
+        });
+      } else if (!transformed.elements.length && s.points.length) {
+        // A completely flat market produces no price-based elements.
+        const close = s.points[0].close;
+        const y = finite(close) ? toY(sc, close) : null;
+        if (y !== null) {
+          ctx.strokeStyle = o.upColor ?? "#089981";
+          ctx.lineWidth = 1;
+          ctx.beginPath();
+          ctx.moveTo(l.left, y);
+          ctx.lineTo(l.left + l.plotWidth, y);
+          ctx.stroke();
+        }
+      }
+      lo = s.points.length;
+    }
+
     for (let i = lo; i < s.points.length; i++) {
       const d = s.points[i];
       const t = timeSeconds(d.time);
       if (t > lastTime) break;
       const index = timelineIndex.get(t);
       if (index === undefined) continue;
-      const x = indexToX(index, view, l.left, l.plotWidth);
+      const x = chartX(index, view, l.left, l.plotWidth);
+      let pointWidth = bodyWidth;
+      if (mapping) {
+        const a = chartX(index - 0.5, view, l.left, l.plotWidth);
+        const b = chartX(index + 0.5, view, l.left, l.plotWidth);
+        if ((s.kind === "Histogram" || s.kind === "Candlestick" || s.kind === "Bar") && b - a <= 0) continue;
+        pointWidth = Math.max(1, Math.min(24, (b - a) * 0.7));
+      }
+
+      if (o.displayStyle === "columns" || o.displayStyle === "highLow") {
+        const value = finite(d.close) ? d.close : d.value;
+        if (!finite(value)) continue;
+        const previous = i > 0 ? s.points[i - 1] : undefined;
+        const reference = previous && finite(previous.close) ? previous.close : d.open;
+        const up = !finite(reference) || value >= reference;
+        const color = d.color ?? (up ? (o.upColor ?? "#089981") : (o.downColor ?? "#f23645"));
+        const w = Math.max(1, Math.min(40, spacing * 0.7));
+        ctx.fillStyle = color;
+        if (o.displayStyle === "columns") {
+          const y = toY(sc, value);
+          if (y === null) continue;
+          let base = sc.invert ? rect.top : rect.top + rect.height;
+          if (finite(o.base)) {
+            const explicitBase = toY(sc, o.base);
+            if (explicitBase !== null) base = explicitBase;
+          } else if (sc.min < 0 && sc.max > 0) {
+            base = toY(sc, 0) ?? base;
+          }
+          ctx.fillRect(x - w / 2, Math.min(y, base), w, Math.max(1, Math.abs(base - y)));
+        } else {
+          if (!finite(d.high) || !finite(d.low)) continue;
+          const high = toY(sc, d.high);
+          const low = toY(sc, d.low);
+          if (high === null || low === null) continue;
+          ctx.fillRect(x - w / 2, Math.min(high, low), w, Math.max(1, Math.abs(low - high)));
+        }
+        continue;
+      }
 
       if (s.kind === "Candlestick" || s.kind === "Bar") {
         if (!finite(d.open) || !finite(d.high) || !finite(d.low) || !finite(d.close)) continue;
@@ -796,11 +945,11 @@ export function createChart(
           ctx.moveTo(x, high);
           ctx.lineTo(x, low);
           if (o.openVisible !== false) {
-            ctx.moveTo(x - bodyWidth / 2, open);
+            ctx.moveTo(x - pointWidth / 2, open);
             ctx.lineTo(x, open);
           }
           ctx.moveTo(x, close);
-          ctx.lineTo(x + bodyWidth / 2, close);
+          ctx.lineTo(x + pointWidth / 2, close);
           ctx.stroke();
         } else {
           if (o.wickVisible !== false) {
@@ -813,10 +962,10 @@ export function createChart(
           const top = Math.min(open, close);
           const h = Math.max(1, Math.abs(close - open));
           ctx.fillStyle = color;
-          ctx.fillRect(x - bodyWidth / 2, top, bodyWidth, h);
+          ctx.fillRect(x - pointWidth / 2, top, pointWidth, h);
           if (o.borderVisible !== false) {
             ctx.strokeStyle = d.borderColor ?? (up ? o.borderUpColor : o.borderDownColor) ?? color;
-            ctx.strokeRect(x - bodyWidth / 2, top, bodyWidth, h);
+            ctx.strokeRect(x - pointWidth / 2, top, pointWidth, h);
           }
         }
       } else if (s.kind === "Histogram") {
@@ -825,7 +974,7 @@ export function createChart(
         const base = toY(sc, o.base ?? 0) ?? (sc.invert ? rect.top : rect.top + rect.height);
         if (y === null) continue;
         ctx.fillStyle = d.color ?? o.color ?? "#26a69a";
-        ctx.fillRect(x - bodyWidth / 2, Math.min(y, base), bodyWidth, Math.max(1, Math.abs(base - y)));
+        ctx.fillRect(x - pointWidth / 2, Math.min(y, base), pointWidth, Math.max(1, Math.abs(base - y)));
       } else {
         const value = finite(d.value) ? d.value : d.close;
         const y = finite(value) ? toY(sc, value) : null;
@@ -855,6 +1004,8 @@ export function createChart(
   function render() {
     if (disposed) return;
     ensureTimeline();
+    // Recalculate once per frame to account for font loading and custom formatters.
+    layoutCache = null;
     const dpr = window.devicePixelRatio || 1;
     const pw = Math.max(1, Math.round(width * dpr));
     const ph = Math.max(1, Math.round(height * dpr));
@@ -910,7 +1061,7 @@ export function createChart(
         ctx.strokeStyle = options.grid?.vertLines?.color ?? "#2a2e39";
         for (let i = Math.max(0, Math.ceil(view.from / spacing) * spacing);
           i <= Math.min(timeline.length - 1, view.to); i += spacing) {
-          const x = indexToX(i, view, l.left, l.plotWidth);
+          const x = chartX(i, view, l.left, l.plotWidth);
           ctx.beginPath();
           ctx.moveTo(x, rect.top);
           ctx.lineTo(x, rect.top + rect.height);
@@ -977,7 +1128,7 @@ export function createChart(
       let previousEnd = -Infinity;
       for (let i = Math.max(0, Math.ceil(view.from / spacing) * spacing);
         i <= Math.min(timeline.length - 1, view.to); i += spacing) {
-        const x = indexToX(i, view, l.left, l.plotWidth);
+        const x = chartX(i, view, l.left, l.plotWidth);
         const label = formatTime(timeline[i]);
         const half = ctx.measureText(label).width / 2;
         if (x - half >= l.left && x + half <= right && x - half > previousEnd + 4) {
@@ -987,9 +1138,53 @@ export function createChart(
       }
     }
 
+    if (crosshair?.anchor) {
+      const { price, time, series: anchored } = crosshair.anchor;
+      const ax = timeScale.timeToCoordinate(time);
+      const original = anchored as NativeSeries;
+      const target = series.includes(original) ? original :
+        series.find((s) => panes.includes(original.pane) && s.pane === original.pane &&
+          s.opts.visible !== false && (s.opts.priceScaleId || "right") === (original.opts.priceScaleId || "right"));
+      const ay = target?.priceToCoordinate(price) ?? null;
+      crosshair = { x: ax ?? -Infinity, y: ay ?? -Infinity, anchor: crosshair.anchor };
+    }
     if (crosshair && options.crosshair?.mode !== CrosshairMode.Hidden &&
         crosshair.x >= l.left && crosshair.x <= right && crosshair.y >= 0 && crosshair.y <= bottom) {
-      const { x, y } = crosshair;
+      let { x, y } = crosshair;
+      const hoverTime = indexTime(chartIndex(x, view, l.left, l.plotWidth));
+      const hoverPane = panes[paneAt(y)];
+      if (options.crosshair?.mode === CrosshairMode.Magnet && hoverTime !== null) {
+        const index = timelineIndex.get(timeSeconds(hoverTime));
+        if (index !== undefined) x = chartX(index, view, l.left, l.plotWidth);
+        const main = series.find((s) => s.pane === hoverPane && s.opts.visible !== false &&
+          s.lookup.has(timeSeconds(hoverTime)));
+        if (main) {
+          const d = main.lookup.get(timeSeconds(hoverTime))!;
+          const value = finite(d.close) ? d.close : d.value;
+          if (finite(value)) {
+            const snapped = toY(computeScale(seriesScale(main)), value);
+            if (snapped !== null) y = snapped;
+          }
+        }
+      }
+      if (hoverTime !== null) {
+        for (const s of series) {
+          if (s.opts.visible === false || s.opts.crosshairMarkerVisible === false) continue;
+          if (s.kind !== "Line" && s.kind !== "Area" && s.kind !== "Baseline") continue;
+          const d = s.lookup.get(timeSeconds(hoverTime));
+          if (!d) continue;
+          const value = finite(d.value) ? d.value : d.close;
+          if (!finite(value)) continue;
+          const my = toY(computeScale(seriesScale(s)), value);
+          const rect = paneRect(s.pane);
+          if (my === null || my < rect.top || my > rect.top + rect.height) continue;
+          const index = timelineIndex.get(timeSeconds(hoverTime))!;
+          ctx.beginPath();
+          ctx.arc(chartX(index, view, l.left, l.plotWidth), my, Math.max(3, (s.opts.lineWidth ?? 2) + 1), 0, Math.PI * 2);
+          ctx.fillStyle = d.color ?? s.opts.lineColor ?? s.opts.color ?? "#7c4dff";
+          ctx.fill();
+        }
+      }
       ctx.strokeStyle = options.crosshair?.vertLine?.color ?? "rgba(178,181,190,0.45)";
       ctx.setLineDash([4, 4]);
       ctx.beginPath();
@@ -1014,16 +1209,68 @@ export function createChart(
       ctx.textBaseline = "middle";
       ctx.fillText(formatPrice(price, ps), right + 6, y);
 
-      const t = indexTime(xToIndex(x, view, l.left, l.plotWidth));
-      if (t !== null && axisHeight()) {
+      const t = indexTime(chartIndex(x, view, l.left, l.plotWidth));
+      ctx.font = font;
+      if (t !== null && panes.length > 1 && options.crosshair?.horzLine?.labelVisible !== false) {
+        panes.forEach((pane, index) => {
+          if (index === pi) return;
+          const other = getScale("right", index);
+          if (other.opts.visible === false) return;
+          const candidates = series.filter((s) => s.pane === pane && s.opts.visible !== false &&
+            seriesScale(s) === other);
+          for (const s of candidates) {
+            const d = s.lookup.get(timeSeconds(t));
+            if (!d) continue;
+            const value = finite(d.close) ? d.close : d.value;
+            if (!finite(value)) continue;
+            const otherY = toY(computeScale(other), value);
+            const rect = paneRect(pane);
+            if (otherY === null || otherY < rect.top || otherY > rect.top + rect.height) continue;
+            const labelHeight = Math.min(20, rect.height);
+            const labelY = Math.max(rect.top + labelHeight / 2,
+              Math.min(rect.top + rect.height - labelHeight / 2, otherY));
+            ctx.save();
+            ctx.strokeStyle = options.crosshair?.horzLine?.color ?? options.crosshair?.vertLine?.color ??
+              "rgba(178,181,190,0.45)";
+            if (options.crosshair?.horzLine?.visible !== false) {
+              ctx.setLineDash([4, 4]);
+              ctx.beginPath();
+              ctx.moveTo(l.left, otherY);
+              ctx.lineTo(right, otherY);
+              ctx.stroke();
+              ctx.setLineDash([]);
+            }
+            ctx.fillStyle = options.crosshair?.horzLine?.labelBackgroundColor ?? "#334155";
+            ctx.fillRect(right, labelY - labelHeight / 2, width - right, labelHeight);
+            ctx.fillStyle = "#fff";
+            ctx.textAlign = "left";
+            ctx.textBaseline = "middle";
+            ctx.fillText(formatPrice(value, other), right + 6, labelY);
+            ctx.restore();
+            break;
+          }
+        });
+      }
+      if (t !== null && options.crosshair?.vertLine?.labelVisible !== false) {
         const label = formatTime(t);
         const w = ctx.measureText(label).width + 12;
         const tx = Math.max(l.left, Math.min(right - w, x - w / 2));
-        ctx.fillStyle = options.crosshair?.vertLine?.labelBackgroundColor ?? "#334155";
-        ctx.fillRect(tx, bottom, w, axisHeight());
-        ctx.fillStyle = "#fff";
-        ctx.textAlign = "center";
-        ctx.fillText(label, tx + w / 2, bottom + axisHeight() / 2);
+        const drawTime = (top: number, h: number) => {
+          ctx.fillStyle = options.crosshair?.vertLine?.labelBackgroundColor ?? "#334155";
+          ctx.fillRect(tx, top, w, h);
+          ctx.fillStyle = "#fff";
+          ctx.textAlign = "center";
+          ctx.textBaseline = "middle";
+          ctx.fillText(label, tx + w / 2, top + h / 2);
+        };
+        if (axisHeight()) drawTime(bottom, axisHeight());
+        panes.forEach((pane, index) => {
+          if (axisHeight() && index === panes.length - 1) return;
+          if (panes.length === 1 && axisHeight()) return;
+          const rect = paneRect(pane);
+          const h = Math.min(20, rect.height);
+          drawTime(rect.top + rect.height - h, h);
+        });
       }
     }
   }
@@ -1038,7 +1285,7 @@ export function createChart(
 
   function eventParams(x: number, y: number, sourceEvent?: Event): MouseEventParams<Time> {
     const l = layout();
-    const logical = xToIndex(x, view, l.left, l.plotWidth);
+    const logical = chartIndex(x, view, l.left, l.plotWidth);
     const rounded = Math.round(logical);
     const time = indexTime(rounded);
     const seriesData = new Map<ISeriesApi, SeriesData>();
@@ -1338,6 +1585,7 @@ export function createChart(
         data: () => s.points,
         applyOptions(patch) {
           merge(s.opts, patch);
+          if ("displayStyle" in patch || "boxSize" in patch) s.priceChart = undefined;
           invalidate();
         },
         options: () => s.opts,
@@ -1414,13 +1662,67 @@ export function createChart(
     setCrosshairPosition(price, time, s) {
       const x = timeScale.timeToCoordinate(time);
       const y = s.priceToCoordinate(price);
-      crosshair = x !== null && y !== null ? { x, y } : null;
+      crosshair = x !== null && y !== null ? { x, y, anchor: { price, time, series: s } } : null;
       invalidate();
     },
     clearCrosshairPosition() {
       crosshair = null;
       invalidate();
     },
+  };
+  const unregister = registerChartConverter(element, (clientY) => {
+    const y = clientY - element.getBoundingClientRect().top;
+    const main = series.find((s) => s.pane === panes[0] && s.opts.visible !== false &&
+      (s.opts.priceScaleId || "right") === "right");
+    if (!main || disposed) return null;
+    const rect = paneRect(main.pane);
+    const clamped = Math.max(rect.top, Math.min(rect.top + rect.height, y));
+    return main.coordinateToPrice(clamped);
+  });
+  const unregisterNavigator = registerChartNavigator(element, (index, count) => {
+    if (disposed) return;
+    ensureTimeline();
+    if (!timeline.length) return;
+    const target = timeline.length === count || count <= 1
+      ? index
+      : Math.round(index * (timeline.length - 1) / (count - 1));
+    if (target >= view.from && target <= view.to) return;
+    const span = view.to - view.from;
+    setView({ from: target - span / 2, to: target + span / 2 });
+  });
+  const unregisterTimeNavigator = registerChartTimeNavigator(element, (time, step) => {
+    if (disposed) return false;
+    ensureTimeline();
+    let index = lowerBound(timeline.map(timeSeconds), time);
+    if (timeline[index] === undefined || timeSeconds(timeline[index]!) > time) index--;
+    if (index < 0 || time >= timeSeconds(timeline[index]!) + step) return false;
+    const span = view.to - view.from;
+    // Keep the marker and its label away from the edges of the plot.
+    if (index < view.from + span * 0.08 || index > view.to - span * 0.3) {
+      setView({ from: index - span * 0.5, to: index + span * 0.5 });
+    }
+    return true;
+  });
+  const unregisterTimeLocator = registerChartTimeLocator(element, (clientX, count) => {
+    if (disposed || count <= 0) return null;
+    ensureTimeline();
+    if (!timeline.length) return null;
+    const x = clientX - element.getBoundingClientRect().left;
+    const l = layout();
+    if (x < l.left || x > l.left + l.plotWidth) return null;
+    const logical = Math.max(0, Math.min(timeline.length - 1, chartIndex(x, view, l.left, l.plotWidth)));
+    const index = timeline.length === count || timeline.length <= 1
+      ? logical
+      : logical * (count - 1) / (timeline.length - 1);
+    return Math.max(0, Math.min(count - 1, Math.round(index)));
+  });
+  const removeChart = chart.remove;
+  chart.remove = () => {
+    unregister();
+    unregisterNavigator();
+    unregisterTimeNavigator();
+    unregisterTimeLocator();
+    removeChart();
   };
   return chart;
 }

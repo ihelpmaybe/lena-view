@@ -68,6 +68,7 @@ export type { DrawToolId, ToolDef } from "./data/tools";
 
 export {
   createDefaultBarFeed,
+  createPulseBarFeed,
   createFixtureBarFeed,
   createHttpBarFeed,
   createCachedHttpBarFeed,
@@ -91,6 +92,9 @@ export type {
   HttpBarFeedCacheEntry,
   HttpBarFeedCachePolicy,
   PulseBarFeedOptions,
+  PulseAdapterFactory,
+  PulseAdapterOptions,
+  PulsePool,
   RecordedHttpLoader,
   RecordedHttpResponse,
   TradeTick,

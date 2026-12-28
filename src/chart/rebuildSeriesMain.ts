@@ -12,6 +12,7 @@ import {
 import type { Bar } from "../data/ohlc";
 import type { ChartStyleId } from "../data/markets";
 import { candlestickSeriesOptions, mainSeriesKind } from "./chartStyleSeries";
+import { isCustomChartStyle } from "./priceBasedCharts.ts";
 import { sanitizeSeriesPoints } from "./rebuildSeriesSanitize";
 
 export type MainSeries = ISeriesApi<"Candlestick" | "Bar" | "Line" | "Area" | "Baseline">;
@@ -53,6 +54,16 @@ export function createMainSeries(
 ): MainSeries {
   void mainSeriesKind(style);
 
+  if (isCustomChartStyle(style)) {
+    const series = chart.addSeries(CandlestickSeries, {
+      ...candlestickSeriesOptions(style),
+      displayStyle: style,
+      wickVisible: false,
+    });
+    series.setData(bars);
+    return series;
+  }
+
   if (style === "bars" || style === "hlc") {
     const series = chart.addSeries(BarSeries, {
       upColor: UP_COLOR,
@@ -77,7 +88,7 @@ export function createMainSeries(
     return series;
   }
 
-  if (style === "area" || style === "columns" || style === "highLow") {
+  if (style === "area") {
     const series = chart.addSeries(AreaSeries, {
       lineColor: "#7c4dff",
       topColor: "rgba(124,77,255,0.32)",

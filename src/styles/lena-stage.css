@@ -2,6 +2,7 @@
 .lena-stage {
   display: grid;
   grid-template-columns: var(--left-w) minmax(0, 1fr) auto;
+  grid-template-rows: minmax(0, 1fr);
   min-height: 0;
   min-width: 0;
   overflow: hidden;
@@ -136,6 +137,16 @@
   pointer-events: stroke;
 }
 
+.chart-overlay.pick > .tweet-marker {
+  cursor: pointer;
+}
+
+.chart-overlay.pick > .tweet-marker circle,
+.chart-overlay.pick > .tweet-marker text {
+  pointer-events: all;
+  cursor: pointer;
+}
+
 .chart-overlay.pick .ghost,
 .chart-overlay.pick .ghost * {
   pointer-events: none !important;
@@ -149,7 +160,7 @@
   display: flex;
   flex-direction: column;
   gap: 3px;
-  pointer-events: auto;
+  pointer-events: none;
   font-size: 12px;
   max-width: min(720px, 78%);
 }
@@ -170,11 +181,19 @@
 }
 
 .legend-ind-wrap {
+  pointer-events: none;
   position: relative;
   display: flex;
   flex-direction: column;
   align-items: flex-start;
   max-width: 100%;
+}
+
+.legend .legend-ind,
+.legend .legend-settings,
+.legend .magnet-chip,
+.legend .live-tag {
+  pointer-events: auto;
 }
 
 .legend-ind {
@@ -309,3 +328,23 @@
   flex-wrap: wrap;
   gap: 6px;
 }
+
+.chart-feed-error {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  z-index: 40;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: max-content;
+  max-width: calc(100% - 24px);
+  padding: 12px 14px;
+  border: 1px solid #f23645;
+  border-radius: 4px;
+  background: #17171f;
+  color: #fff;
+  overflow-wrap: anywhere;
+}
+

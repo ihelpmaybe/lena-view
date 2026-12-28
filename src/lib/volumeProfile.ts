@@ -1,4 +1,5 @@
 import type { Bar } from "../data/ohlc";
+import { isMarketOpen, marketCalendarFor, marketSessionKey } from "./marketCalendar.ts";
 
 export type ProfileBin = {
   priceLow: number;
@@ -87,12 +88,24 @@ export function utcDayKey(timeSec: number): string {
   return d.toISOString().slice(0, 10);
 }
 
-/** Bars belonging to the same UTC session as the last bar. */
-export function barsInCurrentSession(bars: Bar[]): Bar[] {
+/** Bars belonging to the same market session as the last bar. */
+export function barsInCurrentSession(bars: Bar[], symbol?: string): Bar[] {
   if (!bars.length) return [];
-  const key = utcDayKey(bars[bars.length - 1]!.time as number);
+  if (!symbol) {
+    const key = utcDayKey(bars[bars.length - 1]!.time as number);
+    if (key === "invalid") return [];
+    return bars.filter((b) => utcDayKey(b.time as number) === key);
+  }
+  const last = bars[bars.length - 1]!.time as number;
+  const key = marketSessionKey(last, symbol);
   if (key === "invalid") return [];
-  return bars.filter((b) => utcDayKey(b.time as number) === key);
+  const same = bars.filter((b) => marketSessionKey(b.time as number, symbol) === key);
+  if (marketCalendarFor(symbol) === "us-equity") {
+    const regular = same.filter((b) => isMarketOpen(b.time as number, symbol));
+    // Daily bars may be timestamped at midnight, outside regular intraday hours.
+    if (regular.length) return regular;
+  }
+  return same;
 }
 
 /** Classic VP: distribute each bar's volume evenly across touched price bins. */
@@ -143,8 +156,8 @@ export function computeVolumeProfileBins(bars: Bar[], binCount = 24): ProfileBin
   return bins;
 }
 
-export function sessionVolumeProfileBins(bars: Bar[], binCount = 24): ProfileBin[] {
-  return computeVolumeProfileBins(barsInCurrentSession(bars), binCount);
+export function sessionVolumeProfileBins(bars: Bar[], binCount = 24, symbol?: string): ProfileBin[] {
+  return computeVolumeProfileBins(barsInCurrentSession(bars, symbol), binCount);
 }
 
 /** Bars whose unix time lies in [fromTime, toTime] inclusive. */
@@ -182,7 +195,31 @@ export function anchoredVolumeProfileBins(
   return computeVolumeProfileBins(barsFromAnchorTime(bars, anchorTime), binCount);
 }
 
-export type VolumeProfileMode = "off" | "session" | "fixed" | "anchored";
+export type VolumeProfileMode = "off" | "session" | "visible" | "fixed" | "anchored";
+
+/** Select bars intersecting the current logical viewport, including partially visible bars. */
+export function barsInVisibleLogicalRange(
+  bars: Bar[],
+  range: { from: number; to: number } | null | undefined,
+): Bar[] {
+  if (!bars.length || !range || !Number.isFinite(range.from) || !Number.isFinite(range.to)) {
+    return [];
+  }
+  const lo = Math.min(range.from, range.to);
+  const hi = Math.max(range.from, range.to);
+  const first = Math.max(0, Math.ceil(lo - 0.5));
+  const last = Math.min(bars.length - 1, Math.floor(hi + 0.5));
+  if (last < first) return [];
+  return bars.slice(first, last + 1);
+}
+
+export function visibleRangeVolumeProfileBins(
+  bars: Bar[],
+  range: { from: number; to: number } | null | undefined,
+  binCount = 24,
+): ProfileBin[] {
+  return computeVolumeProfileBins(barsInVisibleLogicalRange(bars, range), binCount);
+}
 
 export function menuVolumeProfileBins(
   mode: VolumeProfileMode,
@@ -191,8 +228,9 @@ export function menuVolumeProfileBins(
   toTime?: number,
   anchorTime?: number,
   binCount = 24,
+  symbol?: string,
 ): ProfileBin[] {
-  if (mode === "session") return sessionVolumeProfileBins(bars, binCount);
+  if (mode === "session") return sessionVolumeProfileBins(bars, binCount, symbol);
   if (mode === "fixed" && fromTime != null && toTime != null) {
     return fixedRangeVolumeProfileBins(bars, fromTime, toTime, binCount);
   }

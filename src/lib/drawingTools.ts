@@ -28,6 +28,8 @@ export const ARROW_ONE_CLICK_TOOL_IDS = [
   "arrowMarker",
   "arrowMarkUp",
   "arrowMarkDown",
+  "arrowMarkLeft",
+  "arrowMarkRight",
   "flag",
 ] as const;
 
@@ -35,9 +37,13 @@ export function isArrowOneClickTool(tool: string): boolean {
   return (ARROW_ONE_CLICK_TOOL_IDS as readonly string[]).includes(tool);
 }
 
-export function arrowMarkerVariant(tool: string): "marker" | "up" | "down" | "flag" {
+export function arrowMarkerVariant(
+  tool: string,
+): "marker" | "up" | "down" | "left" | "right" | "flag" {
   if (tool === "arrowMarkUp") return "up";
   if (tool === "arrowMarkDown") return "down";
+  if (tool === "arrowMarkLeft") return "left";
+  if (tool === "arrowMarkRight") return "right";
   if (tool === "flag") return "flag";
   return "marker";
 }
@@ -88,7 +94,7 @@ export const TWO_CLICK_SHAPE_KINDS = [
   "doubleCurve",
 ] as const satisfies readonly DrawingKind[];
 
-/** Polyline: multi-click then Enter/double-click. Path: two-click segment (or stored as 2-point path). */
+/** Polyline and Path: multiple clicks, finished by clicking the last point, Enter, or double-click. */
 export const POLYLINE_DRAW_KINDS = ["polyline", "path"] as const satisfies readonly DrawingKind[];
 
 export type PolylineDrawKind = (typeof POLYLINE_DRAW_KINDS)[number];
@@ -114,6 +120,7 @@ export const THREE_CLICK_DRAW_KINDS = [
   "fibChannel",
   "pitchfork",
   "pitchfan",
+  "projection",
 ] as const satisfies readonly DrawingKind[];
 
 export type ThreeClickDrawKind = (typeof THREE_CLICK_DRAW_KINDS)[number];

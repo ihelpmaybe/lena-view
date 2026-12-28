@@ -5,9 +5,10 @@ import type { DeskState } from "../hooks/useDeskState";
 import { useModalDialog } from "../hooks/useModalDialog";
 import { INDICATOR_PRESETS } from "../lib/indicatorPresets";
 import { IndicatorParamFields } from "./IndicatorParamFields";
+import { SavedIndicatorPacks } from "./SavedIndicatorPacks";
 
 type Props = { desk: DeskState; bars: Bar[] };
-type Tab = "catalog" | "active";
+type Tab = "catalog" | "active" | "packs";
 
 export function IndicatorModal({ desk, bars }: Props) {
   const close = useCallback(
@@ -98,7 +99,18 @@ export function IndicatorModal({ desk, bars }: Props) {
           >
             Add
           </button>
+          <button
+            type="button"
+            role="tab"
+            aria-selected={tab === "packs"}
+            className={`ind-tab${tab === "packs" ? " active" : ""}`}
+            onClick={() => setTab("packs")}
+          >
+            My packs
+          </button>
         </div>
+
+        {tab === "packs" && <SavedIndicatorPacks desk={desk} />}
 
         {tab === "catalog" && (
           <>

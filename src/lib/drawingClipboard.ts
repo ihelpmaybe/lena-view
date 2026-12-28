@@ -2,6 +2,8 @@
  * Drawing JSON clipboard — local export/import only (no cloud sync).
  */
 import type { ChartPoint, Drawing, DrawingKind, DrawingLineStyle } from "../chart/types";
+import { isGhostCandle, MAX_GHOST_CANDLES } from "./ghostCandles.ts";
+import { sanitizeTweetContent } from "./tweetContent.ts";
 
 export const DRAWING_CLIP_MIME = "application/x-lena-drawings+json";
 export const DRAWING_CLIP_VERSION = 1 as const;
@@ -17,12 +19,12 @@ const LINE_STYLES = new Set<DrawingLineStyle>(["solid", "dashed", "dotted"]);
 
 const VALID_DRAWING_KINDS = new Set<DrawingKind>([
   "trend", "ray", "extended", "horz", "horzRay", "vert", "crossLine",
-  "measure", "vpFixed", "vpAnchored", "arrow", "rect", "rotatedRect",
+  "measure", "vpFixed", "vpAnchored", "anchoredVwap", "arrow", "rect", "rotatedRect",
   "ellipse", "triangle", "curve", "arc", "doubleCurve", "polyline", "path",
   "fib", "fibExt", "fibChannel", "fibCircles", "fibSpiral", "fibWedge",
   "fibSpeedArcs", "fibSpeed", "fibTimezone", "trendAngle", "info", "sineLine",
   "sector", "highlight", "pitchfork", "pitchfan", "gannFan", "gannBox",
-  "gannSquare", "parallel", "text", "callout", "long", "short", "tweet",
+  "gannSquare", "parallel", "text", "callout", "long", "short", "tweet", "barsPattern", "forecast", "projection", "ghostFeed", "circle", "trianglePattern", "gannSquareFixed",
 ]);
 
 function isSafeHttpUrl(raw: string): boolean {
@@ -37,7 +39,7 @@ function sanitizeChartPoint(raw: unknown): ChartPoint | null {
   return { time: pt.time as ChartPoint["time"], price: pt.price };
 }
 
-function sanitizeDrawing(raw: unknown): Drawing | null {
+export function sanitizeDrawing(raw: unknown): Drawing | null {
   if (!raw || typeof raw !== "object" || Array.isArray(raw)) return null;
   const d = raw as Record<string, unknown>;
   if (typeof d.id !== "string" || !d.id) return null;
@@ -66,8 +68,53 @@ function sanitizeDrawing(raw: unknown): Drawing | null {
     const pts = d.points.map(sanitizeChartPoint).filter((p): p is ChartPoint => p !== null);
     if (pts.length >= 2) clean.points = pts;
   }
+  if (clean.kind === "barsPattern") {
+    const raw = d.barsPattern as Partial<NonNullable<Drawing["barsPattern"]>> | undefined;
+    if (
+      !raw ||
+      typeof raw.basePrice !== "number" ||
+      !Number.isFinite(raw.basePrice) ||
+      !Array.isArray(raw.candles) ||
+      raw.candles.length === 0 ||
+      raw.candles.length > MAX_GHOST_CANDLES ||
+      !raw.candles.every(isGhostCandle)
+    ) {
+      return null;
+    }
+    clean.barsPattern = {
+      basePrice: raw.basePrice,
+      candles: raw.candles.map((c) => ({
+        open: c.open,
+        high: c.high,
+        low: c.low,
+        close: c.close,
+      })),
+    };
+  }
   if (typeof d.text === "string") clean.text = d.text;
   if (typeof d.url === "string" && isSafeHttpUrl(d.url)) clean.url = d.url.trim();
+  if (clean.kind === "tweet" && d.tweet && typeof d.tweet === "object") {
+    const tweet = d.tweet as Record<string, unknown>;
+    if (
+      typeof tweet.id === "string" &&
+      typeof tweet.url === "string" &&
+      isSafeHttpUrl(tweet.url) &&
+      typeof tweet.text === "string" &&
+      typeof tweet.postedAt === "number" &&
+      Number.isFinite(tweet.postedAt)
+    ) {
+      const content = sanitizeTweetContent(tweet.content);
+      clean.tweet = {
+        id: tweet.id,
+        url: tweet.url,
+        text: tweet.text.slice(0, content ? 4000 : 280),
+        postedAt: tweet.postedAt,
+        ...(content ? { content } : {}),
+        ...(typeof tweet.note === "string" && tweet.note ? { note: tweet.note.slice(0, 280) } : {}),
+        ...(tweet.priceAnchored === true ? { priceAnchored: true } : {}),
+      };
+    }
+  }
   if (typeof d.hidden === "boolean") clean.hidden = d.hidden;
   if (typeof d.locked === "boolean") clean.locked = d.locked;
   return clean;

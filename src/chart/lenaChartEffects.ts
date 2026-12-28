@@ -7,6 +7,7 @@ import {
   disposeSeriesBundle,
   hasNonVolumeIndicators,
   loadIndicatorSeriesModule,
+  reportIndicatorError,
   rebuildSeries,
   restyleMainSeries,
   type IndicatorSeriesModule,
@@ -17,6 +18,7 @@ import {
   sanitizeOhlcBars,
 } from "./rebuildSeriesSanitize";
 import { applyDefaultViewportToChart } from "./lenaChartHints";
+import { useViewportPersistence } from "./viewportPersistence";
 import type { LenaChartRefs } from "./lenaChartTypes";
 import type { LenaChartProps } from "./types";
 
@@ -40,6 +42,9 @@ export function useChartSeriesSync({
   bumpViewTick,
 }: SeriesSyncParams): void {
   const viewportKeyRef = useRef("");
+  const viewport = useViewportPersistence(ready, refs);
+  const viewportRef = useRef(viewport);
+  viewportRef.current = viewport;
   const indicatorRebuildSeqRef = useRef(0);
   const prevStyleRef = useRef(props.chartStyle);
   const styleBootSkipRef = useRef(true);
@@ -95,7 +100,7 @@ export function useChartSeriesSync({
         return;
       }
 
-      const mappedDisplayBars = mapBarsForSessionBreaks(cleanRaw, stepSec, sessionBreaks);
+      const mappedDisplayBars = mapBarsForSessionBreaks(cleanRaw, stepSec, sessionBreaks, props.symbol);
       const needsIndicators = hasNonVolumeIndicators(props.indicators);
       let indicatorModule: IndicatorSeriesModule | undefined;
       let indicatorPre: IndicatorPrecompute | undefined;
@@ -110,8 +115,9 @@ export function useChartSeriesSync({
             preBars,
             props.indicators,
           );
-        } catch {
-          /* indicator module failed to load; continue rendering main, volume, and compare */
+        } catch (error) {
+          /* Continue rendering main, volume, and compare series, and report the failure. */
+          if (!isStale()) reportIndicatorError(error);
         }
       }
 
@@ -121,6 +127,8 @@ export function useChartSeriesSync({
       const latestStyle = latest.chartStyle;
       refs.displayBarsRef.current = mappedDisplayBars;
 
+      const persistence = viewportRef.current;
+      persistence.suspended.current = true;
       const bundle = rebuildSeries(
         chart,
         {
@@ -154,10 +162,14 @@ export function useChartSeriesSync({
         priceLineVisible: showPriceLine,
       });
 
-      const vk = `${props.symbol}\u0000${props.interval}`;
-      if (viewportKeyRef.current !== vk) {
-        viewportKeyRef.current = vk;
-        applyDefaultViewportToChart(chart, cleanRaw.length);
+      const vk = `${props.symbol}\u0000${props.interval}\u0000${latest.persistViewport ?? ""}`;
+      try {
+        if (viewportKeyRef.current !== vk) {
+          viewportKeyRef.current = vk;
+          persistence.restore(chart, () => applyDefaultViewportToChart(chart, cleanRaw.length));
+        }
+      } finally {
+        persistence.suspended.current = false;
       }
       bumpViewTick();
 
@@ -190,6 +202,7 @@ export function useChartSeriesSync({
     compareSymbolsKey,
     props.symbol,
     props.interval,
+    props.persistViewport,
     sessionBreaks,
   ]);
 
@@ -204,7 +217,7 @@ export function useChartSeriesSync({
     const stepSec = intervalToSeconds(props.interval);
     const cleanRaw = sanitizeOhlcBars(props.bars);
     if (!cleanRaw.length) return;
-    const mapped = mapBarsForSessionBreaks(cleanRaw, stepSec, sessionBreaks);
+    const mapped = mapBarsForSessionBreaks(cleanRaw, stepSec, sessionBreaks, props.symbol);
     refs.displayBarsRef.current = mapped;
 
     const prevStyle = prevStyleRef.current;
@@ -219,7 +232,7 @@ export function useChartSeriesSync({
       patched ??
       restyleMainSeries(
         chart,
-        { bars: cleanRaw, chartStyle: props.chartStyle, interval: props.interval, sessionBreaks },
+        { bars: cleanRaw, chartStyle: props.chartStyle, interval: props.interval, sessionBreaks, symbol: props.symbol },
         refs.mainRef.current,
       );
     refs.mainRef.current = main;

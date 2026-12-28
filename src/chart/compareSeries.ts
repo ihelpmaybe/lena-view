@@ -7,34 +7,47 @@ export type CompareLinePoint = { time: UTCTimestamp; value: number };
  * Overlay line data for a compare symbol: % change from the first finite non-zero close
  * of that leg, tail-aligned to the main series index (percentage comparison scale).
  */
-export function comparePercentLineData(mainBars: Bar[], compareBars: Bar[]): CompareLinePoint[] {
+export function comparePercentLineData(
+  mainBars: readonly Bar[],
+  compareBars: readonly Bar[],
+): CompareLinePoint[] {
   if (!compareBars.length) return [];
-  const aligned =
-    mainBars.length > 0 && compareBars.length > mainBars.length
-      ? compareBars.slice(-mainBars.length)
-      : compareBars;
-  const timeOffset = mainBars.length > aligned.length ? mainBars.length - aligned.length : 0;
+  const sorted = compareBars
+    .filter((b) => b && Number.isFinite(Number(b.time)) && Number.isFinite(b.close))
+    .slice()
+    .sort((a, b) => Number(a.time) - Number(b.time));
+  if (!sorted.length) return [];
 
-  let base: number | null = null;
-  for (let i = 0; i < aligned.length; i++) {
-    const c = aligned[i]?.close;
-    if (typeof c === "number" && Number.isFinite(c) && c !== 0) {
-      base = c;
-      break;
+  const aligned: { time: UTCTimestamp; close: number }[] = [];
+  if (!mainBars.length) {
+    for (const b of sorted) aligned.push({ time: b.time as UTCTimestamp, close: b.close });
+  } else {
+    let j = 0;
+    let current: Bar | undefined;
+    const lastCompare = Number(sorted[sorted.length - 1]!.time);
+    for (let i = 0; i < mainBars.length; i++) {
+      const main = mainBars[i]!;
+      const t = Number(main.time);
+      if (!Number.isFinite(t)) continue;
+      while (j < sorted.length && Number(sorted[j]!.time) <= t) current = sorted[j++];
+      const interval = i > 0
+        ? t - Number(mainBars[i - 1]!.time)
+        : mainBars.length > 1 ? Number(mainBars[1]!.time) - t : 0;
+      if (current && (t <= lastCompare || t - lastCompare < interval)) {
+        aligned.push({ time: main.time as UTCTimestamp, close: current.close });
+      }
     }
   }
-  if (base == null) return [];
 
+  const base = aligned.find((b) => b.close !== 0)?.close;
+  if (base == null) return [];
   const out: CompareLinePoint[] = [];
-  for (let i = 0; i < aligned.length; i++) {
-    const b = aligned[i];
-    if (!b || !Number.isFinite(b.close)) continue;
+  for (const b of aligned) {
     const value = (b.close / base - 1) * 100;
     if (!Number.isFinite(value)) continue;
-    out.push({
-      time: (mainBars[timeOffset + i]?.time ?? b.time) as UTCTimestamp,
-      value,
-    });
+    const point = { time: b.time, value };
+    if (out.length && out[out.length - 1]!.time === b.time) out[out.length - 1] = point;
+    else out.push(point);
   }
   return out;
 }

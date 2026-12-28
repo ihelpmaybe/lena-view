@@ -1,5 +1,7 @@
 import { useCallback, useRef, useState } from "react";
-import type { Drawing, DrawingKind } from "../chart/types";
+import { sanitizeDrawing } from "../lib/drawingClipboard";
+import { loadDeskValue, usePersistentState, useSaveDeskValue } from "./usePersistentState";
+import type { Drawing, DrawingKind, TweetContent } from "../chart/types";
 import type { DrawToolId } from "../data/tools";
 import {
   DRAWING_UNDO_MAX,
@@ -9,6 +11,7 @@ import {
   undoDrawing,
 } from "../lib/drawingUndoStack";
 import type { DrawingTemplate } from "../lib/drawingTemplates";
+import { deletableObjectTreeIds, deleteObjectTreeDrawings } from "../lib/objectTreeSelection";
 
 type DrawingHistoryState = {
   drawings: Drawing[];
@@ -34,11 +37,38 @@ function isUnlockOrVisibilityOnlyPatch(patch: Partial<Drawing>): boolean {
  * React 19 StrictMode updater purity (zero nested `setState` calls).
  */
 export function useDeskDrawings(setTool: (tool: DrawToolId) => void) {
-  const [history, setHistory] = useState<DrawingHistoryState>(EMPTY_HISTORY);
-  const [selectedDrawingRaw, setSelectedDrawing] = useState<string | null>(null);
-  const [placementColor, setPlacementColor] = useState<string | null>(null);
-  const [lockDrawings, setLockDrawings] = useState(false);
-  const [hideDrawings, setHideDrawings] = useState(false);
+  const [history, setHistory] = useState<DrawingHistoryState>(() => {
+    const drawings = loadDeskValue<Drawing[]>("drawings", [], (value) => {
+      if (!Array.isArray(value)) return undefined;
+      const ids = new Set<string>();
+      const restored: Drawing[] = [];
+      for (const raw of value) {
+        const clean = sanitizeDrawing(raw);
+        if (!clean || ids.has(clean.id)) continue;
+        ids.add(clean.id);
+        // Clipboard limits should not alter drawings saved by this app.
+        if (typeof raw.text === "string") clean.text = raw.text;
+        if (clean.tweet && raw.tweet) {
+          clean.tweet.text = raw.tweet.text;
+          if (typeof raw.tweet.note === "string") clean.tweet.note = raw.tweet.note;
+        }
+        restored.push(clean);
+      }
+      return restored;
+    });
+    return drawings.length ? { ...EMPTY_HISTORY, drawings } : EMPTY_HISTORY;
+  });
+  useSaveDeskValue("drawings", history.drawings);
+  const [selectedDrawingRaw, setSelectedDrawing] = usePersistentState<string | null>(
+    "selectedDrawing", null,
+    (v) => v === null || typeof v === "string" ? v as string | null : undefined,
+  );
+  const [placementColor, setPlacementColor] = usePersistentState<string | null>(
+    "placementColor", null,
+    (v) => v === null || typeof v === "string" ? v as string | null : undefined,
+  );
+  const [lockDrawings, setLockDrawings] = usePersistentState("lockDrawings", false);
+  const [hideDrawings, setHideDrawings] = usePersistentState("hideDrawings", false);
 
   const drawingsRef = useRef<Drawing[]>(history.drawings);
   drawingsRef.current = history.drawings;
@@ -99,6 +129,19 @@ export function useDeskDrawings(setTool: (tool: DrawToolId) => void) {
     [commitDrawings],
   );
 
+  const removeDrawings = useCallback(
+    (ids: readonly string[]) => {
+      if (lockDrawingsRef.current || !ids.length) return;
+      const selectedIds = [...ids];
+      commitDrawings((current) => deleteObjectTreeDrawings(current, selectedIds));
+      const removed = new Set(
+        deletableObjectTreeIds(drawingsRef.current, selectedIds, lockDrawingsRef.current),
+      );
+      setSelectedDrawing((sel) => (sel && removed.has(sel) ? null : sel));
+    },
+    [commitDrawings],
+  );
+
   const updateDrawing = useCallback(
     (id: string, patch: Partial<Drawing>) => {
       const allowWhenLocked = isUnlockOrVisibilityOnlyPatch(patch);
@@ -116,6 +159,35 @@ export function useDeskDrawings(setTool: (tool: DrawToolId) => void) {
     },
     [commitDrawings],
   );
+
+  // Fetched tweet content is metadata, so enrich history without adding an undo step.
+  const enrichTweet = useCallback((tweetId: string, content: TweetContent) => {
+    setHistory((h) => {
+      const apply = (list: Drawing[]): Drawing[] => {
+        let changed = false;
+        const next = list.map((d) => {
+          if (d.kind !== "tweet" || d.tweet?.id !== tweetId || d.tweet.content) return d;
+          changed = true;
+          const text = content.text || content.media?.join(", ") || "Tweet";
+          return {
+            ...d,
+            text,
+            tweet: { ...d.tweet, text, content },
+          };
+        });
+        return changed ? next : list;
+      };
+      const drawings = apply(h.drawings);
+      const undo = h.undo.map(apply);
+      const redo = h.redo.map(apply);
+      if (
+        drawings === h.drawings &&
+        undo.every((list, i) => list === h.undo[i]) &&
+        redo.every((list, i) => list === h.redo[i])
+      ) return h;
+      return { drawings, undo, redo };
+    });
+  }, []);
 
   const replaceDrawings = useCallback(
     (next: Drawing[], meta?: { undoBase?: Drawing[] }) => {
@@ -271,8 +343,10 @@ export function useDeskDrawings(setTool: (tool: DrawToolId) => void) {
     addDrawing,
     clearDrawings,
     removeDrawing,
+    removeDrawings,
     replaceDrawings,
     updateDrawing,
+    enrichTweet,
     exportDrawingsClipboard,
     importDrawingsClipboard,
     undoDraw,

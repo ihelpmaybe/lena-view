@@ -133,10 +133,14 @@ export function PolylinePatternNode({
   selected,
   text,
   hit,
+  directed,
+  draft,
 }: DrawingRenderBase & {
   vertices?: ScreenPoint[];
   chartVertices?: ChartPoint[];
   text?: string;
+  directed?: boolean;
+  draft?: boolean;
 }) {
   const pts = vertices && vertices.length >= 2 ? vertices : [a, b];
   const flat = pointsAttr(pts);
@@ -260,6 +264,28 @@ export function PolylinePatternNode({
           strokeLinecap="round"
         />
       )}
+      {directed && pts.length >= 2 && (() => {
+        const end = pts[pts.length - 1]!;
+        const prev = pts[pts.length - 2]!;
+        const angle = Math.atan2(end.y - prev.y, end.x - prev.x);
+        const size = 10 + sw;
+        const p1 = { x: end.x - size * Math.cos(angle - 0.45), y: end.y - size * Math.sin(angle - 0.45) };
+        const p2 = { x: end.x - size * Math.cos(angle + 0.45), y: end.y - size * Math.sin(angle + 0.45) };
+        return <polygon data-path-arrow="true" points={pointsAttr([end, p1, p2])} fill={color} pointerEvents="none" />;
+      })()}
+      {draft && !pattern &&
+        pts.slice(0, -1).map((p, i) => (
+          <circle
+            key={`draft-${i}`}
+            cx={p.x}
+            cy={p.y}
+            r={i === 0 && !directed && pts.length >= 4 ? 5 : 3}
+            fill={i === 0 && !directed && pts.length >= 4 ? "none" : "#fff"}
+            stroke={color}
+            strokeWidth={1.5}
+            pointerEvents="none"
+          />
+        ))}
       {hsNeck && isFinitePoint(hsNeck[0]) && isFinitePoint(hsNeck[1]) && (
         <line
           x1={hsNeck[0].x}

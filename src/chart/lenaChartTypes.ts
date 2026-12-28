@@ -30,6 +30,8 @@ export type DraftScreenState = {
   text?: string;
   chartA?: ChartPoint;
   chartB?: ChartPoint;
+  barsPattern?: Drawing["barsPattern"];
+  chartVertices?: ChartPoint[];
   vertices?: ScreenPoint[];
 };
 
@@ -55,6 +57,7 @@ export type LenaChartRefs = {
   displayBarsRef: MutableRefObject<Bar[]>;
   propsRef: MutableRefObject<LenaChartProps>;
   pendingRef: MutableRefObject<PendingDrawing | null>;
+  polylineFinishedAt?: number;
   dragRef: MutableRefObject<DragDrawingState | null>;
   freehandRef: MutableRefObject<FreehandStrokeState | null>;
   lastPriceLineRef: MutableRefObject<boolean>;

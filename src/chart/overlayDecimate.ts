@@ -18,6 +18,7 @@ const HEAVY_KINDS = new Set<Drawing["kind"]>([
 ]);
 
 function drawingTimeExtents(d: Drawing): [number, number] {
+  if (d.kind === "anchoredVwap") return [d.a.time as number, Infinity];
   const times: number[] = [d.a.time as number, d.b.time as number];
   for (const p of d.points ?? []) times.push(p.time as number);
   return [Math.min(...times), Math.max(...times)];

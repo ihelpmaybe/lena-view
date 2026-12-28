@@ -11,10 +11,13 @@ import {
   supertrend,
 } from "../lib/indicators";
 import type { Bar } from "../data/ohlc";
+import { linearRegressionChannel } from "../lib/indicatorsRegressionAroon";
 import type { ActiveIndicator } from "./types";
 import { attachVwapSeries } from "./attachVwapSeries";
 import type { ExtraSeries } from "./rebuildSeriesMain";
 import { sanitizeSeriesPoints } from "./rebuildSeriesSanitize";
+import { getChartIndicatorData } from "../lib/indicatorCalculations";
+import type { IndicatorPrecompute } from "../lib/indicatorPrecompute";
 
 const MA_COLORS = ["#f0b90b", "#e91e63", "#26c6da", "#ab47bc", "#ff7043"];
 
@@ -39,15 +42,37 @@ export function attachOverlayIndicator(
   bars: Bar[],
   ind: ActiveIndicator,
   extras: ExtraSeries[],
+  indicatorPre?: IndicatorPrecompute,
 ): boolean {
   const name = ind.name;
 
-  if (attachVwapSeries(chart, bars, ind, extras)) return true;
+  if (attachVwapSeries(chart, bars, ind, extras, indicatorPre)) return true;
+
+  if (/linear\s*regression/i.test(name)) {
+    const channel = getChartIndicatorData("linearRegressionChannel", ind, indicatorPre, () => linearRegressionChannel(bars, posInt(ind.period, 100), nonNegNum(ind.stdDev, 2)));
+    for (const [data, color, title] of [
+      [channel.upper, "#26c6da", "Regression Up"],
+      [channel.mid, "#f0b90b", "Regression"],
+      [channel.lower, "#26c6da", "Regression Low"],
+    ] as const) {
+      const line = chart.addSeries(LineSeries, {
+        color,
+        lineWidth: 1,
+        priceLineVisible: false,
+        lastValueVisible: false,
+        crosshairMarkerVisible: false,
+        title,
+      });
+      line.setData(sanitizeSeriesPoints(data));
+      extras.push(line);
+    }
+    return true;
+  }
 
   if (/bollinger/i.test(name)) {
     const period = posInt(ind.period, 20);
     const std = nonNegNum(ind.stdDev, 2);
-    const bb = bollinger(bars, period, std);
+    const bb = getChartIndicatorData("bollinger", ind, indicatorPre, () => bollinger(bars, period, std));
     for (const [data, color] of [
       [bb.upper, "#7c4dff"],
       [bb.mid, "#f0b90b"],
@@ -68,7 +93,7 @@ export function attachOverlayIndicator(
 
   if (/donchian/i.test(name)) {
     const period = posInt(ind.period, 20);
-    const ch = donchian(bars, period);
+    const ch = getChartIndicatorData("donchian", ind, indicatorPre, () => donchian(bars, period));
     for (const [data, color, title] of [
       [ch.upper, "#26c6da", "Donchian Up"],
       [ch.mid, "#787b86", "Donchian Mid"],
@@ -92,7 +117,7 @@ export function attachOverlayIndicator(
     const period = posInt(ind.period, 20);
     const atrPeriod = posInt(ind.period2, 10);
     const mult = nonNegNum(ind.stdDev, 2);
-    const kc = keltner(bars, period, atrPeriod, mult);
+    const kc = getChartIndicatorData("keltner", ind, indicatorPre, () => keltner(bars, period, atrPeriod, mult));
     for (const [data, color, title] of [
       [kc.upper, "#e91e63", "Keltner Up"],
       [kc.mid, "#f0b90b", "Keltner Mid"],
@@ -116,7 +141,7 @@ export function attachOverlayIndicator(
     const tenkanP = posInt(ind.period, 9);
     const kijunP = posInt(ind.period2, 26);
     const senkouBP = posInt(ind.signalPeriod, 52);
-    const cloud = ichimoku(bars, tenkanP, kijunP, senkouBP, kijunP);
+    const cloud = getChartIndicatorData("ichimoku", ind, indicatorPre, () => ichimoku(bars, tenkanP, kijunP, senkouBP, kijunP));
     const lines: [typeof cloud.tenkan, string, string][] = [
       [cloud.tenkan, "#2196f3", "Tenkan"],
       [cloud.kijun, "#f23645", "Kijun"],
@@ -142,7 +167,7 @@ export function attachOverlayIndicator(
   if (/parabolic\s*sar|^sar$/i.test(name)) {
     const step = posNum(ind.stdDev, 0.02);
     const maxAf = Math.max(step, posNum(ind.period2, 20) / 100);
-    const sar = parabolicSar(bars, step, maxAf);
+    const sar = getChartIndicatorData("parabolicSar", ind, indicatorPre, () => parabolicSar(bars, step, maxAf));
     const line = chart.addSeries(LineSeries, {
       color: "#ef5350",
       lineWidth: 1,
@@ -160,7 +185,7 @@ export function attachOverlayIndicator(
   }
 
   if (/pivot/i.test(name)) {
-    const piv = pivotPointsClassic(bars);
+    const piv = getChartIndicatorData("pivotPointsClassic", ind, indicatorPre, () => pivotPointsClassic(bars));
     for (const [data, color] of [
       [piv.pp, "#f0b90b"],
       [piv.r1, "#ef5350"],
@@ -183,7 +208,7 @@ export function attachOverlayIndicator(
   }
 
   if (/supertrend/i.test(name)) {
-    const st = supertrend(bars, posInt(ind.period, 10), posNum(ind.stdDev, 3));
+    const st = getChartIndicatorData("supertrend", ind, indicatorPre, () => supertrend(bars, posInt(ind.period, 10), posNum(ind.stdDev, 3)));
     const line = chart.addSeries(LineSeries, {
       color: "#26a69a",
       lineWidth: 2,
@@ -205,6 +230,7 @@ export function attachMovingAverageOverlay(
   bars: Bar[],
   ind: ActiveIndicator,
   extras: ExtraSeries[],
+  indicatorPre?: IndicatorPrecompute,
 ): boolean {
   const name = ind.name;
   if (!(/moving average|sma|ema|wma|hull|vwma|\bma\b|lsma/i.test(name) || /\d+/.test(name))) {
@@ -219,7 +245,9 @@ export function attachMovingAverageOverlay(
     crosshairMarkerVisible: false,
     title: name,
   });
-  const data = /sma/i.test(name) ? sma(bars, period) : ema(bars, period);
+  const data = /sma/i.test(name)
+    ? getChartIndicatorData("sma", ind, indicatorPre, () => sma(bars, period))
+    : getChartIndicatorData("ema", ind, indicatorPre, () => ema(bars, period));
   line.setData(sanitizeSeriesPoints(data));
   extras.push(line);
   return true;

@@ -94,6 +94,7 @@ export function mirrorToolToKind(tool, textAnnotationIds) {
   if (tool === "measure") return "measure";
   if (tool === "fixedRangeVp") return "vpFixed";
   if (tool === "anchoredVp") return "vpAnchored";
+  if (tool === "anchoredVwap") return "anchoredVwap";
   if (tool === "fixedRangeVp") return "vpFixed";
   if (tool === "anchoredVp") return "vpAnchored";
   if (tool === "longPosition") return "long";

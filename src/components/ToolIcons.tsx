@@ -286,6 +286,13 @@ export function ToolIcon({ id, size = 18 }: { id: string; size?: number }) {
           <path d="M4 16c4-10 6 2 10-4s4 0 6-4" {...stroke} />
         </Svg>
       );
+    case "anchoredVwap":
+      return (
+        <Svg size={size}>
+          <circle cx="5" cy="17" r="2" {...stroke} />
+          <path d="M7 16c4-8 7-2 13-9" {...stroke} />
+        </Svg>
+      );
     case "forecast":
     case "barsPattern":
     case "ghostFeed":

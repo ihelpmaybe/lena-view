@@ -15,6 +15,4 @@
 - [x] Alerts panel lists real items (replace placeholder copy)
 - [x] No cloud push — documented in alert details / panel
 - [x] Alert sound picker (bundled WAV or local audio file) — Chart settings
-- [x] Drawing-break alert evaluator stub — `drawingBreakAlert.ts` (honest no-op until geometry)
-- [x] Alert sound picker (bundled or local file) — Settings modal
-- [x] Drawing break evaluator stub — `drawing_break` rule always false (`docs/alerts-local.md`)
+- [x] Drawing-break alert evaluator — `drawingBreakAlert.ts` (crossings of lines and exits from shapes)

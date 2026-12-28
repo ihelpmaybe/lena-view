@@ -1,5 +1,6 @@
 import type { AlertRule } from "./alertRules.ts";
 import { fmtPrice } from "./format.ts";
+import { sanitizePriceCrossGroup } from "./priceCrossConditions.ts";
 
 export type AlertStatus = "armed" | "watching" | "inactive" | "triggered";
 
@@ -63,7 +64,7 @@ export function defaultDeskAlerts(): DeskAlert[] {
       status: "inactive",
       enabled: false,
       line: "Break outside channel rails",
-      details: "Stub evaluator — armed in UI; geometry break detection not wired yet.",
+      details: "Triggers when the closing price crosses a visible drawing or exits a channel.",
       rule: { type: "drawing_break" },
     },
   ];
@@ -75,6 +76,7 @@ const VALID_STATUSES = new Set<AlertStatus>(["armed", "watching", "inactive", "t
 function sanitizeAlertRule(raw: unknown): AlertRule | undefined {
   if (!raw || typeof raw !== "object" || Array.isArray(raw)) return undefined;
   const r = raw as Record<string, unknown>;
+  if (r.type === "price_cross_group") return sanitizePriceCrossGroup(r);
   if (r.type === "price_cross_above" || r.type === "price_cross_below") {
     if (typeof r.level !== "number" || !Number.isFinite(r.level)) return undefined;
     return { type: r.type, level: r.level };
@@ -164,9 +166,7 @@ export function saveDeskAlerts(alerts: DeskAlert[]): void {
 }
 
 export function alertsForSymbol(alerts: DeskAlert[], symbol: string): DeskAlert[] {
-  const mine = alerts.filter((a) => a.symbol === symbol);
-  if (mine.length) return mine;
-  return alerts.filter((a) => a.symbol === "BTCUSD");
+  return alerts.filter((a) => a.symbol === symbol);
 }
 
 export function statusLabel(status: AlertStatus): string {

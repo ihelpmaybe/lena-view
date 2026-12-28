@@ -2,6 +2,7 @@ import type { Bar } from "../data/ohlc";
 import { bollinger } from "./indicatorsCore.ts";
 import { ichimoku } from "./indicatorsTrend.ts";
 import { macd, rsi } from "./indicatorsOscCore.ts";
+import type { CalculatedIndicatorEntry, ChartIndicatorJob } from "./indicatorCalculations.ts";
 import type {
   IndicatorWorkerRequest,
   IndicatorWorkerResponse,
@@ -90,6 +91,30 @@ function postToWorker(req: IndicatorWorkerRequest): Promise<IndicatorWorkerRespo
 
 export function indicatorWorkerUsesMainThreadOnly(): boolean {
   return workerFailed || typeof Worker === "undefined";
+}
+
+/**
+ * Calculate several indicators in one worker message.
+ * Null entries tell the chart builder to calculate that indicator synchronously.
+ */
+export async function computeChartIndicatorsAsync(
+  bars: Bar[],
+  jobs: ChartIndicatorJob[],
+): Promise<(CalculatedIndicatorEntry | null)[]> {
+  if (!jobs.length || indicatorWorkerUsesMainThreadOnly()) return jobs.map(() => null);
+  const id = nextId++;
+  try {
+    const res = await postToWorker({ id, kind: "batch", bars, jobs });
+    if (res.ok && res.kind === "batch" && Array.isArray(res.data)) {
+      return jobs.map((job, i) => {
+        const entry = res.data[i];
+        return entry && entry.kind === job.kind ? entry : null;
+      });
+    }
+  } catch {
+    /* synchronous fallback in chart builder */
+  }
+  return jobs.map(() => null);
 }
 
 export async function computeRsiAsync(

@@ -88,7 +88,7 @@ export function RightSidebar({ desk }: Props) {
       <div className="right-body">
         {desk.rightTab === "watchlist" && <WatchlistPanel desk={desk} />}
         {desk.rightTab === "details" && <DetailsPanel desk={desk} />}
-        {desk.rightTab === "news" && <NewsPanel />}
+        {desk.rightTab === "news" && <NewsPanel symbol={desk.symbol.symbol} />}
         {desk.rightTab === "calendar" && <CalendarPanel />}
         {desk.rightTab === "alerts" && (
           <AlertsPanel
@@ -96,10 +96,31 @@ export function RightSidebar({ desk }: Props) {
             alerts={desk.alerts}
             alertLog={desk.alertLog}
             onClearLog={desk.wipeAlertLog}
+            symbols={desk.watchlist.map((w) => w.symbol)}
+            currentPrice={desk.ohlc.c || desk.symbol.last}
+            onToggleAlert={desk.toggleAlertEnabled}
+            onRemoveAlert={desk.removeAlert}
+            onSaveAlert={(alert) =>
+              desk.setAlerts((prev) =>
+                prev.some((a) => a.id === alert.id)
+                  ? prev.map((a) => (a.id === alert.id ? alert : a))
+                  : [alert, ...prev],
+              )
+            }
           />
         )}
         {desk.rightTab === "hotlist" && <HotlistPanel desk={desk} />}
-        {desk.rightTab === "ideas" && <IdeasPanel />}
+        {desk.rightTab === "ideas" && (
+          <IdeasPanel
+            symbol={desk.symbol.symbol}
+            interval={desk.interval}
+            availableSymbols={desk.watchlist.map((w) => w.symbol)}
+            onOpenSymbol={(symbol) => {
+              const item = desk.watchlist.find((w) => w.symbol === symbol);
+              if (item) desk.setSymbol(item);
+            }}
+          />
+        )}
         {desk.rightTab === "objecttree" && <ObjectTreePanel desk={desk} />}
       </div>
     </aside>

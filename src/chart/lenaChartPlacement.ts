@@ -18,7 +18,8 @@ import {
   type PlacementUiCallbacks,
 } from "./lenaChartDrawingHandlers";
 import type { DragDrawingState, PendingDrawing } from "./lenaChartTypes";
-import { newDrawingId, type ChartPoint, type Drawing, type LenaChartProps } from "./types";
+import { newDrawingId, type ChartPoint, type Drawing, type LenaChartProps, type ScreenPoint } from "./types";
+import { cleanPolylinePoints, polylineClickAction, polylineHint } from "../lib/polylineFinish";
 
 /** Apply live drag offset to a drawing during crosshair move. */
 export function applyDrawingDragMove(
@@ -28,7 +29,8 @@ export function applyDrawingDragMove(
   p: LenaChartProps,
 ): void {
   if (!param.point || param.time == null || p.lockDrawings) return;
-  if (p.drawings.find((x) => x.id === drag.id)?.locked) return;
+  const current = p.drawings.find((x) => x.id === drag.id);
+  if (current?.locked || current?.kind === "tweet" || drag.origin.kind === "tweet") return;
   const curPt = pointFromClick(series, param.point, param.time);
   if (!curPt || !p.onReplaceDrawings) return;
   const dTime = (curPt.time as number) - (drag.anchorChart.time as number);
@@ -101,23 +103,31 @@ export function stepPolylinePlacement(
   pend: PendingDrawing | null,
   pt: ChartPoint,
   ui: PlacementUiCallbacks,
+  project?: (point: ChartPoint) => ScreenPoint | null,
 ): void {
+  const name = kind === "path" ? "path" : "polyline";
   if (!pend || pend.kind !== kind) {
     ui.setPending({ kind, points: [pt] });
-    ui.setHint(
-      kind === "path"
-        ? "Click second point"
-        : "Click next point · Enter or double-click to finish",
-    );
+    ui.setHint(polylineHint(name, 1));
     return;
   }
-  const nextPts = [...pend.points, pt];
-  if (kind === "path" && pend.points.length === 1) {
-    commitVertexDrawing(p, kind, nextPts, ui);
+  const points = cleanPolylinePoints(pend.points);
+  const action = polylineClickAction(name, points, pt, project);
+  if (action === "ignore") {
+    ui.setHint(polylineHint(name, points.length));
     return;
   }
+  if (action === "finish") {
+    commitVertexDrawing(p, kind, points, ui);
+    return;
+  }
+  if (action === "close") {
+    commitVertexDrawing(p, kind, [...points, { ...points[0]! }], ui);
+    return;
+  }
+  const nextPts = [...points, pt];
   ui.setPending({ kind, points: nextPts });
-  ui.setHint(`${nextPts.length} points · Enter or double-click to finish`);
+  ui.setHint(polylineHint(name, nextPts.length));
 }
 
 /** Step three-click drawing placement state machine (parallel, fibChannel, pitchfork, fibExt, etc.). */
@@ -131,7 +141,9 @@ export function stepThreeClickPlacement(
   if (!pend || pend.kind !== kind) {
     ui.setPending({ kind, points: [pt] });
     ui.setHint(
-      kind === "parallel" || kind === "fibChannel"
+      kind === "projection"
+        ? "Projection: click reference move end (2/3)"
+        : kind === "parallel" || kind === "fibChannel"
         ? "Click channel end (2nd point)"
         : kind === "pitchfork" || kind === "pitchfan"
           ? "Click baseline end (2nd point)"
@@ -142,8 +154,10 @@ export function stepThreeClickPlacement(
   if (pend.points.length === 1) {
     ui.setPending({ kind, points: [pend.points[0], pt] });
     ui.setHint(
-      kind === "parallel" || kind === "fibChannel"
-        ? "Click channel width (3rd point)"
+      kind === "projection"
+        ? "Projection: click where the projected move starts (3/3)"
+        : kind === "parallel" || kind === "fibChannel"
+          ? "Click channel width (3rd point)"
         : kind === "pitchfork"
           ? "Click median anchor (3rd point)"
           : kind === "pitchfan"
@@ -172,7 +186,7 @@ export function stepTwoClickPlacement(
         ? "Click callout label position (2nd point)"
         : kind === "arrow"
           ? "Click arrow head (2nd point)"
-          : kind === "fibCircles"
+          : kind === "fibCircles" || kind === "circle"
             ? "Click on circumference (2nd point)"
             : kind === "fibSpeedArcs"
               ? "Click arc radius end (2nd point)"

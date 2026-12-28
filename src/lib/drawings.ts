@@ -9,6 +9,8 @@ import {
   type ScreenPoint,
 } from "../chart/types.ts";
 import { parsePatternDrawingText } from "./patternTools.ts";
+import { circleGeometry, trianglePatternGeometry } from "./dedicatedShapes.ts";
+import { forecastCone, forecastVariant } from "./forecastGeometry.ts";
 import {
   annotationObjectTreeLabel,
   parseAnnotationText,
@@ -189,6 +191,65 @@ export function hitTestDrawing(
   const p = { x, y };
   const thresh = HIT_PX * HIT_PX;
 
+  const forecast = forecastVariant(kind, text);
+  if (forecast === "forecast") {
+    const cone = forecastCone(a, b);
+    return (
+      distSqToSegment(p, a, b) <= thresh ||
+      (cone.length === 3 && pointInTri(p, cone[0]!, cone[1]!, cone[2]!))
+    );
+  }
+  if (forecast === "projection") {
+    const v = screenVerts && screenVerts.length >= 2 ? screenVerts : [a, b];
+    if (distSqToSegment(p, v[0]!, v[1]!) <= thresh) return true;
+    if (v.length >= 6) {
+      if (distSqToSegment(p, v[1]!, v[2]!) <= thresh) return true;
+      if (distSqToSegment(p, v[2]!, v[4]!) <= thresh) return true;
+      for (let i = 3; i < v.length; i++) {
+        const q = v[i]!;
+        if (distSqToSegment(p, { x: q.x - 12, y: q.y }, { x: q.x + 32, y: q.y }) <= thresh) {
+          return true;
+        }
+      }
+    }
+    return false;
+  }
+  if (kind === "barsPattern" || forecast === "ghostFeed") {
+    if (!screenVerts) return distSqToSegment(p, a, b) <= thresh;
+    for (let i = 0; i + 1 < screenVerts.length; i += 2) {
+      if (distSqToSegment(p, screenVerts[i]!, screenVerts[i + 1]!) <= thresh) return true;
+    }
+    return false;
+  }
+  if (kind === "circle") {
+    const c = circleGeometry(a, b);
+    return Math.hypot(x - c.cx, y - c.cy) <= c.r + HIT_PX;
+  }
+  if (kind === "trianglePattern") {
+    const v = screenVerts && screenVerts.length >= 2 ? screenVerts : [a, b];
+    const g = trianglePatternGeometry(v);
+    if (hitTestSegments(p, g.boundaries, thresh)) return true;
+    for (let i = 0; i + 1 < v.length; i++) {
+      if (distSqToSegment(p, v[i]!, v[i + 1]!) <= thresh) return true;
+    }
+    const poly = g.polygon;
+    for (let i = 1; i + 1 < poly.length; i++) {
+      if (pointInTri(p, poly[0]!, poly[i]!, poly[i + 1]!)) return true;
+    }
+    return false;
+  }
+  if (kind === "gannSquareFixed") {
+    return (
+      x >= Math.min(a.x, b.x) - HIT_PX &&
+      x <= Math.max(a.x, b.x) + HIT_PX &&
+      y >= Math.min(a.y, b.y) - HIT_PX &&
+      y <= Math.max(a.y, b.y) + HIT_PX
+    );
+  }
+  if (kind === "arrow" && (text === "left" || text === "right")) {
+    const dx = text === "left" ? x - a.x : a.x - x;
+    return dx >= -HIT_PX && dx <= 24 + HIT_PX && Math.abs(y - a.y) <= 9 + HIT_PX;
+  }
   if (kind === "arrow" && text && ARROW_MARKER_TEXT.has(text)) {
     const ex = p.x - a.x;
     const ey = p.y - a.y;
@@ -209,6 +270,12 @@ export function hitTestDrawing(
     return Math.abs(y - a.y) <= HIT_PX && x >= Math.min(a.x, b.x) - HIT_PX && x <= Math.max(a.x, b.x) + HIT_PX;
   }
   if (kind === "horzRay") return Math.abs(y - a.y) <= HIT_PX && x >= a.x - HIT_PX;
+  if (kind === "anchoredVwap") {
+    const v = screenVerts?.length ? screenVerts : [a];
+    const first = v[0]!;
+    if ((x - first.x) ** 2 + (y - first.y) ** 2 <= Math.max(thresh, 64)) return true;
+    return hitTestPolylinePath(p, v, thresh);
+  }
   if (kind === "vert" || kind === "tweet" || kind === "vpAnchored") return Math.abs(x - a.x) <= HIT_PX;
   if (kind === "crossLine") return Math.abs(x - a.x) <= HIT_PX || Math.abs(y - a.y) <= HIT_PX;
   if (kind === "ray") return distSqToSegment(p, a, segmentAt(a, b, false)[1]) <= thresh;
@@ -323,6 +390,10 @@ export function hitTestDrawing(
 }
 
 export function drawingLabel(kind: DrawingKind, text?: string): string {
+  const forecast = forecastVariant(kind, text);
+  if (forecast === "forecast") return "Forecast";
+  if (forecast === "projection") return "Projection";
+  if (forecast === "ghostFeed") return "Ghost Feed";
   const pattern = parsePatternDrawingText(text);
   if (pattern) return pattern.name;
   const chVar = parseChannelVariant(text);
@@ -335,6 +406,8 @@ export function drawingLabel(kind: DrawingKind, text?: string): string {
     return text === "Forecast" || text?.startsWith("Forecast@") ? "Forecast" : "Long Position";
   }
   if (kind === "text") return annotationObjectTreeLabel(text);
+  if (kind === "arrow" && text === "left") return "Arrow Mark Left";
+  if (kind === "arrow" && text === "right") return "Arrow Mark Right";
   return Object.prototype.hasOwnProperty.call(DRAWING_KIND_LABELS, kind)
     ? DRAWING_KIND_LABELS[kind]!
     : kind;
@@ -362,6 +435,7 @@ const DRAWING_KIND_LABELS: Partial<Record<DrawingKind, string>> = {
   sector: "Sector",
   vpFixed: "Fixed Range VP",
   vpAnchored: "Anchored VP",
+  anchoredVwap: "Anchored VWAP",
   short: "Short Position",
   pitchfork: "Andrews Pitchfork",
   pitchfan: "Pitchfan",
@@ -374,10 +448,14 @@ const DRAWING_KIND_LABELS: Partial<Record<DrawingKind, string>> = {
   arc: "Arc",
   doubleCurve: "Double Curve",
   ellipse: "Ellipse",
+  circle: "Circle",
   triangle: "Triangle",
+  trianglePattern: "Triangle Pattern",
+  gannSquareFixed: "Gann Square Fixed",
   trend: "Trend Line",
   polyline: "Polyline",
   path: "Path",
+  barsPattern: "Bars Pattern",
   callout: "Callout",
   arrow: "Arrow",
   measure: "Date / Price Range",

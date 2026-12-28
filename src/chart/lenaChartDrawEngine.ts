@@ -4,6 +4,12 @@ import type { DrawToolId } from "../data/tools";
 import type { ContextMenuItem } from "./ContextMenu";
 import { chartPointForPlacement, chartToScreen } from "./coords";
 import {
+  captureBarsPattern,
+  futureChartPoint,
+  revealFutureDrawing,
+  logicalToChartTime,
+} from "../lib/ghostCandles";
+import {
   clickWasDrag,
   horzSecondAnchor,
   isArrowOneClickTool,
@@ -34,6 +40,9 @@ import {
 } from "./lenaChartTypes";
 import type { MainSeries } from "./rebuildSeries";
 import { toolToKind } from "./toolToKind";
+import { vwapAnchorIndex } from "../lib/anchoredVwapDrawing";
+import { projectionChartPoints } from "../lib/forecastGeometry";
+import { fixedGannInitialCorner } from "../lib/dedicatedShapes";
 import type { ChartPoint, Drawing, LenaChartProps, ScreenPoint } from "./types";
 
 /**
@@ -44,6 +53,7 @@ export {
   beginMoveDrawingOnChart,
   buildDraftScreenPreview,
   commitVertexDrawing,
+  finishBarsPatternAfterLatest,
   createPointerStrokeHandlers,
   handleSpecialMultiClickTool,
   projectDrawingToScreen,
@@ -70,7 +80,7 @@ export {
   isThreeClickDrawKind,
   vertSecondAnchor,
 } from "../lib/drawings";
-export { chartPointForPlacement, toolToKind };
+export { chartPointForPlacement, chartToScreen, toolToKind };
 export { decimateDrawingsForViewport } from "./overlayDecimate";
 
 const PATTERN_HINTS: Record<string, string> = {
@@ -91,7 +101,9 @@ const PATTERN_HINTS: Record<string, string> = {
 const TEXT_ANNOTATION_TOOLS = new Set([
   "text", "note", "anchoredText", "priceNote", "signpost", "emoji", "sticker", "icon",
 ]);
-const ARROW_ONE_CLICK_TOOLS = new Set(["arrowMarker", "arrowMarkUp", "arrowMarkDown", "flag"]);
+const ARROW_ONE_CLICK_TOOLS = new Set([
+  "arrowMarker", "arrowMarkUp", "arrowMarkDown", "arrowMarkLeft", "arrowMarkRight", "flag",
+]);
 const ONE_CLICK_LINE_TOOLS = new Set(["horz", "horzRay", "vert", "crossLine"]);
 const FREEHAND_TOOLS = new Set(["highlighter", "brush"]);
 const PICK_TOOLS = new Set(["cursor", "cross", "dot"]);
@@ -116,10 +128,17 @@ export function initialToolHint(
     if (CHANNEL_TOOLS.has(tool)) return "Click channel start (1st point)";
     if (PITCHFORK_TOOLS.has(tool)) return "Click baseline start (1st point)";
     if (tool === "fibSpeedArcs") return "Click arc center (1st point)";
-    if (tool === "fibCircles") return "Click circle center (1st point)";
-    if (tool === "path") return "Click first point";
+    if (tool === "fibCircles" || tool === "circle") return "Click circle center (1st point)";
+    if (tool === "trianglePattern") return "Triangle Pattern: click alternating swing point 1/4";
+    if (tool === "gannSquareFixed") return "Gann Square Fixed: click origin (1st point)";
+    if (tool === "barsPattern") return "Bars Pattern: click the first source bar (1/3)";
+    if (tool === "forecast") return "Forecast: click source (1st point)";
+    if (tool === "projection") return "Projection: click reference move start (1/3)";
+    if (tool === "ghostFeed") return "Ghost Feed: click start of synthetic candles (1st point)";
+    if (tool === "path") return "Path: click first point · double-click or Enter to finish";
     if (FREEHAND_TOOLS.has(tool)) return "Drag to highlight · release to finish";
     if (tool === "anchoredVp") return "Click anchor bar for volume profile";
+    if (tool === "anchoredVwap") return "Click anchor bar for Anchored VWAP";
     if (tool === "fixedRangeVp") return "Click range start (1st point)";
     if (tool === "sineLine" || tool === "fibSpiral" || tool === "fibWedge" || tool === "sector") {
       return "Click first point";
@@ -127,7 +146,7 @@ export function initialToolHint(
     if (Object.prototype.hasOwnProperty.call(PATTERN_HINTS, tool)) {
       return PATTERN_HINTS[tool]!;
     }
-    if (tool === "polyline") return "Click first point · Enter to finish";
+    if (tool === "polyline") return "Polyline: click first point · double-click or Enter to finish";
     if (tool.startsWith("arrow")) {
       return "Click tail (1st point) · second click sets arrow head";
     }
@@ -206,7 +225,16 @@ export function reprojectDraftScreen(
     a: screens[0],
     b: bScreen,
     vertices: prev.vertices ? [...screens, bScreen] : undefined,
+    chartVertices: prev.chartVertices ? [...pend.points, prev.chartB] : undefined,
   };
+}
+
+function allowsFuturePlacement(tool: DrawToolId, pend: PendingDrawing | null): boolean {
+  if (tool === "forecast" || tool === "projection" || tool === "ghostFeed") return true;
+  if (tool === "barsPattern") {
+    return pend?.kind === "barsPattern" && pend.points.length >= 2;
+  }
+  return false;
 }
 
 export function handleDrawingCrosshairMove(
@@ -218,19 +246,42 @@ export function handleDrawingCrosshairMove(
   setDraftScreen: (next: DraftScreenState | null) => void,
 ): void {
   const props = refs.propsRef.current;
-  if (refs.dragRef.current) applyDrawingDragMove(refs.dragRef.current, series, param, props);
+  if (refs.dragRef.current) {
+    let moveParam = param;
+    if (param.time == null && param.point) {
+      const dragged = props.drawings.find((d) => d.id === refs.dragRef.current?.id);
+      if (
+        dragged &&
+        (dragged.kind === "barsPattern" ||
+          dragged.kind === "forecast" ||
+          dragged.kind === "projection" ||
+          dragged.kind === "ghostFeed")
+      ) {
+        const future = futureChartPoint(chart, series, param.point, refs.displayBarsRef.current);
+        if (future) moveParam = { ...param, time: future.time };
+      }
+    }
+    applyDrawingDragMove(refs.dragRef.current, series, moveParam, props);
+  }
   const pend = refs.pendingRef.current;
   if (
     pend &&
     !isOneClickDrawKind(pend.kind) &&
     !isTextAnnotationTool(props.tool) &&
-    param.point &&
-    param.time != null
+    param.point
   ) {
     const point = param.point;
-    const time = param.time;
+    const future = allowsFuturePlacement(props.tool, pend)
+      ? futureChartPoint(chart, series, point, refs.displayBarsRef.current)
+      : null;
+    const time = future?.time ?? param.time;
+    if (time == null) return;
     scheduleDraft(() => {
       if (refs.mainRef.current !== series) return;
+      if (
+        (pend.kind === "path" || pend.kind === "polyline") &&
+        refs.pendingRef.current !== pend
+      ) return;
       const preview = buildDraftScreenPreview(
         chart,
         series,
@@ -239,6 +290,7 @@ export function handleDrawingCrosshairMove(
         pend,
         point,
         time,
+        future ?? undefined,
       );
       if (preview) setDraftScreen(preview);
     });
@@ -266,7 +318,18 @@ export function prepareChartClick(
     return null;
   }
   if (PASS_TOOLS.has(tool) || curP.lockDrawings || isFreehandDrawTool(tool)) return null;
-  if (clickWasDrag(pressAt, evPos)) { ui.setPending(null); ui.setDraftScreen(null); return null; }
+  if (clickWasDrag(pressAt, evPos)) {
+    // Keep an unfinished multi-point path or polyline when the pointer slips.
+    if ((tool === "path" || tool === "polyline") && refs.pendingRef.current) return null;
+    ui.setPending(null);
+    ui.setDraftScreen(null);
+    return null;
+  }
+  const pending = refs.pendingRef.current;
+  if (allowsFuturePlacement(tool, pending)) {
+    const future = futureChartPoint(chart, series, ptPx, disp);
+    if (future) return { curP, disp, pt: future, kind: toolToKind(tool) };
+  }
   const clickTime = param.time ?? chart.timeScale().coordinateToTime(ptPx.x) ?? null;
   if (clickTime == null) return null;
   const pt = chartPointForPlacement(chart, series, ptPx, clickTime, curP.magnet, disp, {
@@ -284,8 +347,25 @@ export function finishChartClick(
   placeKind: Drawing["kind"],
   pt: ChartPoint,
   ui: PlacementUiCallbacks,
-  flags: { oneClick: boolean; vertB?: ChartPoint; poly: boolean; threeClick: boolean },
+  flags: {
+    oneClick: boolean;
+    vertB?: ChartPoint;
+    poly: boolean;
+    threeClick: boolean;
+    project?: (point: ChartPoint) => ScreenPoint | null;
+  },
 ): void {
+  if (tool === "anchoredVwap") {
+    const index = vwapAnchorIndex(disp, Number(pt.time));
+    if (index < 0) {
+      ui.setHint("Click a displayed bar to anchor VWAP");
+      return;
+    }
+    const bar = disp[index]!;
+    const anchor = { time: bar.time, price: (bar.high + bar.low + bar.close) / 3 };
+    commitOneClickDrawing(curP, "anchoredVwap", anchor, { ...anchor }, ui);
+    return;
+  }
   if (tool === "anchoredVp") { commitOneClickDrawing(curP, "vpAnchored", pt, pt, ui); return; }
   if (flags.oneClick || isArrowOneClickTool(tool)) {
     const b =
@@ -296,9 +376,92 @@ export function finishChartClick(
     return;
   }
   if (handleSpecialMultiClickTool(curP, disp, pend, pt, ui)) return;
-  if (flags.poly) return stepPolylinePlacement(curP, kind, pend, pt, ui);
+  if (flags.poly) return stepPolylinePlacement(curP, kind, pend, pt, ui, flags.project);
   if (flags.threeClick) return stepThreeClickPlacement(curP, kind, pend, pt, ui);
   stepTwoClickPlacement(curP, kind, pend, pt, ui);
+}
+
+/** Make room to the right of the latest bar for forward-looking drawings. */
+export function withFutureViewport(
+  chart: IChartApi,
+  disp: Bar[],
+  props: LenaChartProps,
+  ui: PlacementUiCallbacks,
+  series?: MainSeries,
+): { props: LenaChartProps; ui: PlacementUiCallbacks } {
+  if (props.tool === "gannSquareFixed" && series) {
+    return {
+      props: {
+        ...props,
+        onAddDrawing: (drawing) => {
+          if (drawing.kind !== "gannSquareFixed") {
+            props.onAddDrawing?.(drawing);
+            return;
+          }
+          const a = chartToScreen(chart, series, drawing.a, disp);
+          const b = chartToScreen(chart, series, drawing.b, disp);
+          if (!a || !b) {
+            props.onAddDrawing?.(drawing);
+            return;
+          }
+          const corner = fixedGannInitialCorner(a, b);
+          const logical = chart.timeScale().coordinateToLogical(corner.x);
+          const price = series.coordinateToPrice(corner.y);
+          if (logical == null || price == null || !Number.isFinite(logical) || !Number.isFinite(price)) {
+            props.onAddDrawing?.(drawing);
+            return;
+          }
+          props.onAddDrawing?.({
+            ...drawing,
+            b: {
+              time: disp.length ? logicalToChartTime(disp, logical) : drawing.b.time,
+              price,
+            },
+          });
+        },
+      },
+      ui,
+    };
+  }
+  if (
+    props.tool !== "barsPattern" &&
+    props.tool !== "forecast" &&
+    props.tool !== "projection" &&
+    props.tool !== "ghostFeed"
+  ) {
+    return { props, ui };
+  }
+  return {
+    props: {
+      ...props,
+      onAddDrawing: (drawing) => {
+        props.onAddDrawing?.(drawing);
+        let end = drawing.b.time;
+        if (drawing.kind === "projection") {
+          for (const item of projectionChartPoints(drawing.points ?? [drawing.a, drawing.b], disp)) {
+            end = Math.max(end, item.point.time);
+          }
+        }
+        revealFutureDrawing(chart, disp, end);
+      },
+    },
+    ui: {
+      ...ui,
+      setPending(next) {
+        ui.setPending(next);
+        if (next?.kind === "barsPattern" && next.points.length === 2 && disp.length) {
+          const captured = captureBarsPattern(disp, next.points[0]!, next.points[1]!);
+          if (captured) {
+            revealFutureDrawing(
+              chart,
+              disp,
+              logicalToChartTime(disp, disp.length + captured.candles.length),
+            );
+          }
+        }
+      },
+    },
+  };
 }
 
 export function handleToolOrLockChange(

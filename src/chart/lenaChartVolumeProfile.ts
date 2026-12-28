@@ -6,6 +6,7 @@ import {
   fixedRangeVolumeProfileBins,
   menuVolumeProfileBins,
   utcDayKey,
+  visibleRangeVolumeProfileBins,
   type ProfileBin,
   type VolumeProfileMode,
 } from "../lib/volumeProfile";
@@ -59,8 +60,31 @@ export function computeMenuVolumeProfileBins(
   vpFromTime: number | undefined,
   vpToTime: number | undefined,
   vpAnchorTime: number | undefined,
+  symbol?: string,
 ): ProfileBin[] {
-  return menuVolumeProfileBins(mode, bars, vpFromTime, vpToTime, vpAnchorTime);
+  return menuVolumeProfileBins(mode, bars, vpFromTime, vpToTime, vpAnchorTime, 24, symbol);
+}
+
+export function computeVisibleVolumeProfileBins(chart: IChartApi | null, bars: Bar[]): ProfileBin[] {
+  if (!chart || !bars.length) return [];
+  try {
+    return visibleRangeVolumeProfileBins(bars, chart.timeScale().getVisibleLogicalRange(), 24);
+  } catch {
+    return [];
+  }
+}
+
+export function exportVisibleVolumeProfileBins(
+  symbol: string,
+  chart: IChartApi | null,
+  bars: Bar[],
+): void {
+  const bins = computeVisibleVolumeProfileBins(chart, bars);
+  const last = bars[bars.length - 1];
+  downloadProfileBinsJson(bins, {
+    symbol,
+    sessionUtcDay: utcDayKey(last ? (last.time as number) : Math.floor(Date.now() / 1000)),
+  });
 }
 
 export function computeDrawingProfileBins(drawing: Drawing, bars: Bar[]): ProfileBin[] {
@@ -86,7 +110,7 @@ export function exportMenuVolumeProfileBins(
   vpToTime: number | undefined,
   vpAnchorTime: number | undefined,
 ): void {
-  const bins = menuVolumeProfileBins(mode, bars, vpFromTime, vpToTime, vpAnchorTime);
+  const bins = menuVolumeProfileBins(mode, bars, vpFromTime, vpToTime, vpAnchorTime, 24, symbol);
   const last = bars[bars.length - 1];
   const sessionUtcDay = last
     ? utcDayKey(last.time as number)

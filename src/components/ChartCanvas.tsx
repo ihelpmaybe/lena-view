@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { LenaChart } from "../chart";
 import type { WatchItem } from "../data/markets";
 import { DEFAULT_REPLAY } from "../hooks/deskTypes";
@@ -7,7 +7,8 @@ import { useCompareBars } from "../hooks/useCompareBars";
 import { useReplayDisplayBars } from "../hooks/useReplayDisplayBars";
 import { useReplayPlayback } from "../hooks/useReplayPlayback";
 import { useAlertEvaluation } from "../hooks/useAlertEvaluation";
-import { useSymbolBars } from "../hooks/useSeriesBars";
+import { useSymbolBarsState } from "../hooks/useSeriesBars";
+import { useTweetChartBars } from "../hooks/useTweetChartBars";
 import type { Drawing } from "../chart/types";
 import type { DeskPaneId } from "../lib/deskCrosshairLink";
 import { sessionColorTokens } from "../lib/sessionColors";
@@ -27,11 +28,31 @@ const INACTIVE_REPLAY = { ...DEFAULT_REPLAY, enabled: false, playing: false };
 const NOOP = () => {};
 const NOOP_REPLACE = (_: Drawing[]) => {};
 
+function IndicatorLoadError() {
+  const [error, setError] = useState<string | null>(null);
+  useEffect(() => {
+    const onError = (event: Event) => {
+      setError(String((event as CustomEvent<string>).detail || "Unknown error"));
+    };
+    window.addEventListener("lena-indicator-error", onError);
+    return () => window.removeEventListener("lena-indicator-error", onError);
+  }, []);
+  if (!error) return null;
+  return (
+    <div className="chart-feed-error" role="alert">
+      <span>Could not load indicators: {error}</span>
+      <button type="button" className="hdr-btn" onClick={() => setError(null)}>Dismiss</button>
+    </div>
+  );
+}
+
 /** Desk adapter — builds series + wires LenaChart to desk state. */
 export function ChartCanvas({ desk, symbolOverride, paneId = "main", primary = true }: Props) {
   const isPrimary = primary && paneId === "main";
   const chartSymbol = symbolOverride ?? desk.symbol;
-  const fullBars = useSymbolBars(chartSymbol, desk.interval, desk.barFeed);
+  const { bars: sourceBars, error: feedError, retry: retryFeed } =
+    useSymbolBarsState(chartSymbol, desk.interval, desk.barFeed, desk.live && !desk.replay?.enabled);
+  const fullBars = useTweetChartBars(sourceBars, desk, isPrimary);
   const effectiveReplay = isPrimary ? desk.replay : INACTIVE_REPLAY;
   const bars = useReplayDisplayBars(fullBars, effectiveReplay);
   const compareBars = useCompareBars(desk, isPrimary ? bars.length : 0);
@@ -43,7 +64,8 @@ export function ChartCanvas({ desk, symbolOverride, paneId = "main", primary = t
     setReplayBarCount(fullBars.length);
     setReplay((r) => {
       if (fullBars.length === 0) {
-        return r.cursor === 0 && !r.playing ? r : { ...r, cursor: 0, playing: false };
+        // Preserve the restored replay position while the series is loading.
+        return r.playing ? { ...r, playing: false } : r;
       }
       if (r.cursor >= fullBars.length) {
         return { ...r, cursor: fullBars.length - 1 };
@@ -86,6 +108,7 @@ export function ChartCanvas({ desk, symbolOverride, paneId = "main", primary = t
     symbol: chartSymbol.symbol,
     bars,
     alerts: desk.alerts,
+    drawings: desk.drawings,
     setAlerts: desk.setAlerts,
     live: isPrimary
       ? desk.live || (desk.replay.enabled && desk.replay.hideFuture)
@@ -140,7 +163,20 @@ export function ChartCanvas({ desk, symbolOverride, paneId = "main", primary = t
       {isPrimary && Number.isFinite(priceHi) && Number.isFinite(priceLo) && priceHi > priceLo && (
         <PriceLineAlertDrag desk={desk} priceHigh={priceHi} priceLow={priceLo} />
       )}
+      {fullBars.length > sourceBars.length && (
+        <div className="tweet-demo-data-note" role="status">
+          Demo candles added for tweets outside the original data range
+        </div>
+      )}
+      {feedError && (
+        <div className="chart-feed-error" role="alert">
+          <span>Could not load price data for {chartSymbol.symbol}: {feedError}</span>
+          <button type="button" className="hdr-btn" onClick={retryFeed}>Retry</button>
+        </div>
+      )}
+      <IndicatorLoadError />
       <LenaChart
+        persistViewport={desk.csvLabel ? `${paneId}:csv:${desk.csvLabel}` : paneId}
         bars={bars}
         symbol={chartSymbol.symbol}
         paneId={paneId}

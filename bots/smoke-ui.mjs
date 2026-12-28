@@ -13,7 +13,10 @@ import {
 } from "./queue-lib.mjs";
 
 const BOT = "smokerUi";
-const BASE = process.env.LENA_URL || "http://127.0.0.1:5190/";
+import { ensureTestServer, launchTestBrowser } from "./browser-test-helpers.mjs";
+import { testTweetDrop } from "./tweet-drop-test.mjs";
+
+let BASE = process.env.LENA_URL || "http://127.0.0.1:5190/";
 
 async function report(q, ok, check, detail, severity = "high") {
   if (ok) markPass(q, BOT, check);
@@ -47,9 +50,8 @@ async function smokeHttp(q) {
 }
 
 async function smokePlaywright(q) {
-  let chromium;
   try {
-    ({ chromium } = await import("playwright"));
+    await import("playwright");
   } catch {
     await report(q, false, "playwright-import", "playwright package missing", "med");
     return false;
@@ -57,7 +59,7 @@ async function smokePlaywright(q) {
 
   let browser;
   try {
-    browser = await chromium.launch({ headless: true });
+    browser = await launchTestBrowser();
   } catch (e) {
     console.warn(
       `smokerUi: Playwright Chromium not available (${String(e).slice(0, 120)}). ` +
@@ -147,12 +149,15 @@ async function smokePlaywright(q) {
     if ((await indBtn.count()) > 0) {
       await indBtn.click();
       await page.waitForTimeout(300);
-      const addTab = page.getByRole("button", { name: "Add", exact: true });
-      if ((await addTab.count()) > 0) await addTab.click();
-      await page.waitForTimeout(150);
-      const rsi = page.getByRole("button", { name: "RSI", exact: true });
+      const dialog = page.locator(".ind-modal");
+      await dialog.waitFor({ state: "visible", timeout: 10000 });
+      await dialog.getByRole("tab", { name: "Add", exact: true }).click();
+      await dialog.getByRole("textbox", { name: "Search indicators" }).fill("RSI");
+      const rsi = dialog.locator("button.menu-item").filter({
+        has: page.locator("span", { hasText: /^RSI$/ }),
+      }).first();
       if ((await rsi.count()) > 0) {
-        await rsi.click();
+        if ((await rsi.getAttribute("aria-pressed")) !== "true") await rsi.click();
         await page.waitForTimeout(500);
         const legend = await page.locator(".legend").textContent();
         await report(q, /RSI/i.test(legend || ""), "indicator-rsi", `legend=${legend}`);
@@ -162,6 +167,23 @@ async function smokePlaywright(q) {
       await page.keyboard.press("Escape");
     } else {
       await report(q, false, "indicators-button", "Indicators toolbar button missing");
+    }
+
+    const dropPage = await browser.newPage({ viewport: { width: 1440, height: 900 } });
+    try {
+      await dropPage.goto(BASE, { waitUntil: "domcontentloaded", timeout: 30000 });
+      await dropPage.waitForFunction(
+        () => document.querySelector(".legend")?.textContent.includes("BTCUSD"),
+        null,
+        { timeout: 15000 },
+      );
+      await dropPage.waitForTimeout(1000);
+      await testTweetDrop(dropPage);
+      await report(q, true, "tweet-drop", "independent tweet pinned to dropped timeline position");
+    } catch (e) {
+      await report(q, false, "tweet-drop", String(e).slice(0, 500));
+    } finally {
+      await dropPage.close();
     }
 
     await report(q, errors.length === 0, "page-errors", errors.slice(0, 3).join(" | ") || "none");
@@ -184,8 +206,19 @@ async function main() {
   };
   writeQueue(q);
 
-  await smokeHttp(q);
-  await smokePlaywright(q);
+  let server;
+  try {
+    server = await ensureTestServer(process.env.LENA_URL);
+    BASE = server.url;
+  } catch (e) {
+    await report(q, false, "desk-http", String(e));
+  }
+  try {
+    await smokeHttp(q);
+    await smokePlaywright(q);
+  } finally {
+    if (server) await server.close();
+  }
 
   // recount
   const openUi = q.items.filter((i) => i.bot === BOT && i.status === "open");

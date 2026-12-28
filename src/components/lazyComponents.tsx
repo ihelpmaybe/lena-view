@@ -217,10 +217,12 @@ export function HotlistPanel(
 const LazyIdeasPanel = lazy(() =>
   import("./panels/IdeasPanel").then((m) => ({ default: m.IdeasPanel })),
 );
-export function IdeasPanel() {
+export function IdeasPanel(
+  props: ComponentProps<typeof import("./panels/IdeasPanel").IdeasPanel>,
+) {
   return (
     <Suspense fallback={null}>
-      <LazyIdeasPanel />
+      <LazyIdeasPanel {...props} />
     </Suspense>
   );
 }
@@ -228,10 +230,12 @@ export function IdeasPanel() {
 const LazyNewsPanel = lazy(() =>
   import("./panels/NewsPanel").then((m) => ({ default: m.NewsPanel })),
 );
-export function NewsPanel() {
+export function NewsPanel(
+  props: ComponentProps<typeof import("./panels/NewsPanel").NewsPanel>,
+) {
   return (
     <Suspense fallback={null}>
-      <LazyNewsPanel />
+      <LazyNewsPanel {...props} />
     </Suspense>
   );
 }
@@ -266,31 +270,9 @@ export function CsvImportDropZone(
   );
 }
 
-const LazyChartCanvas = lazy(() =>
-  import("./ChartCanvas").then((m) => ({ default: m.ChartCanvas })),
-);
-export function ChartCanvas(
-  props: ComponentProps<typeof import("./ChartCanvas").ChartCanvas>,
-) {
-  return (
-    <Suspense fallback={null}>
-      <LazyChartCanvas {...props} />
-    </Suspense>
-  );
-}
+export { ChartCanvas } from "./ChartCanvas";
 
-const LazyHeaderBar = lazy(() =>
-  import("./HeaderBar").then((m) => ({ default: m.HeaderBar })),
-);
-export function HeaderBar(
-  props: ComponentProps<typeof import("./HeaderBar").HeaderBar>,
-) {
-  return (
-    <Suspense fallback={null}>
-      <LazyHeaderBar {...props} />
-    </Suspense>
-  );
-}
+export { HeaderBar } from "./HeaderBar";
 
 const LazyIndicatorLegend = lazy(() =>
   import("./IndicatorLegend").then((m) => ({ default: m.IndicatorLegend })),
@@ -305,71 +287,12 @@ export function IndicatorLegend(
   );
 }
 
-const LazyLeftToolbar = lazy(() =>
-  import("./LeftToolbar").then((m) => ({ default: m.LeftToolbar })),
-);
-export function LeftToolbar(
-  props: ComponentProps<typeof import("./LeftToolbar").LeftToolbar>,
-) {
-  return (
-    <Suspense fallback={null}>
-      <LazyLeftToolbar {...props} />
-    </Suspense>
-  );
-}
+export { LeftToolbar } from "./LeftToolbar";
 
-const LazyRightSidebar = lazy(() =>
-  import("./RightSidebar").then((m) => ({ default: m.RightSidebar })),
-);
-export function RightSidebar(
-  props: ComponentProps<typeof import("./RightSidebar").RightSidebar>,
-) {
-  return (
-    <Suspense fallback={null}>
-      <LazyRightSidebar {...props} />
-    </Suspense>
-  );
-}
+export { RightSidebar } from "./RightSidebar";
 
-const LazyStatusBar = lazy(() =>
-  import("./StatusBar").then((m) => ({ default: m.StatusBar })),
-);
-export function StatusBar(
-  props: ComponentProps<typeof import("./StatusBar").StatusBar>,
-) {
-  return (
-    <Suspense fallback={null}>
-      <LazyStatusBar {...props} />
-    </Suspense>
-  );
-}
+export { StatusBar } from "./StatusBar";
 
-const LazyTopToolbar = lazy(() =>
-  import("./TopToolbar").then((m) => ({ default: m.TopToolbar })),
-);
-export function TopToolbar(
-  props: ComponentProps<typeof import("./TopToolbar").TopToolbar>,
-) {
-  return (
-    <Suspense fallback={null}>
-      <LazyTopToolbar {...props} />
-    </Suspense>
-  );
-}
+export { TopToolbar } from "./TopToolbar";
 
-const LazyWatchlistPanel = lazy(() =>
-  import("./panels/WatchlistPanel").then((m) => ({
-    default: m.WatchlistPanel,
-  })),
-);
-export function WatchlistPanel(
-  props: ComponentProps<
-    typeof import("./panels/WatchlistPanel").WatchlistPanel
-  >,
-) {
-  return (
-    <Suspense fallback={null}>
-      <LazyWatchlistPanel {...props} />
-    </Suspense>
-  );
-}
+export { WatchlistPanel } from "./panels/WatchlistPanel";

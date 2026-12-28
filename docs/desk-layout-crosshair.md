@@ -1,9 +1,13 @@
 # Desk layout & crosshair sync
 
-A dedicated **2×2 layout** is not implemented as a separate layout engine. Use **Dual pane (same interval)** in the top toolbar — two charts side by side, shared interval, independent symbols.
+The top toolbar's layout menu offers three layouts:
 
-When dual layout is active, crosshair position **syncs by bar time** between the primary pane and pane 2: moving the crosshair on either chart aligns the other chart to the same timestamp (price comes from each chart’s own series at that time).
+- **Single chart**: one chart.
+- **Dual pane**: two charts side by side.
+- **Quad**: four charts in a 2×2 grid.
 
-Toggle layout: toolbar **layout** menu → Single chart | Dual pane.
+Multi-chart layouts share the interval, and each pane can display an independent symbol.
 
-Implementation: `src/lib/deskCrosshairLink.ts` · `useDeskState` `linkedCrosshair` · `LenaChart` `setCrosshairPosition`.
+When dual or quad layout is active, the crosshair synchronizes by bar time across the charts. Each pane displays crosshair price and time labels.
+
+Implementation: `src/components/ChartStage.tsx` · `src/lib/deskCrosshairLink.ts` · `useDeskState` `linkedCrosshair` · `LenaChart` `setCrosshairPosition`.

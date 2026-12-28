@@ -1,3 +1,4 @@
+import { comparePercentLineData } from "./compareSeries.ts";
 import type { UTCTimestamp } from "./canvasChart";
 import type { Bar } from "../data/ohlc";
 import type { CompareLinePoint } from "./compareSeries";
@@ -38,6 +39,7 @@ export function sanitizeOhlcBars(bars: readonly Bar[]): Bar[] {
       low: normLow,
       close: c,
       volume: normVol,
+      ...(b.preserveTime ? { preserveTime: true } : {}),
     };
 
     if (t > lastTime) {
@@ -85,45 +87,7 @@ export function safeComparePercentLineData(
   mainBars: readonly Bar[],
   compareBars: readonly Bar[],
 ): CompareLinePoint[] {
-  if (!compareBars.length) return [];
-
-  const aligned =
-    mainBars.length > 0 && compareBars.length > mainBars.length
-      ? compareBars.slice(-mainBars.length)
-      : compareBars;
-  const timeOffset = mainBars.length > aligned.length ? mainBars.length - aligned.length : 0;
-
-  let base: number | null = null;
-  for (let i = 0; i < aligned.length; i++) {
-    const c = aligned[i]?.close;
-    if (typeof c === "number" && Number.isFinite(c) && c !== 0) {
-      base = c;
-      break;
-    }
-  }
-  if (base == null) return [];
-
-  const out: CompareLinePoint[] = [];
-  let lastTime = -Infinity;
-
-  for (let i = 0; i < aligned.length; i++) {
-    const b = aligned[i];
-    if (!b || !Number.isFinite(b.close)) continue;
-    const rawTime = mainBars[timeOffset + i]?.time ?? b.time;
-    const t = Number(rawTime);
-    if (!Number.isFinite(t)) continue;
-    const value = (b.close / base - 1) * 100;
-    if (!Number.isFinite(value)) continue;
-
-    if (t > lastTime) {
-      out.push({ time: t as UTCTimestamp, value });
-      lastTime = t;
-    } else if (t === lastTime && out.length > 0) {
-      out[out.length - 1] = { time: t as UTCTimestamp, value };
-    }
-  }
-
-  return out;
+  return comparePercentLineData(mainBars, compareBars);
 }
 
 /** Safe finite percentage change calculation that guards against zero/NaN baselines. */

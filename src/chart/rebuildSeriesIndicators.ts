@@ -26,10 +26,10 @@ export function buildIndicatorSeries(
   const nextScaleId = (prefix: string) => `${prefix}-${pane++}`;
   for (const ind of active) {
     if (/^volume$/i.test(ind.name)) continue;
-    if (attachOverlayIndicator(chart, bars, ind, extras)) continue;
+    if (attachOverlayIndicator(chart, bars, ind, extras, indicatorPre)) continue;
     if (attachOscillatorIndicator(chart, bars, ind, extras, nextScaleId, indicatorPre)) {
       continue;
     }
-    attachMovingAverageOverlay(chart, bars, ind, extras);
+    attachMovingAverageOverlay(chart, bars, ind, extras, indicatorPre);
   }
 }

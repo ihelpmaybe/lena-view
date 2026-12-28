@@ -1,13 +1,12 @@
 # Forecast · Projection · Ghost Feed
 
-Lena wires these catalog tools with **honest thin behavior** on existing drawing kinds — not a proprietary forecast engine or cloned feed replay.
+Local drawing tools rendered as SVG overlays on Lena's in-house canvas chart.
 
 | Catalog tool | Lena kind | Behavior |
 |--------------|-----------|----------|
-| **Forecast** | Long position box | Same two-click risk/reward box as Long Position; label `Forecast` on the box. |
-| **Projection** | Extended line | Two-click infinite line through anchors; label `Projection`. |
-| **Ghost Feed** | Extended line (ghost style) | Dashed, low-opacity extended segment — placeholder for TV “ghost bars”; no synthetic OHLC replay. |
+| **Forecast** | `forecast` | Two clicks define a source and target. Shows the target price, change, percentage, bar count, an uncertainty cone, and whether displayed bars reached the target. |
+| **Projection** | `projection` | Three clicks: a reference move and a new starting point. Projects the reference move at 0.618, 1, and 1.618 ratios. |
+| **Ghost Feed** | `ghostFeed` | Deterministic synthetic ghost candles between two points, based on recent displayed volatility. Clearly labeled as synthetic. |
+| **Bars Pattern** | `barsPattern` | Copies a selected range of displayed bars to a destination as translucent candles. |
 
-**Long / Short Position** remain the full wire tools for trade boxes.
-
-Implementation: `src/lib/forecastTools.ts` · `toolToKind` · `DrawingLayer` ghost stroke.
+Long / Short Position remain the trade risk/reward tools.

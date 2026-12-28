@@ -25,6 +25,8 @@ jobs:
           if [ -f node_modules/esbuild/install.js ]; then
             node node_modules/esbuild/install.js
           fi
+      - name: Check charting dependencies
+        run: node scripts/check-chart-dependencies.mjs
       - name: Typecheck and build
         run: |
           npm run typecheck

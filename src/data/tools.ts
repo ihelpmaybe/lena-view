@@ -36,7 +36,12 @@ export type DrawToolId =
   | "rect"
   | "rotatedRect"
   | "ellipse"
+  | "circle"
   | "triangle"
+  | "trianglePattern"
+  | "gannSquareFixed"
+  | "arrowMarkLeft"
+  | "arrowMarkRight"
   | "polyline"
   | "path"
   | "brush"
@@ -81,6 +86,7 @@ export type DrawToolId =
   | "measure"
   | "fixedRangeVp"
   | "anchoredVp"
+  | "anchoredVwap"
   | "zoom"
   | "tweetPin"
   | "magnetWeak"
@@ -158,6 +164,9 @@ export const DRAW_TOOLS: ToolDef[] = [
   { id: "rect", label: "Rectangle", tip: "Rectangle", group: "shapes", glyph: "▭" },
   { id: "rotatedRect", label: "Rotated Rectangle", tip: "Rotated Rectangle", group: "shapes", glyph: "▱" },
   { id: "ellipse", label: "Ellipse", tip: "Ellipse", group: "shapes", glyph: "◯" },
+  { id: "circle", label: "Circle", tip: "Circle from center and radius", group: "shapes", glyph: "○" },
+  { id: "trianglePattern", label: "Triangle Pattern", tip: "Triangle Pattern", group: "patterns", glyph: "◁" },
+  { id: "gannSquareFixed", label: "Gann Square Fixed", tip: "Gann Square fixed to price and time", group: "gann", glyph: "▣" },
   { id: "triangle", label: "Triangle", tip: "Triangle", group: "shapes", glyph: "△" },
   { id: "polyline", label: "Polyline", tip: "Polyline", group: "shapes", glyph: "↯" },
   { id: "path", label: "Path", tip: "Path", group: "shapes", glyph: "⟳" },
@@ -178,6 +187,8 @@ export const DRAW_TOOLS: ToolDef[] = [
   { id: "arrow", label: "Arrow", tip: "Arrow", group: "annotation", glyph: "→" },
   { id: "arrowMarkUp", label: "Arrow Mark Up", tip: "Arrow Mark Up", group: "annotation", glyph: "↑" },
   { id: "arrowMarkDown", label: "Arrow Mark Down", tip: "Arrow Mark Down", group: "annotation", glyph: "↓" },
+  { id: "arrowMarkLeft", label: "Arrow Mark Left", tip: "Arrow Mark Left", group: "annotation", glyph: "←" },
+  { id: "arrowMarkRight", label: "Arrow Mark Right", tip: "Arrow Mark Right", group: "annotation", glyph: "→" },
   { id: "flag", label: "Flag Mark", tip: "Flag Mark", group: "annotation", glyph: "🚩" },
   { id: "longPosition", label: "Long Position", tip: "Long Position", group: "patterns", glyph: "L" },
   { id: "shortPosition", label: "Short Position", tip: "Short Position", group: "patterns", glyph: "S" },
@@ -260,6 +271,7 @@ export const DRAW_TOOLS: ToolDef[] = [
     group: "measure",
     glyph: "VP⚓",
   },
+  { id: "anchoredVwap", label: "Anchored VWAP", tip: "Anchored VWAP — click anchor bar", group: "measure", glyph: "VWAP" },
   { id: "zoom", label: "Zoom", tip: "Zoom In · Shift+click Zoom Out", group: "measure", glyph: "🔎" },
   {
     id: "tweetPin",

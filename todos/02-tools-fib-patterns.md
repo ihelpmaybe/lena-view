@@ -18,7 +18,7 @@ Promote one stub → live per cycle. After live: set `status: "wire"` in `toolsC
 - [x] Fib Retracement (wired `fibRetrace`)
 - [x] Fib Extension — three-click `fibExt`
 - [x] Fib Channel
-- [x] Andrews Pitchfork (catalog + overlay; Schiff variants still map)
+- [x] Andrews Pitchfork, Schiff Pitchfork, Modified Schiff, and Inside Pitchfork (all wired in `toolsCatalog.ts`)
 - [x] Gann Box / Fan / Square (as separate leaves when catalog lists them)
 
 ## Patterns
@@ -46,7 +46,7 @@ Promote one stub → live per cycle. After live: set `status: "wire"` in `toolsC
 
 ## Shapes extras
 
-- [x] Brush — maps to Highlighter
+- [x] Brush — wired freehand tool; shares the `highlight` drawing geometry and is stored and labeled separately from Highlighter
 - [x] Highlighter
 
 ## Pitchfork (catalog)

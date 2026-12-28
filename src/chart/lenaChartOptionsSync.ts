@@ -1,10 +1,6 @@
 import { useEffect, useRef } from "react";
-import { CrosshairMode, PriceScaleMode, type ISeriesApi } from "./canvasChart";
-import { intervalToSeconds } from "../data/ohlc";
-import { prepareMainBars, usesClosePointUpdate } from "./chartStyleSeries";
-import { mapBarsForSessionBreaks } from "./sessionBreaks";
+import { CrosshairMode, PriceScaleMode } from "./canvasChart";
 import { applyComparePriceScale } from "./compareSeries";
-import { computeOhlcChangePct, sanitizeOhlcBars } from "./rebuildSeriesSanitize";
 import { loadScalePrefs, persistScalePrefs } from "./scalePrefs";
 import { localizationForTimezone } from "../lib/chartLocalization";
 import type { ChartTimezone } from "../lib/deskPrefs";
@@ -197,66 +193,4 @@ export function useChartOptionsSync({
     });
   }, [ready, props.chartTimeZone, refs]);
 
-  // Live tick
-  useEffect(() => {
-    if (!props.live || !ready) return;
-    const id = window.setInterval(() => {
-      const bars = refs.barsRef.current;
-      const main = refs.mainRef.current;
-      if (!bars.length || !main) return;
-      const prevLast = bars[bars.length - 1];
-      if (!prevLast || !Number.isFinite(prevLast.close)) return;
-
-      const last = { ...prevLast };
-      const wobble =
-        last.close * (0.0002 + Math.random() * 0.0007) * (Math.random() > 0.5 ? 1 : -1);
-      const nextClose = Math.max(1e-12, last.close + wobble);
-      if (!Number.isFinite(nextClose)) return;
-      last.close = nextClose;
-      last.open = Number.isFinite(last.open) ? last.open : last.close;
-      last.high = Number.isFinite(last.high)
-        ? Math.max(last.high, last.open, last.close)
-        : Math.max(last.open, last.close);
-      last.low = Number.isFinite(last.low)
-        ? Math.min(last.low, last.open, last.close)
-        : Math.min(last.open, last.close);
-      last.volume =
-        (Number.isFinite(last.volume) && last.volume >= 0 ? last.volume : 0) +
-        Math.floor(Math.random() * 50);
-      bars[bars.length - 1] = last;
-
-      const style = refs.propsRef.current.chartStyle;
-      const stepSec = intervalToSeconds(refs.propsRef.current.interval);
-      const mapped = mapBarsForSessionBreaks(sanitizeOhlcBars(bars), stepSec, sessionBreaks);
-      refs.displayBarsRef.current = mapped;
-      const display = sanitizeOhlcBars(prepareMainBars(mapped, style));
-      const show = display[display.length - 1];
-      if (!show) return;
-      try {
-        if (usesClosePointUpdate(style)) {
-          (main as ISeriesApi<"Line">).update({ time: show.time, value: show.close });
-        } else {
-          (main as ISeriesApi<"Candlestick">).update(show);
-        }
-        refs.volRef.current?.update({
-          time: show.time,
-          value: show.volume,
-          color: show.close >= show.open ? "rgba(8,153,129,0.5)" : "rgba(242,54,69,0.5)",
-        });
-      } catch {
-        /* ignore out-of-order tick during symbol transition */
-      }
-      const prev = display[display.length - 2] ?? show;
-      refs.propsRef.current.onOhlc?.({
-        o: show.open,
-        h: show.high,
-        l: show.low,
-        c: show.close,
-        v: show.volume,
-        chg: computeOhlcChangePct(show.close, prev.close),
-      });
-      bumpViewTick();
-    }, 900);
-    return () => clearInterval(id);
-  }, [props.live, ready, sessionBreaks, refs, bumpViewTick]);
 }

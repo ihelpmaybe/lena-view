@@ -1,6 +1,6 @@
 /**
- * Forecast / Projection / Ghost Feed — thin wire on existing long + extended kinds.
- * Full TV-style ghost bars stay out of scope; see docs/forecast-projection-ghost.md.
+ * Forecast / Projection / Ghost Feed — local drawing tools.
+ * See docs/forecast-projection-ghost.md.
  */
 import type { DrawingKind } from "../chart/types";
 
@@ -8,8 +8,9 @@ export type ForecastToolId = "forecast" | "ghostFeed" | "projection";
 
 const FORECAST_TOOLS = new Set<string>(["forecast", "ghostFeed", "projection"]);
 
-export function isForecastStubTool(tool: string): tool is ForecastToolId {
-  return FORECAST_TOOLS.has(tool);
+/** Retained for compatibility; these tools now have dedicated behavior. */
+export function isForecastStubTool(_tool: string): _tool is ForecastToolId {
+  return false;
 }
 
 export type ForecastToolMeta = {
@@ -19,13 +20,14 @@ export type ForecastToolMeta = {
 };
 
 export function forecastToolMeta(tool: string): ForecastToolMeta | null {
+  if (!FORECAST_TOOLS.has(tool)) return null;
   switch (tool) {
     case "forecast":
-      return { kind: "long", tag: "Forecast", color: "#089981" };
+      return { kind: "forecast", tag: "Forecast" };
     case "projection":
-      return { kind: "extended", tag: "Projection" };
+      return { kind: "projection", tag: "Projection" };
     case "ghostFeed":
-      return { kind: "extended", tag: "@lena:ghost" };
+      return { kind: "ghostFeed", tag: "@lena:ghost" };
     default:
       return null;
   }

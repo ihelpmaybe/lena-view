@@ -5,13 +5,13 @@ Owner paths: `src/styles/lena.css`, chrome components
 ## Done
 
 - [x] Dark desk shell
-- [x] Right rail defaults open on Bots
+- [x] Right rail defaults open on Watchlist
 - [x] Logo menu Chart / About / Symbol
 
 ## Next
 
-- [x] Widescreen: bot cards + watchlist use CSS grid `auto-fill` (no empty right strip)
-- [x] Compact card faces: title + status + one line; details collapsed
+- [x] Widescreen: watchlist uses CSS grid `auto-fill` (no empty right strip)
+- [x] Bots run from the command line; the desk contains no bot cards
 - [x] Keyboard: Esc closes modals; `/` symbol search
 - [x] Focus rings visible on dark theme
 - [x] Mobile: left rail collapses without breaking chart

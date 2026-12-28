@@ -1,8 +1,11 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import type { UTCTimestamp } from "../chart/canvasChart";
-import { newDrawingId, type Drawing } from "../chart/types";
+import { newDrawingId, type Drawing, type TweetContent } from "../chart/types";
+import { tweetHandleFromUrl } from "../lib/tweetContent";
+import { TweetPreview } from "./TweetPreview";
 import { useModalDialog } from "../hooks/useModalDialog";
-import { parseTweetPaste, snapUnixToBars } from "../lib/tweetTime";
+import { parseTweetPaste } from "../lib/tweetTime";
+import { formatTweetTimeUTC, tweetBarIndex, tweetRangeWarning } from "../lib/tweetTimeline";
 
 type Bar = { time: UTCTimestamp; high: number; low: number };
 
@@ -38,6 +41,20 @@ export function TweetPasteModal({ bars, onClose, onPlace }: Props) {
   const pasteTimerRef = useRef<number | null>(null);
   const parsed = useMemo(() => parseTweetPaste(raw), [raw]);
   const safeUrl = useMemo(() => sanitizeTweetUrl(parsed.url), [parsed.url]);
+  const tweetUrl = useMemo(() => {
+    if (!parsed.tweetId) return null;
+    const fromUrl = safeUrl ? tweetHandleFromUrl(safeUrl) : "";
+    const match = raw.match(/(?:x|twitter)\.com\/([^/\s]+)\/status(?:es)?\//i);
+    const h = fromUrl || (match?.[1] && /^[A-Za-z0-9_]{1,50}$/.test(match[1]) && match[1] !== "i" ? match[1] : "");
+    return `https://x.com/${h || "i/web"}/status/${parsed.tweetId}`;
+  }, [parsed.tweetId, safeUrl, raw]);
+  const note = useMemo(() => {
+    if (!parsed.tweetId) return "";
+    if (raw.trim() === parsed.tweetId) return "";
+    return sanitizeSnippet(parsed.snippet) === "Tweet pin" ? "" : sanitizeSnippet(parsed.snippet);
+  }, [parsed, raw]);
+  const [loaded, setLoaded] = useState<{ id: string; content: TweetContent } | null>(null);
+  const loadedContent = loaded && loaded.id === parsed.tweetId ? loaded.content : undefined;
   const canPlace = parsed.ok && bars.length > 0 && parsed.timeSec != null && Number.isFinite(parsed.timeSec);
 
   useEffect(() => {
@@ -51,11 +68,9 @@ export function TweetPasteModal({ bars, onClose, onPlace }: Props) {
 
   const place = () => {
     if (!canPlace || parsed.timeSec == null) return;
-    const t = snapUnixToBars(
-      bars.map((b) => ({ time: b.time as number })),
-      parsed.timeSec,
-    ) as UTCTimestamp;
-    const bar = bars.find((b) => b.time === t) ?? bars[bars.length - 1];
+    const t = parsed.timeSec as UTCTimestamp;
+    const barIndex = tweetBarIndex(bars, t);
+    const bar = barIndex >= 0 ? bars[barIndex] : undefined;
     const hasPrices = bar != null && Number.isFinite(bar.high) && Number.isFinite(bar.low);
     const mid = hasPrices ? (bar.high + bar.low) / 2 : 0;
     const lo = hasPrices ? Math.min(bar.low, mid * 0.98) : 0;
@@ -66,8 +81,25 @@ export function TweetPasteModal({ bars, onClose, onPlace }: Props) {
       a: { time: t, price: hi },
       b: { time: t, price: lo },
       color: "#1d9bf0",
-      text: sanitizeSnippet(parsed.snippet),
+      text: loadedContent
+        ? loadedContent.text || loadedContent.media?.join(", ") || "Tweet"
+        : sanitizeSnippet(parsed.snippet),
       url: safeUrl,
+      ...(parsed.tweetId && tweetUrl
+        ? {
+            tweet: {
+              id: parsed.tweetId,
+              url: tweetUrl,
+              text: loadedContent
+                ? loadedContent.text || loadedContent.media?.join(", ") || "Tweet"
+                : sanitizeSnippet(parsed.snippet),
+              postedAt: parsed.timeSec,
+              priceAnchored: hasPrices,
+              ...(loadedContent ? { content: loadedContent } : {}),
+              ...(note ? { note } : {}),
+            },
+          }
+        : {}),
     });
     onClose();
   };
@@ -88,9 +120,9 @@ export function TweetPasteModal({ bars, onClose, onPlace }: Props) {
         </div>
         <div className="modal-body about-body">
           <p style={{ marginTop: 0 }}>
-            Paste an <strong>X/Twitter status URL</strong> (or tweet id). We read the
-            time from the snowflake — no X login, no API credits — and drop a
-            vertical pin on that bar.
+            Paste an <strong>X/Twitter status URL</strong> (or tweet id). Lena View
+            loads the public post and pins it at the time it was posted. No X login
+            or API key is needed.
           </p>
           <textarea
             className="tweet-paste"
@@ -124,13 +156,29 @@ export function TweetPasteModal({ bars, onClose, onPlace }: Props) {
             ) : parsed.ok ? (
               <>
                 <div>
-                  <strong>{parsed.iso}</strong>
+                  <strong>{parsed.timeSec != null ? formatTweetTimeUTC(parsed.timeSec) : parsed.iso}</strong>
                 </div>
-                <div className="meta">{parsed.detail}</div>
-                {safeUrl && (
-                  <div className="meta" style={{ wordBreak: "break-all" }}>
-                    {safeUrl}
+                {parsed.timeSec != null && tweetRangeWarning(bars, parsed.timeSec) && (
+                  <div className="tweet-range-warning" role="status">
+                    No candle is currently loaded for this time. The tweet will be pinned to its posted time.
                   </div>
+                )}
+                {parsed.tweetId && tweetUrl ? (
+                  <>
+                    <TweetPreview
+                      key={parsed.tweetId}
+                      id={parsed.tweetId}
+                      url={tweetUrl}
+                      note={note}
+                      delay={350}
+                      onResolved={(content) => setLoaded({ id: parsed.tweetId!, content })}
+                    />
+                    <a href={tweetUrl} target="_blank" rel="noopener noreferrer">
+                      Open original post
+                    </a>
+                  </>
+                ) : (
+                  <div className="meta">{parsed.detail}</div>
                 )}
               </>
             ) : (

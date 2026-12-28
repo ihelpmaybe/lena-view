@@ -14,6 +14,7 @@ const UNBOUNDED_KINDS = new Set<DrawingKind>([
   "extended",
   "tweet",
   "vpAnchored",
+  "anchoredVwap",
   "pitchfork",
   "pitchfan",
   "gannFan",
@@ -22,6 +23,7 @@ const UNBOUNDED_KINDS = new Set<DrawingKind>([
   "fibTimezone",
   "fib",
   "fibExt",
+  "trianglePattern",
 ]);
 
 function isUnboundedDrawing(d: Drawing): boolean {
@@ -47,6 +49,7 @@ function bboxOf(d: Drawing, pr: Projected): { x0: number; y0: number; x1: number
   }
   if (!Number.isFinite(x0) || !Number.isFinite(y0)) return null;
   if (
+    d.kind === "circle" ||
     d.kind === "fibCircles" ||
     d.kind === "fibSpeedArcs" ||
     d.kind === "fibSpiral" ||

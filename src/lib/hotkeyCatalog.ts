@@ -18,6 +18,7 @@ export const DESK_HOTKEYS: HotkeyRow[] = [
   { keys: "L", action: "Toggle log scale" },
   { keys: "Ctrl+Z", action: "Undo drawing" },
   { keys: "Ctrl+Y / Ctrl+Shift+Z", action: "Redo drawing" },
+  { keys: "Ctrl+D / Cmd+D", action: "Duplicate selected drawing" },
   { keys: "Delete / Backspace", action: "Remove selected drawing" },
   { keys: "Ctrl+Shift+T", action: "Tweet pin" },
 ];

@@ -1,7 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
 import type { Bar } from "../data/ohlc";
 import { createDefaultBarFeed, defaultBarFeed } from "../feeds";
-import { alignCompareBarsToMain } from "../chart/compareSeries";
 import type { DeskState } from "./useDeskState";
 
 function deskBarFeed(barFeed: DeskState["barFeed"], seedPrice: number) {
@@ -11,7 +10,7 @@ function deskBarFeed(barFeed: DeskState["barFeed"], seedPrice: number) {
   return barFeed;
 }
 
-/** Compare symbols → BarFeed (fixture / synthetic) legs aligned to main bar count. */
+/** Compare symbols loaded from the desk feed; rendering aligns them by timestamp. */
 export function useCompareBars(desk: DeskState, mainBarCount: number) {
   const [compareBars, setCompareBars] = useState<Bar[][]>([]);
   const feedFactory = useMemo(
@@ -40,7 +39,7 @@ export function useCompareBars(desk: DeskState, mainBarCount: number) {
       }),
     )
       .then((legs) => {
-        if (!cancelled) setCompareBars(alignCompareBarsToMain(mainBarCount, legs));
+        if (!cancelled) setCompareBars(legs);
       })
       .catch(() => {
         if (!cancelled) setCompareBars([]);

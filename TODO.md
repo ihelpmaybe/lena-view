@@ -1,6 +1,6 @@
 # Lena View — priority board (strict order)
 
-> **Agents:** pick work from `starters/open/` (lowest `rank` first). Do **not** invent from this table.  
+> **Agents:** pick work from `starters/open/`: open `INFRA-*` starters by lowest `burn_order`, then `ST-*` starters by lowest `rank` (see `AGENTS.md`). Do **not** invent from this table.  
 > Mint: `powershell -NoProfile -File scripts/mint-starters.ps1`  
 > Zoom: `ROADMAP.md` · loop: `bots/AGENT-LOOP.md` · optional shortlist: `todos/00-NOW.md`.
 
@@ -66,7 +66,6 @@ Warehouse ranks below — humans edit leaves under `todos/`; starters are what a
 
 - External cloud charting, accounts, social networks, brokers
 - Bot fleet UI in the desk
-- Homemade chart engine
 - Paying for data to “finish” Rank 2
 
 ## Meta

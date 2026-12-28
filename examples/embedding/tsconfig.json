@@ -1,0 +1,13 @@
+{
+  "extends": "../../tsconfig.json",
+  "compilerOptions": {
+    "types": ["vite/client"],
+    "paths": {
+      "lena-view": ["../../src/index.ts"],
+      "lena-view/chart": ["../../src/chart/index.ts"],
+      "lena-view/data": ["../../src/data/index.ts"]
+    }
+  },
+  "include": ["src", "vite.config.ts"],
+  "exclude": ["dist"]
+}

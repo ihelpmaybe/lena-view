@@ -4,6 +4,24 @@ import type { Bar } from "../data/ohlc";
 import type { ChartStyleId } from "../data/markets";
 import type { DeskPaneId, LinkedCrosshair } from "../lib/deskCrosshairLink";
 
+export type TweetReference = {
+  authorName: string;
+  authorHandle: string;
+  text: string;
+  url?: string;
+};
+
+export type TweetContent = {
+  authorName: string;
+  authorHandle: string;
+  text: string;
+  replyTo?: string;
+  reply?: TweetReference;
+  quote?: TweetReference;
+  media?: string[];
+  images?: { url: string; alt?: string }[];
+};
+
 export type ChartPoint = {
   time: UTCTimestamp;
   price: number;
@@ -24,6 +42,7 @@ export type DrawingKind =
   | "measure"
   | "vpFixed"
   | "vpAnchored"
+  | "anchoredVwap"
   | "arrow"
   | "rect"
   | "rotatedRect"
@@ -58,7 +77,27 @@ export type DrawingKind =
   | "callout"
   | "long"
   | "short"
+  | "barsPattern"
+  | "forecast"
+  | "projection"
+  | "ghostFeed"
+  | "circle"
+  | "trianglePattern"
+  | "gannSquareFixed"
   | "tweet";
+
+export type GhostCandle = {
+  open: number;
+  high: number;
+  low: number;
+  close: number;
+};
+
+export type BarsPatternSnapshot = {
+  /** Original open of the first copied candle; drawing anchor sets the translated price. */
+  basePrice: number;
+  candles: GhostCandle[];
+};
 
 export type DrawingLineStyle = "solid" | "dashed" | "dotted";
 
@@ -79,8 +118,21 @@ export type Drawing = {
   /** Extra vertices for polyline / path (includes anchors when length ≥ 2). */
   points?: ChartPoint[];
   text?: string;
+  /** Snapshot of copied candles for the Bars Pattern tool. */
+  barsPattern?: BarsPatternSnapshot;
   /** Optional X status URL for tweet pins */
   url?: string;
+  /** Independent tweet content; a.time is only its position on the timeline. */
+  tweet?: {
+    id: string;
+    url: string;
+    text: string;
+    postedAt: number;
+    content?: TweetContent;
+    note?: string;
+    /** Preserve the price-based position of pins created through the paste dialog. */
+    priceAnchored?: boolean;
+  };
   /** Per-drawing hide (object tree); global hide still wins. */
   hidden?: boolean;
   /** Per-drawing lock; global lock still wins. */
@@ -116,6 +168,8 @@ export type OhlcReadout = {
 
 export type LenaChartProps = {
   bars: Bar[];
+  /** Embedded chart mode: omit the price-scale dock and time-range bar. Default: false. */
+  chartOnly?: boolean;
   symbol: string;
   interval: string;
   chartStyle: ChartStyleId;
@@ -174,10 +228,17 @@ export type LenaChartProps = {
     barCount: number;
     onScrub: (index: number) => void;
   };
+  /** Enables saving and restoring the visible time range for this desk chart. */
+  persistViewport?: string;
   /** Dual layout: this chart pane id for crosshair linking. */
   paneId?: DeskPaneId;
   linkedCrosshair?: LinkedCrosshair | null;
-  onPublishLinkedCrosshair?: (source: DeskPaneId, time: number | null, logical?: number) => void;
+  onPublishLinkedCrosshair?: (
+    source: DeskPaneId,
+    time: number | null,
+    logical?: number,
+    price?: import("../lib/deskCrosshairLink").LinkedCrosshairPrice,
+  ) => void;
 };
 
 export function newDrawingId() {

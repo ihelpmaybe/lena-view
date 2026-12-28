@@ -1,0 +1,30 @@
+{
+  "name": "lena-view-pulsechain",
+  "version": "0.1.0",
+  "description": "Optional PulseChain and DEX candle adapter for Lena View",
+  "license": "MIT",
+  "type": "module",
+  "sideEffects": false,
+  "main": "./dist/index.js",
+  "module": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js",
+      "default": "./dist/index.js"
+    },
+    "./package.json": "./package.json"
+  },
+  "files": [
+    "dist",
+    "README.md",
+    "LICENSE"
+  ],
+  "scripts": {
+    "build": "tsc -p tsconfig.json",
+    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "test": "node --experimental-strip-types --test test/adapter.test.mjs test/pulse-feed.test.mjs",
+    "prepack": "tsc -p tsconfig.json"
+  }
+}

@@ -25,7 +25,17 @@ export const MTF_HIGHER: Partial<Record<IntervalId, IntervalId>> = {
 };
 
 export function higherIntervalFor(interval: IntervalId): IntervalId | null {
-  return MTF_HIGHER[interval] ?? null;
+  const known = MTF_HIGHER[interval];
+  if (known) return known;
+  if (/^\d+[sm]$/.test(interval)) {
+    const seconds = intervalToSeconds(interval);
+    const candidates: IntervalId[] = [
+      "1s", "5s", "15s", "30s", "1m", "3m", "5m", "15m", "30m", "45m",
+      "1H", "2H", "3H", "4H", "6H", "8H", "1D", "1W", "1M",
+    ];
+    return candidates.find((candidate) => intervalToSeconds(candidate) > seconds) ?? null;
+  }
+  return null;
 }
 
 /** Bucket bars into a coarser interval (open of bucket = aligned unix). */

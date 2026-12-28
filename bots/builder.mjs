@@ -96,12 +96,18 @@ async function main() {
       }
     }
   } else {
+    const lines = `${build.stdout || ""}\n${build.stderr || ""}`
+      .split(/\r?\n/)
+      .filter((line) => line.trim() && !/^npm (?:warn|notice)\b/i.test(line.trim()));
+    const errors = lines.filter((line) => /error|failed|cannot|exception/i.test(line));
+    const detail = (errors.length ? errors : lines).join("\n") ||
+      build.error?.message || `Build failed with exit code ${build.status}`;
     q.items.unshift({
       id: `f-build-${Date.now().toString(36)}`,
       key: "builder:build-fail",
       bot: BOT,
       check: "build-fail",
-      detail: (build.stderr || build.stdout || "build failed").slice(0, 400),
+      detail: detail.slice(0, 400),
       severity: "high",
       status: "open",
       created: new Date().toISOString(),

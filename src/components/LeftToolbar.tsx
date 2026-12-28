@@ -13,9 +13,9 @@ const GROUP_FLYOUT: Record<string, DrawToolId[]> = {
   trend: ["trend", "ray", "info", "extended", "trendAngle", "horz", "horzRay", "vert", "crossLine"],
   horz: ["horz", "horzRay", "vert", "crossLine"],
   fibRetrace: ["fibRetrace", "fibExt", "fibChannel", "fibCircles", "fibSpeed", "fibTimezone", "fibTrendTime"],
-  pitchfork: ["pitchfork", "pitchfan", "schiff", "modifiedSchiff", "insidePitchfork", "gannBox", "gannFan", "gannSquare"],
+  pitchfork: ["pitchfork", "pitchfan", "schiff", "modifiedSchiff", "insidePitchfork", "gannBox", "gannFan", "gannSquare", "gannSquareFixed"],
   parallel: ["parallel", "regres", "disjoint", "flatTop"],
-  rect: ["rect", "rotatedRect", "ellipse", "triangle", "polyline", "path", "arc", "curve", "doubleCurve"],
+  rect: ["rect", "rotatedRect", "ellipse", "circle", "triangle", "polyline", "path", "arc", "curve", "doubleCurve"],
   text: ["text", "anchoredText", "note", "signpost", "callout", "priceNote"],
   tweetPin: ["tweetPin"],
   icon: [
@@ -26,7 +26,10 @@ const GROUP_FLYOUT: Record<string, DrawToolId[]> = {
     "arrow",
     "arrowMarkUp",
     "arrowMarkDown",
+    "arrowMarkLeft",
+    "arrowMarkRight",
     "flag",
+    "trianglePattern",
     "longPosition",
     "shortPosition",
     "forecast",
@@ -46,7 +49,7 @@ const GROUP_FLYOUT: Record<string, DrawToolId[]> = {
     "timeCycles",
     "cyclicLines",
   ],
-  measure: ["measure", "fixedRangeVp", "anchoredVp"],
+  measure: ["measure", "fixedRangeVp", "anchoredVp", "anchoredVwap"],
   zoom: ["zoom"],
 };
 

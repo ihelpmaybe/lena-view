@@ -1,7 +1,11 @@
-import { useId } from "react";
+import { createContext, useContext, useId } from "react";
 import { segmentAt } from "../lib/drawings";
 import { isGhostFeedDrawing } from "../lib/forecastTools";
-import type { ScreenPoint } from "./types";
+import { horizontalArrowPoints } from "../lib/dedicatedShapes";
+import type { ChartPoint, ScreenPoint } from "./types";
+import { chartToScreen } from "./coords";
+import { formatTweetTimeUTC, tweetBarIndex } from "../lib/tweetTimeline";
+import { DrawingChartContext } from "./drawingLayerGhost";
 import {
   isFinitePoint,
   strokeDash,
@@ -71,6 +75,8 @@ export function CrossLineNode({ a, color, sw, lineStyle, opacity, hit }: Drawing
   );
 }
 
+export const MainPaneHeightContext = createContext<number | null>(null);
+
 export function VertOrTweetNode({
   kind,
   a,
@@ -81,33 +87,127 @@ export function VertOrTweetNode({
   opacity,
   text,
   hit,
-}: DrawingRenderBase & { kind: "vert" | "tweet"; text?: string }) {
+  independentTweet,
+  tweetTimestamp,
+  chartA,
+}: DrawingRenderBase & { kind: "vert" | "tweet"; text?: string; independentTweet?: boolean; tweetTimestamp?: number; chartA?: ChartPoint }) {
+  const mainHeight = useContext(MainPaneHeightContext);
+  const { chart, series, bars } = useContext(DrawingChartContext);
+  let tweetY = independentTweet ? Math.min(160, (mainHeight ?? 400) * 0.3) : Math.min(a.y, b.y) + 14;
+  const clipId = useId();
+  const clipped = kind === "tweet" && mainHeight !== null;
+  const end = clipped ? mainHeight : "100%";
+  const axisY = chart
+    ? chart.panes().reduce((sum, pane) => sum + pane.getHeight(), 0)
+    : mainHeight ?? 400;
+
+  let candle: ScreenPoint | null = null;
+  if (kind === "tweet" && chart && series && chartA && bars.length) {
+    const time = chartA.time as number;
+    const index = tweetBarIndex(bars, time);
+    const bar = index >= 0 ? bars[index] : undefined;
+    if (bar) {
+      const high = typeof bar.high === "number" ? bar.high : NaN;
+      const low = typeof bar.low === "number" ? bar.low : NaN;
+      const close = typeof bar.close === "number" ? bar.close : NaN;
+      const price = Number.isFinite(high) && Number.isFinite(low) ? (high + low) / 2 : close;
+      if (Number.isFinite(price)) {
+        const point = chartToScreen(
+          chart,
+          series,
+          { time: bar.time as ChartPoint["time"], price },
+          bars as { time: ChartPoint["time"] }[],
+        );
+        if (point && isFinitePoint(point)) candle = point;
+      }
+    }
+  }
+
+  if (kind === "tweet") {
+    const height = mainHeight ?? 400;
+    tweetY = Math.max(8, Math.min(tweetY, Math.max(8, height - 12)));
+    // Keep the pin above its candle so the connector only travels downward.
+    if (candle && candle.y <= tweetY) {
+      tweetY = Math.max(8, candle.y - Math.min(28, Math.max(12, candle.y - 8)));
+    }
+  }
+  const target = candle ?? { x: a.x, y: tweetY };
+  const connectorPoints = target.y >= tweetY
+    ? `${a.x},${tweetY} ${target.x},${target.y} ${target.x},${axisY}`
+    : `${a.x},${tweetY} ${target.x},${axisY}`;
+  const plotWidth = chart ? chart.timeScale().width() : Infinity;
+  const label = text?.slice(0, 42) || "Tweet";
+  const timestampLabel = kind === "tweet" && tweetTimestamp != null ? formatTweetTimeUTC(tweetTimestamp) : null;
+  const labelLength = Math.max(label.length, timestampLabel?.length ?? 0);
+  const labelLeft = kind === "tweet" && a.x + 8 + labelLength * 6 > plotWidth;
+  const clipLeft = Math.min(a.x, target.x) - (labelLeft ? 12 + labelLength * 7 : 12);
+
   return (
     <g opacity={opacity} {...hit}>
-      <line x1={a.x} y1={0} x2={a.x} y2="100%" stroke="transparent" strokeWidth={12} />
+      {clipped && (
+        <defs>
+          <clipPath id={clipId} clipPathUnits="userSpaceOnUse">
+            <rect x={clipLeft} y={0} width={1000 + Math.abs(a.x - clipLeft)} height={mainHeight} />
+          </clipPath>
+          <clipPath id={`${clipId}-connector`} clipPathUnits="userSpaceOnUse">
+            <rect x={clipLeft} y={0} width={1000 + Math.abs(target.x - a.x)} height={axisY} />
+          </clipPath>
+        </defs>
+      )}
       <line
-        x1={a.x}
-        y1={0}
-        x2={a.x}
-        y2="100%"
-        stroke={color}
-        strokeWidth={sw}
-        strokeDasharray={kind === "tweet" ? "4 3" : strokeDash(lineStyle)}
+        x1={a.x} y1={0} x2={a.x} y2={end}
+        stroke="transparent" strokeWidth={12}
+        clipPath={clipped ? `url(#${clipId})` : undefined}
       />
+      {kind === "tweet" ? (
+        <polyline
+          className="tweet-connector"
+          points={connectorPoints}
+          fill="none"
+          stroke={color}
+          strokeWidth={1}
+          strokeDasharray="none"
+          clipPath={clipped ? `url(#${clipId}-connector)` : undefined}
+        />
+      ) : (
+        <line
+          x1={a.x}
+          y1={0}
+          x2={a.x}
+          y2={end}
+          stroke={color}
+          strokeWidth={sw}
+          strokeDasharray={strokeDash(lineStyle)}
+        />
+      )}
       {kind === "vert" && <circle cx={a.x} cy={a.y} r={3} fill={color} />}
       {kind === "tweet" && (
-        <>
-          <circle cx={a.x} cy={Math.min(a.y, b.y) + 14} r={5} fill={color} />
+        <g clipPath={clipped ? `url(#${clipId})` : undefined}>
+          <circle cx={a.x} cy={tweetY} r={5} fill={color} />
           <text
-            x={a.x + 8}
-            y={Math.min(a.y, b.y) + 18}
+            x={labelLeft ? a.x - 8 : a.x + 8}
+            textAnchor={labelLeft ? "end" : "start"}
+            y={tweetY + 4}
             fill={color}
             fontSize={11}
             fontFamily="inherit"
           >
             {text?.slice(0, 42) || "Tweet"}
           </text>
-        </>
+          {timestampLabel && (
+            <text
+              className="tweet-timestamp"
+              x={labelLeft ? a.x - 8 : a.x + 8}
+              textAnchor={labelLeft ? "end" : "start"}
+              y={tweetY + 18 <= (mainHeight ?? 400) - 2 ? tweetY + 18 : tweetY - 10}
+              fill={color}
+              fontSize={10}
+              fontFamily="inherit"
+            >
+              {timestampLabel}
+            </text>
+          )}
+        </g>
       )}
     </g>
   );
@@ -232,6 +332,20 @@ export function ArrowDrawingNode({
   const reactId = useId();
   const markerId = `arr-${reactId.replace(/[^a-zA-Z0-9_-]/g, "")}`;
 
+  if (text === "left" || text === "right") {
+    const points = horizontalArrowPoints(a, text);
+    return (
+      <g data-drawing-kind={`arrow-${text}`} opacity={opacity} {...hit}>
+        <polygon
+          points={points.map((p) => `${p.x},${p.y}`).join(" ")}
+          fill={color}
+          stroke={selected ? "#fff" : color}
+          strokeWidth={selected ? 1.5 : 1}
+          strokeLinejoin="round"
+        />
+      </g>
+    );
+  }
   if (text === "up" || text === "down" || text === "marker" || text === "flag") {
     const s = 12;
     if (text === "flag") {

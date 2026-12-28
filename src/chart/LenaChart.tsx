@@ -5,7 +5,7 @@ import { DEFAULT_SCALE_PREFS } from "./scalePrefs";
 import type { Bar } from "../data/ohlc";
 import type { MainSeries } from "./rebuildSeries";
 import { computeOhlcChangePct } from "./rebuildSeriesSanitize";
-import { closePriceAtTime } from "../lib/deskCrosshairLink";
+import { closePriceAtTime, linkedCrosshairAtTime } from "../lib/deskCrosshairLink";
 import type { VolumeProfileMode } from "../lib/volumeProfile";
 import type { LenaChartProps } from "./types";
 import {
@@ -82,6 +82,7 @@ export function LenaChart(props: LenaChartProps) {
   );
 
   const rangeRafRef = useRef(0);
+  const remoteCrosshairRef = useRef(false);
   const drawEngineRef = useRef<DrawEngineModule | null>(null);
   const prevPropBarsRef = useRef(props.bars);
 
@@ -149,9 +150,18 @@ export function LenaChart(props: LenaChartProps) {
         if (eng && (refs.dragRef.current || refs.pendingRef.current)) {
           eng.handleDrawingCrosshairMove(chart, series, param, refs, scheduleDraft, setDraftScreen);
         }
+        if (param.point) remoteCrosshairRef.current = false;
         if (p.onPublishLinkedCrosshair && p.paneId) {
           if (param.time == null) p.onPublishLinkedCrosshair(p.paneId, null);
-          else p.onPublishLinkedCrosshair(p.paneId, Number(param.time), param.logical ?? undefined);
+          else {
+            const price = param.paneIndex === 0 && param.point ? series.coordinateToPrice(param.point.y) : null;
+            if (price !== null && Number.isFinite(price)) {
+              p.onPublishLinkedCrosshair(p.paneId, Number(param.time), param.logical ?? undefined,
+                { price, symbol: p.symbol });
+            } else {
+              p.onPublishLinkedCrosshair(p.paneId, Number(param.time), param.logical ?? undefined);
+            }
+          }
         }
         emitOhlc(series, param, refs.barsRef.current, refs.displayBarsRef.current, p.onOhlc);
       },
@@ -166,17 +176,45 @@ export function LenaChart(props: LenaChartProps) {
         const run = (eng: DrawEngineModule) => {
           if (isDisposed() || refs.mainRef.current !== series || refs.propsRef.current.tool !== tool) return;
           const ev = param.sourceEvent as MouseEvent | undefined;
-          if (tool !== "zoom" && eng.clickWasDrag(pressAt, ev)) { setPending(null); setDraftScreen(null); return; }
+          const openPath = tool === "path" || tool === "polyline";
+          if (tool !== "zoom" && eng.clickWasDrag(pressAt, ev)) {
+            if (openPath && refs.pendingRef.current) return;
+            setPending(null);
+            setDraftScreen(null);
+            return;
+          }
+          if (
+            openPath &&
+            !refs.pendingRef.current &&
+            ev &&
+            ev.detail >= 2 &&
+            refs.polylineFinishedAt != null &&
+            Date.now() - refs.polylineFinishedAt < 1000
+          ) {
+            return;
+          }
           const prep = eng.prepareChartClick(chart, series, refs, tool, param, pressAt, ui);
           if (!prep) return;
           const { curP, disp, pt, kind } = prep;
           const isText = eng.isTextAnnotationTool(tool);
           const placeKind = isText ? ("text" as const) : kind;
-          eng.finishChartClick(curP, disp, refs.pendingRef.current, tool, kind, placeKind, pt, ui, {
+          const placement = eng.withFutureViewport(chart, disp, curP, ui, series);
+          const clickUi = openPath
+            ? {
+                ...placement.ui,
+                setPending: (next: PendingDrawing | null) => {
+                  if (next === null && refs.pendingRef.current) refs.polylineFinishedAt = Date.now();
+                  refs.pendingRef.current = next;
+                  placement.ui.setPending(next);
+                },
+              }
+            : placement.ui;
+          eng.finishChartClick(placement.props, disp, refs.pendingRef.current, tool, kind, placeKind, pt, clickUi, {
             oneClick: isText || eng.isOneClickDrawKind(placeKind),
             vertB: placeKind === "vert" ? eng.vertSecondAnchor(pt, disp) : undefined,
             poly: eng.isPolylineDrawKind(kind),
             threeClick: eng.isThreeClickDrawKind(kind),
+            project: openPath ? (point) => eng.chartToScreen(chart, series, point, disp) : undefined,
           });
         };
         if (drawEngineRef.current) run(drawEngineRef.current);
@@ -189,12 +227,29 @@ export function LenaChart(props: LenaChartProps) {
     const pulse = props.linkedCrosshair;
     const chart = refs.chartRef.current;
     const main = refs.mainRef.current;
-    if (!ready || !chart || !main || !pulse || !props.paneId || pulse.source === props.paneId) return;
-    const price = closePriceAtTime(refs.displayBarsRef.current, Number(pulse.time));
-    if (price == null) return;
-    try { chart.setCrosshairPosition(price, pulse.time, main); }
-    catch { /* chart not ready */ }
-  }, [ready, props.linkedCrosshair, props.paneId, refs]);
+    if (!ready || !chart || !props.paneId) return;
+    if (pulse && pulse.source === props.paneId) {
+      remoteCrosshairRef.current = false;
+      return;
+    }
+    try {
+      const linked = pulse && main
+        ? linkedCrosshairAtTime(refs.displayBarsRef.current, pulse, props.symbol)
+        : null;
+      if (!linked || !main) {
+        if (remoteCrosshairRef.current) chart.clearCrosshairPosition();
+        remoteCrosshairRef.current = false;
+        return;
+      }
+      let price = linked.price;
+      const y = main.priceToCoordinate(price);
+      if (pulse?.price !== undefined && (y === null || y < 0 || y > main.getPane().getHeight())) {
+        price = closePriceAtTime(refs.displayBarsRef.current, Number(linked.time)) ?? price;
+      }
+      chart.setCrosshairPosition(price, linked.time, main);
+      remoteCrosshairRef.current = true;
+    } catch { /* chart not ready */ }
+  }, [ready, props.linkedCrosshair, props.paneId, props.symbol, viewTick, refs]);
 
   useEffect(() => {
     if (drawEngineRef.current) {

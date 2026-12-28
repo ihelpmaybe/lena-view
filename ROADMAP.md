@@ -1,6 +1,6 @@
 # Lena View — zoomed-out roadmap
 
-Priority truth is **`TODO.md` (Rank 1→7)**. This file is the wide map only.
+**`TODO.md` (Rank 1→7)** defines planning priorities. Agents select work from `starters/open/` using the rules in `AGENTS.md`. This file is the wide map only.
 
 ```
 ROADMAP (horizons)
@@ -27,9 +27,9 @@ ROADMAP (horizons)
 
 ## Forever-loop rule
 
-1. Follow **TODO.md ranks** — never jump Rank 5 while Rank 2 is empty.
-2. Empty `00-NOW` → refill ≤5 leaves from the highest open rank.
-3. Stop only on human `stop` / `pause` / `freeze roadmap`.
+1. Select open starters by the rules in `AGENTS.md`: open infrastructure first, then the lowest `rank`. Use `TODO.md` ranks when adding new starters.
+2. Keep `todos/00-NOW.md` to at most five tasks from the highest open priority.
+3. Stop when the operator says stop or pause, or when no shippable starters remain open.
 
 ## Anti-goals
 

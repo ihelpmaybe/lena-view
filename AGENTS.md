@@ -8,7 +8,8 @@ and importable React package. **No SaaS, no accounts, no brokers.**
 1. Read this file + **`BURN-ORDER.md`** + `AFK-RUNWAY.md` + `starters/README.md`.
 2. Pick **one** open file under `starters/open/`:
    - First: lowest `burn_order:` among `INFRA-*`.
-   - After INFRA clear: lowest `rank` among `ST-*` (~145) — chart feature development. Do **not** STOP for diminishing returns while ST remain.
+   - After INFRA clear: lowest `rank` among `ST-*` — chart feature development. Do **not** STOP for diminishing returns while ST remain.
+   - All 15 original INFRA starters are complete. Ignore the legacy `priority: defer-until-burn-order` value when no INFRA starter is open.
 3. Read **only that starter** + paths it names.
 4. Ship the smallest real slice. `npm run typecheck` when code touched.
 5. Move the starter into `starters/_done/` (same basename). Already-true → `starters/_already_true/`.

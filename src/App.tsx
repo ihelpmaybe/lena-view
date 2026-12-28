@@ -1,5 +1,6 @@
 import { useEffect, useRef } from "react";
 import { ChartStage } from "./components/ChartStage";
+import { TweetDropHandler } from "./components/TweetDropHandler";
 import { HeaderBar } from "./components/HeaderBar";
 import { LeftToolbar } from "./components/LeftToolbar";
 import { RightSidebar } from "./components/RightSidebar";
@@ -19,6 +20,10 @@ import {
 } from "./components/lazyComponents";
 import { useDeskState, type DeskState } from "./hooks/useDeskState";
 import { useSeriesBars } from "./hooks/useSeriesBars";
+import { useTweetChartBars } from "./hooks/useTweetChartBars";
+import { duplicateDrawing, isDuplicateDrawingHotkey } from "./lib/duplicateDrawing";
+import { newDrawingId } from "./chart/types";
+import { intervalToSeconds } from "./data/intervals";
 
 function isEditableTarget(target: EventTarget | null): boolean {
   if (!(target instanceof HTMLElement)) return false;
@@ -48,7 +53,8 @@ function hasOpenMenu(d: DeskState): boolean {
 
 export function App() {
   const desk = useDeskState();
-  const bars = useSeriesBars(desk);
+  const sourceBars = useSeriesBars(desk);
+  const bars = useTweetChartBars(sourceBars, desk);
   const deskRef = useRef(desk);
   deskRef.current = desk;
 
@@ -116,6 +122,16 @@ export function App() {
       if ((e.ctrlKey || e.metaKey) && key === "y") {
         e.preventDefault();
         d.redoDraw();
+        return;
+      }
+
+      if (isDuplicateDrawingHotkey(e) && d.selectedDrawing) {
+        e.preventDefault();
+        if (e.repeat || d.lockDrawings) return;
+        const source = d.drawings.find((drawing) => drawing.id === d.selectedDrawing);
+        if (source) {
+          d.addDrawing(duplicateDrawing(source, newDrawingId(), intervalToSeconds(d.interval)));
+        }
         return;
       }
 
@@ -200,6 +216,7 @@ export function App() {
       </div>
 
       <StatusBar desk={desk} onAbout={() => desk.setShowAbout(true)} />
+      <TweetDropHandler desk={desk} bars={bars} />
 
       {desk.showSymbolSearch && <SymbolSearchModal desk={desk} />}
       {desk.showComparePicker && <CompareSymbolPickerModal desk={desk} />}
@@ -210,7 +227,11 @@ export function App() {
         <TweetPasteModal
           bars={bars}
           onClose={() => desk.setShowTweetPaste(false)}
-          onPlace={(d) => desk.addDrawing(d)}
+          onPlace={(drawing) => {
+            const event = new CustomEvent("lena-place-tweet", { cancelable: true, detail: drawing });
+            window.dispatchEvent(event);
+            if (!event.defaultPrevented) desk.addDrawing(drawing);
+          }}
         />
       )}
       {desk.showToolsCatalog && (

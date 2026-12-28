@@ -98,6 +98,7 @@ export function toolIdForDrawingKind(kind: DrawingKind): string {
     vert: "vert",
     crossLine: "crossLine",
     measure: "measure",
+    anchoredVwap: "anchoredVwap",
     fib: "fibRetrace",
     fibExt: "fibExt",
     parallel: "parallelChannel",

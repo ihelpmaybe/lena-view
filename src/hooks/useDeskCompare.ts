@@ -1,4 +1,5 @@
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef } from "react";
+import { usePersistentState } from "./usePersistentState";
 import { saveCompareOrder, sortCompareSymbols } from "../lib/compareOrder";
 import { safeStorageRead, safeStorageWrite } from "./deskTypes";
 
@@ -31,7 +32,11 @@ function uniqueCompareSymbols(list: string[], mainSymbol: string): string[] {
  * duplicate/self-compare prevention, and quota-safe localStorage persistence.
  */
 export function useDeskCompare({ mainSymbol, setPctScale, setLogScale }: ScaleSetters) {
-  const [compare, setCompareRaw] = useState<string[]>([]);
+  const [compare, setCompareRaw] = usePersistentState<string[]>("compare", [], (value) =>
+    Array.isArray(value)
+      ? uniqueCompareSymbols(value.filter((s): s is string => typeof s === "string"), mainSymbol)
+      : undefined,
+  );
   const compareRef = useRef(compare);
   compareRef.current = compare;
   const persistDirtyRef = useRef(false);
@@ -127,9 +132,15 @@ export function useDeskCompare({ mainSymbol, setPctScale, setLogScale }: ScaleSe
     [commitCompare],
   );
 
+  const restoreCompare = useCallback((next: string[], restoredMainSymbol: string) => {
+    persistDirtyRef.current = true;
+    setCompareRaw(uniqueCompareSymbols(next, restoredMainSymbol));
+  }, []);
+
   return {
     compare,
     setCompare,
+    restoreCompare,
     toggleCompareSymbol,
     removeCompareSymbol,
     addCompareSymbol,

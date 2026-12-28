@@ -224,12 +224,25 @@ export function PriceScaleDock({
           <button
             type="button"
             role="menuitemcheckbox"
+            aria-checked={volumeProfileMode === "visible"}
+            className={`menu-item${volumeProfileMode === "visible" ? " active" : ""}`}
+            title="Volume profile that updates as you pan and zoom"
+            onClick={() => {
+              const next = volumeProfileMode === "visible" ? "off" : "visible";
+              onVolumeProfileMode(next);
+            }}
+          >
+            <span className="menu-check">{volumeProfileMode === "visible" ? "✓" : ""}</span>
+            Visible range volume profile
+          </button>
+          <button
+            type="button"
+            role="menuitemcheckbox"
             aria-checked={volumeProfileMode === "fixed"}
             className={`menu-item${volumeProfileMode === "fixed" ? " active" : ""}`}
             onClick={() => {
               const next = volumeProfileMode === "fixed" ? "off" : "fixed";
               onVolumeProfileMode(next);
-              onSessionVolumeProfile(false);
             }}
           >
             <span className="menu-check">{volumeProfileMode === "fixed" ? "✓" : ""}</span>
@@ -243,7 +256,6 @@ export function PriceScaleDock({
             onClick={() => {
               const next = volumeProfileMode === "anchored" ? "off" : "anchored";
               onVolumeProfileMode(next);
-              onSessionVolumeProfile(false);
             }}
           >
             <span className="menu-check">{volumeProfileMode === "anchored" ? "✓" : ""}</span>

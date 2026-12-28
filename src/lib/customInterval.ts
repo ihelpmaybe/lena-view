@@ -54,3 +54,52 @@ export function customIntervalLabel(id: string): string {
   }
   return id;
 }
+
+const CUSTOM_INTERVALS_KEY = "lena-view.custom-intervals.v1";
+const MAX_CUSTOM_SECONDS = 7 * 24 * 60 * 60;
+
+export type CustomTimeInterval = `${number}s` | `${number}m`;
+
+/** Validate separate minute and second inputs. Blank fields count as zero. */
+export function customIntervalFromParts(minutes: string, seconds: string): CustomTimeInterval | null {
+  const m = minutes.trim() || "0";
+  const s = seconds.trim() || "0";
+  if (!/^\d+$/.test(m) || !/^\d+$/.test(s)) return null;
+  const min = Number(m);
+  const sec = Number(s);
+  if (!Number.isSafeInteger(min) || !Number.isSafeInteger(sec) || sec > 59) return null;
+  const total = min * 60 + sec;
+  if (total < 1 || total > MAX_CUSTOM_SECONDS) return null;
+  return total % 60 === 0 ? `${total / 60}m` : `${total}s`;
+}
+
+export function loadCustomIntervals(): CustomTimeInterval[] {
+  try {
+    const raw = localStorage.getItem(CUSTOM_INTERVALS_KEY);
+    if (!raw) return [];
+    const parsed: unknown = JSON.parse(raw);
+    if (!Array.isArray(parsed)) return [];
+    const out: CustomTimeInterval[] = [];
+    for (const item of parsed) {
+      if (typeof item !== "string") continue;
+      const match = /^([1-9]\d*)([sm])$/.exec(item);
+      if (!match) continue;
+      const total = Number(match[1]) * (match[2] === "m" ? 60 : 1);
+      const valid = customIntervalFromParts(String(Math.floor(total / 60)), String(total % 60));
+      if (valid && !out.includes(valid)) out.push(valid);
+      if (out.length >= 8) break;
+    }
+    return out;
+  } catch {
+    return [];
+  }
+}
+
+export function storeCustomIntervals(intervals: CustomTimeInterval[]): boolean {
+  try {
+    localStorage.setItem(CUSTOM_INTERVALS_KEY, JSON.stringify(intervals.slice(0, 8)));
+    return true;
+  } catch {
+    return false;
+  }
+}

@@ -212,7 +212,10 @@ export function LenaChartOverlays({
     visibleDrawings.some((d) => d.kind === "vpFixed" || d.kind === "vpAnchored");
 
   useEffect(() => {
-    if ((volumeProfileMode !== "off" || hasVpDrawings) && !vpMod) {
+    const needsVisible = props.indicators.some(
+      (ind) => ind.name === "Volume Profile Visible Range" && ind.visible !== false,
+    );
+    if ((volumeProfileMode !== "off" || hasVpDrawings || needsVisible) && !vpMod) {
       let alive = true;
       void loadVolumeProfileChunk().then((m) => {
         if (alive) setVpMod(m);
@@ -221,7 +224,7 @@ export function LenaChartOverlays({
         alive = false;
       };
     }
-  }, [volumeProfileMode, hasVpDrawings, vpMod]);
+  }, [volumeProfileMode, hasVpDrawings, vpMod, props.indicators]);
 
   useEffect(() => {
     if (!ctx && !drawEngine) return;
@@ -245,14 +248,20 @@ export function LenaChartOverlays({
     }
   }, [viewTick, refs, drawEngine, ui]);
 
+  const visibleVpIndicator = props.indicators.some(
+    (ind) => ind.name === "Volume Profile Visible Range" && ind.visible !== false,
+  );
   const vpBins: ProfileBin[] =
-    volumeProfileMode !== "off" && vpMod
+    volumeProfileMode === "visible" && vpMod
+      ? vpMod.computeVisibleVolumeProfileBins(chart, displayBars)
+      : volumeProfileMode !== "off" && vpMod
       ? vpMod.computeMenuVolumeProfileBins(
           volumeProfileMode,
-          displayBars,
+          volumeProfileMode === "session" ? props.bars : displayBars,
           vpFromTime,
           vpToTime,
           vpAnchorTime,
+          props.symbol,
         )
       : [];
 
@@ -309,16 +318,18 @@ export function LenaChartOverlays({
         </Suspense>
       )}
 
-      <LazyTimeRangeBar
-        active={range}
-        onPick={(key) => {
-          setRange(key);
-          if (applyOverlayTimeRange(refs.chartRef.current, refs.barsRef.current, key)) {
-            cancelAnimationFrame(rangeRafRef.current);
-            rangeRafRef.current = requestAnimationFrame(bumpViewTick);
-          }
-        }}
-      />
+      {!props.chartOnly && (
+        <LazyTimeRangeBar
+          active={range}
+          onPick={(key) => {
+            setRange(key);
+            if (applyOverlayTimeRange(refs.chartRef.current, refs.barsRef.current, key)) {
+              cancelAnimationFrame(rangeRafRef.current);
+              rangeRafRef.current = requestAnimationFrame(bumpViewTick);
+            }
+          }}
+        />
+      )}
 
       {props.replay?.enabled && (
         <Suspense fallback={null}>
@@ -331,7 +342,7 @@ export function LenaChartOverlays({
         </Suspense>
       )}
 
-      <LazyPriceScaleDock
+      {!props.chartOnly && <LazyPriceScaleDock
         logScale={props.logScale}
         pctScale={props.pctScale}
         invertScale={props.invertScale}
@@ -351,11 +362,22 @@ export function LenaChartOverlays({
         onSessionVolumeProfile={(on) => selectVolumeProfileMode(on ? "session" : "off")}
         onVolumeProfileMode={selectVolumeProfileMode}
         onExportProfileBins={() => {
+          if (volumeProfileMode === "visible") {
+            void loadVolumeProfileChunk().then((m) =>
+              m.exportVisibleVolumeProfileBins(
+                props.symbol,
+                refs.chartRef.current,
+                refs.displayBarsRef.current,
+              ),
+            );
+            return;
+          }
           void loadVolumeProfileChunk().then((m) =>
             m.exportMenuVolumeProfileBins(
+
               props.symbol,
               volumeProfileMode,
-              displayBars,
+              volumeProfileMode === "session" ? props.bars : displayBars,
               vpFromTime,
               vpToTime,
               vpAnchorTime,
@@ -375,7 +397,7 @@ export function LenaChartOverlays({
           setVpToTime(undefined);
           setVpAnchorTime(undefined);
         }}
-      />
+      />}
 
       {volumeProfileMode !== "off" && vpBins.length > 0 && (
         <Suspense fallback={null}>
@@ -386,7 +408,20 @@ export function LenaChartOverlays({
             enabled
             version={viewTick}
             anchorRightX={resolveVpRightX(chart, volumeProfileMode, vpFromTime, vpToTime)}
-            className="session-vp"
+            className={volumeProfileMode === "visible" ? "session-vp visible-vp" : "session-vp"}
+          />
+        </Suspense>
+      )}
+
+      {visibleVpIndicator && volumeProfileMode !== "visible" && vpMod && (
+        <Suspense fallback={null}>
+          <LazyVolumeProfileHistogramOverlay
+            chart={chart}
+            series={series}
+            bins={vpMod.computeVisibleVolumeProfileBins(chart, displayBars)}
+            enabled
+            version={viewTick}
+            className="session-vp visible-vp"
           />
         </Suspense>
       )}

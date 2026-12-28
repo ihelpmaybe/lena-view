@@ -8,6 +8,7 @@ export type Bar = {
   low: number;
   close: number;
   volume: number;
+  preserveTime?: boolean;
 };
 
 function hash(n: number) {

@@ -1,5 +1,6 @@
 import { useCallback, useRef, useState } from "react";
 import type { DeskState } from "../hooks/useDeskState";
+import { chartPriceAtClientY } from "../chart/chartRegistry";
 
 type Props = {
   desk: DeskState;
@@ -10,7 +11,7 @@ type Props = {
 
 /**
  * Drag from the right scale strip to place a local price-cross alert.
- * Approximate mapping from strip Y → price (desk chrome; not TV SaaS).
+ * Maps the pointer through the chart's main price scale.
  */
 export function PriceLineAlertDrag({ desk, priceHigh, priceLow }: Props) {
   const stripRef = useRef<HTMLDivElement | null>(null);
@@ -26,7 +27,8 @@ export function PriceLineAlertDrag({ desk, priceHigh, priceLow }: Props) {
       const t = clampedY / Math.max(1, rect.height);
       const hi = Math.max(priceHigh, priceLow);
       const lo = Math.min(priceHigh, priceLow);
-      return { top: clampedY, price: hi - t * (hi - lo || 1) };
+      const chartPrice = chartPriceAtClientY(el, rect.top + clampedY);
+      return { top: clampedY, price: chartPrice ?? hi - t * (hi - lo || 1) };
     },
     [priceHigh, priceLow],
   );

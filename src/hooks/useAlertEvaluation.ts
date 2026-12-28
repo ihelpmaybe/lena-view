@@ -1,5 +1,6 @@
 import { useEffect, useRef } from "react";
 import type { Bar } from "../data/ohlc";
+import type { Drawing } from "../chart/types";
 import {
   hydratePriceRuleLevels,
   patchAlertTriggered,
@@ -12,6 +13,7 @@ type Opts = {
   symbol: string;
   bars: Bar[];
   alerts: DeskAlert[];
+  drawings?: readonly Drawing[];
   setAlerts: (next: DeskAlert[] | ((prev: DeskAlert[]) => DeskAlert[])) => void;
   live: boolean;
   onTriggered?: (alert: DeskAlert) => void;
@@ -20,7 +22,7 @@ type Opts = {
 let notificationPermissionRequested = false;
 
 /** Local-only cross evaluator — runs on the visible bar slice (replay-safe). */
-export function useAlertEvaluation({ symbol, bars, alerts, setAlerts, live, onTriggered }: Opts) {
+export function useAlertEvaluation({ symbol, bars, alerts, drawings, setAlerts, live, onTriggered }: Opts) {
   const firedRef = useRef<Set<string>>(new Set());
   const hydratedSymbolsRef = useRef<Set<string>>(new Set());
   const onTriggeredRef = useRef(onTriggered);
@@ -55,7 +57,7 @@ export function useAlertEvaluation({ symbol, bars, alerts, setAlerts, live, onTr
     }
 
     if (!live || bars.length < 2) return;
-    const ctx = { symbol, bars };
+    const ctx = { symbol, bars, drawings };
     const triggered: DeskAlert[] = [];
     for (const a of alerts) {
       if (a.enabled === false || a.status === "inactive" || !a.rule) continue;
@@ -87,5 +89,5 @@ export function useAlertEvaluation({ symbol, bars, alerts, setAlerts, live, onTr
       }
       onTriggeredRef.current?.(a);
     }
-  }, [alerts, bars, live, symbol, setAlerts]);
+  }, [alerts, bars, drawings, live, symbol, setAlerts]);
 }

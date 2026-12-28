@@ -2,7 +2,11 @@ import type { ChartLayout } from "../hooks/useDeskState";
 import type { ActiveIndicator } from "../chart/types";
 
 const STORAGE_KEY = "lena-view.named-layouts.v1";
-const MAX = 16;
+export const MAX_NAMED_LAYOUTS = 16;
+const MAX = MAX_NAMED_LAYOUTS;
+
+type ScaleKey = "logScale" | "autoScale" | "pctScale" | "invertScale";
+const SCALE_KEYS: ScaleKey[] = ["logScale", "autoScale", "pctScale", "invertScale"];
 
 export type NamedLayoutSnapshot = {
   id: string;
@@ -14,7 +18,12 @@ export type NamedLayoutSnapshot = {
   interval: string;
   chartStyle: string;
   compare: string[];
-  indicators: Array<Pick<ActiveIndicator, "name" | "pane" | "period" | "period2" | "signalPeriod" | "stdDev">>;
+  indicators: Array<
+    Pick<ActiveIndicator, "name" | "pane" | "period" | "period2" | "signalPeriod" | "stdDev" | "visible" | "source">
+  >;
+  panes?: string[];
+  scales?: Partial<Record<ScaleKey, boolean>>;
+  mtfOverlay?: boolean;
 };
 
 const VALID_CHART_LAYOUTS = new Set<ChartLayout>(["single", "dual", "quad"]);
@@ -45,6 +54,13 @@ function sanitizeLayoutIndicator(
   }
   if (typeof ind.stdDev === "number" && Number.isFinite(ind.stdDev) && ind.stdDev > 0) {
     clean.stdDev = ind.stdDev;
+  }
+  if (typeof ind.visible === "boolean") clean.visible = ind.visible;
+  if (
+    typeof ind.source === "string" &&
+    ["close", "open", "high", "low", "hl2", "hlc3"].includes(ind.source)
+  ) {
+    clean.source = ind.source as ActiveIndicator["source"];
   }
   return clean;
 }
@@ -84,7 +100,7 @@ function readAll(): NamedLayoutSnapshot[] {
             .map(sanitizeLayoutIndicator)
             .filter((x): x is NonNullable<typeof x> => x !== null)
         : [];
-      out.push({
+      const snapshot: NamedLayoutSnapshot = {
         id: row.id,
         name: row.name,
         savedAt: typeof row.savedAt === "string" ? row.savedAt : "",
@@ -95,7 +111,23 @@ function readAll(): NamedLayoutSnapshot[] {
         chartStyle: row.chartStyle,
         compare,
         indicators,
-      });
+      };
+      if (
+        Array.isArray(row.panes) &&
+        row.panes.length === 3 &&
+        row.panes.every((p) => typeof p === "string" && p.trim().length > 0)
+      ) {
+        snapshot.panes = [...row.panes] as string[];
+      }
+      if (row.scales && typeof row.scales === "object" && !Array.isArray(row.scales)) {
+        const scales = row.scales as Record<string, unknown>;
+        snapshot.scales = {};
+        for (const key of SCALE_KEYS) {
+          if (typeof scales[key] === "boolean") snapshot.scales[key] = scales[key] as boolean;
+        }
+      }
+      if (typeof row.mtfOverlay === "boolean") snapshot.mtfOverlay = row.mtfOverlay;
+      out.push(snapshot);
       if (out.length >= MAX) break;
     }
     return out;
@@ -104,12 +136,14 @@ function readAll(): NamedLayoutSnapshot[] {
   }
 }
 
-function writeAll(rows: NamedLayoutSnapshot[]): void {
-  if (typeof localStorage === "undefined") return;
+function writeAll(rows: NamedLayoutSnapshot[]): boolean {
+  if (typeof localStorage === "undefined") return false;
   try {
     localStorage.setItem(STORAGE_KEY, JSON.stringify(rows.slice(0, MAX)));
+    return true;
   } catch {
     /* quota / private mode */
+    return false;
   }
 }
 
@@ -120,7 +154,8 @@ export function listNamedLayouts(): NamedLayoutSnapshot[] {
 export function saveNamedLayout(
   input: Omit<NamedLayoutSnapshot, "id" | "savedAt"> & { id?: string },
 ): NamedLayoutSnapshot {
-  const id = input.id?.trim() || `lay_${Date.now().toString(36)}`;
+  const id =
+    input.id?.trim() || `lay_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 6)}`;
   const row: NamedLayoutSnapshot = {
     ...input,
     id,
@@ -132,12 +167,14 @@ export function saveNamedLayout(
     savedAt: new Date().toISOString(),
   };
   const rest = readAll().filter((r) => r.id !== id && r.name.toLowerCase() !== row.name.toLowerCase());
-  writeAll([row, ...rest]);
+  if (!writeAll([row, ...rest])) {
+    throw new Error("Could not save the layout to local storage.");
+  }
   return row;
 }
 
-export function removeNamedLayout(id: string): void {
-  writeAll(readAll().filter((r) => r.id !== id));
+export function removeNamedLayout(id: string): boolean {
+  return writeAll(readAll().filter((r) => r.id !== id));
 }
 
 export function getNamedLayout(id: string): NamedLayoutSnapshot | null {

@@ -41,4 +41,8 @@ for (const id of ["candles", "hollow", "heikin", ...CANDLE_FALLBACK_STYLES]) {
   assert.equal(mainSeriesKind(id), "candlestick");
 }
 
-console.log("chartStyleSmoke: OK (residual: renko/kagi/pnf/linebreak use candle fallback; columns/highLow use area close)");
+for (const id of ["renko", "kagi", "pnf", "linebreak", "columns", "highLow"]) {
+  assert.equal(mainSeriesKind(id), id);
+}
+
+console.log("chartStyleSmoke: OK");

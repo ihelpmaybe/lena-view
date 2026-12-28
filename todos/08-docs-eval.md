@@ -4,7 +4,7 @@
 
 - [x] README install + import snippet
 - [x] AGENTS.md / HANDOFF.md / TODO.md lanes
-- [x] GIF or static dark screenshot in README (no light theme) — `public/screenshots/desk-dark.svg`
+- [x] GIF or static dark screenshot in README (no light theme) — `public/screenshots/desk-dark.png`
 - [x] “Not affiliated” blurb stays above the fold in README
 
 ## Eval / regression

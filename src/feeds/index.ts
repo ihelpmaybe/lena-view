@@ -33,7 +33,7 @@ export type {
 } from "./httpCachePolicy";
 export { createDefaultBarFeed, defaultBarFeed } from "./defaultFeed";
 export { createPulseBarFeed, PULSE_BAR_FEED_STUB_NOTE } from "./pulse";
-export type { PulseBarFeedOptions } from "./pulse";
+export type { PulseAdapterFactory, PulseAdapterOptions, PulseBarFeedOptions, PulsePool } from "./pulse";
 export {
   createRecordedHttpBarFeed,
   type RecordedHttpLoader,

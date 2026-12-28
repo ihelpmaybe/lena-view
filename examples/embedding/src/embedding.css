@@ -1,0 +1,39 @@
+.gallery {
+  box-sizing: border-box;
+  max-width: 1200px;
+  margin: 0 auto;
+  padding: 24px;
+  font-family: system-ui, sans-serif;
+}
+.gallery *, .gallery *::before, .gallery *::after { box-sizing: border-box; }
+.gallery h1 { margin: 0 0 8px; font-size: 26px; }
+.gallery h2 { margin: 20px 0 8px; font-size: 20px; }
+.gallery p { color: #b8bec8; }
+.gallery nav { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 20px; }
+.gallery nav a {
+  padding: 8px 12px;
+  border: 1px solid #3b404d;
+  border-radius: 6px;
+  color: #d1d4dc;
+  text-decoration: none;
+}
+.gallery nav a[aria-current="page"] { background: #3d2b70; border-color: #9b7bff; color: #fff; }
+.controls { display: flex; flex-wrap: wrap; align-items: center; gap: 16px; margin: 16px 0; }
+.controls label { display: inline-flex; align-items: center; gap: 6px; }
+.controls select, .controls button {
+  padding: 6px 10px;
+  color: #e8e8e8;
+  background: #1e222d;
+  border: 1px solid #4a5060;
+  border-radius: 4px;
+  font: inherit;
+}
+.chart { position: relative; width: 100%; height: min(65vh, 620px); min-height: 340px; border: 1px solid #2a2e39; }
+.chart .lena-chart { width: 100%; height: 100%; }
+.light-chart { --lena-token-bg: #ffffff; --lena-token-ink: #263238; }
+.dark-chart { --lena-token-bg: #101820; --lena-token-ink: #c5d0dc; }
+@media (max-width: 600px) {
+  .gallery { padding: 12px; }
+  .gallery h1 { font-size: 22px; }
+  .controls { gap: 10px; }
+}

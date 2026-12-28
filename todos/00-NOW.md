@@ -1,11 +1,8 @@
-# NOW — burn window shortlist
+# NOW — maintenance shortlist
 
-Canonical: repo root `BURN-ORDER.md` (15 ships). Agents ignore the ST farm.
+There are no open starters in `starters/open/`.
 
-1. Chart scale truth
-2. Bots/smokers honest
-3. BarFeed + fixture
-4. Embed minimal
-5. Theme + widescreen + a11y
-6. P0 draws → RSI/MACD/Stoch
-7. Package types → eval → soft boot → SECURITY → CI → dark recipe → **STOP**
+## Release maintenance
+
+1. Resolve the import-size budget overrun documented in [`docs/import-size-budget.md`](../docs/import-size-budget.md): reduce the chart and root bundles or agree on new budgets.
+2. Review the prepared 0.2.0 release against [`docs/release-checklist.md`](../docs/release-checklist.md); the maintainer creates any release tag.

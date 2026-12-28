@@ -66,9 +66,13 @@
 
 .draw-hint {
   position: absolute;
-  top: 10px;
+  top: auto;
+  bottom: 64px;
   left: 50%;
   transform: translateX(-50%);
+  width: max-content;
+  max-width: calc(100% - 100px);
+  text-align: center;
   z-index: 15;
   background: rgba(124, 77, 255, 0.92);
   color: #fff;

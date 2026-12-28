@@ -17,10 +17,29 @@ jobs:
           cache: npm
       - name: Install (exact lockfile)
         run: npm ci
+      - name: Check charting dependencies
+        run: node scripts/check-chart-dependencies.mjs
       - name: Typecheck
         run: npm run typecheck
+      - name: Typecheck recorded HTTP feed
+        run: npx tsc -p tsconfig.recorded.json
       - name: Smoke logic
         run: npm run smoke:logic
+      - name: Smoke data and drawings
+        run: |
+          npm run smoke:compare
+          npm run smoke:drawings
+          npm run smoke:fixtures
+          npm run smoke:http-cache
+          npm run smoke:recorded-http
+          npm run smoke:http-recorded
+          npm run smoke:market-indicators
+          npm run smoke:indicator-worker
+          npm run test:pulsechain
+          node --experimental-strip-types bots/smoke-local-desk-features.mjs
+          for test in barsPatternSmoke objectTreeSelectionSmoke duplicateDrawingSmoke polylineFinishSmoke dedicatedDrawingToolsSmoke anchoredVwapDrawingSmoke offscreenDrawPrefsSmoke; do
+            node --experimental-strip-types "src/lib/$test.mjs"
+          done
       - name: Smoke tools
         run: npm run smoke:tools
       - name: Eval golden
@@ -31,3 +50,22 @@ jobs:
         run: npm run build:lib
       - name: Pack proof (dry-run install)
         run: npm run pack:proof
+
+  browser:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: npm
+      - name: Install
+        run: npm ci
+      - name: Install browser
+        run: npx playwright install --with-deps chromium
+      - name: Browser regression tests
+        run: |
+          npm run smoke:browser
+          node bots/smoke-drawing-vwap-offscreen-browser.mjs
+          node bots/smoke-tweet-preview-browser.mjs

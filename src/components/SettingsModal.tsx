@@ -1,15 +1,17 @@
-import { useCallback, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { safeStorageRead } from "../hooks/deskTypes";
 import type { DeskState } from "../hooks/useDeskState";
 import { useModalDialog } from "../hooks/useModalDialog";
 import { previewAlertSound, resetAlertSoundElement } from "../lib/alertNotify";
 import {
+  alertSoundRestored,
   loadAlertSoundPrefs,
   setBundledAlertSound,
   setCustomAlertSound,
   type AlertSoundPrefs,
 } from "../lib/alertSoundPrefs";
 import { CHART_TIMEZONE_OPTIONS } from "../lib/deskPrefs";
+import { OffscreenDrawingSetting } from "./OffscreenDrawingSetting";
 
 type Props = { desk: DeskState };
 
@@ -29,6 +31,18 @@ export function SettingsModal({ desk }: Props) {
     safeStorageRead(() => loadAlertSoundPrefs(), DEFAULT_SOUND_PREFS),
   );
   const [soundError, setSoundError] = useState<string | null>(null);
+  useEffect(() => {
+    let active = true;
+    void alertSoundRestored.then(() => {
+      if (active) setSoundPrefs(loadAlertSoundPrefs());
+    });
+    const onError = () => setSoundError("Custom alert sound could not be saved for future sessions.");
+    window.addEventListener("lena-alert-sound-error", onError);
+    return () => {
+      active = false;
+      window.removeEventListener("lena-alert-sound-error", onError);
+    };
+  }, []);
 
   return (
     <div className="backdrop" {...backdropProps}>
@@ -159,6 +173,7 @@ export function SettingsModal({ desk }: Props) {
               </span>
             </span>
           </div>
+          <OffscreenDrawingSetting />
           <div className="menu-item">
             <span>Alerts</span>
             <span>Browser tab + local sound only (no cloud push)</span>

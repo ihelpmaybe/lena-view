@@ -36,7 +36,19 @@ Script: `scripts/measure-import-size.mjs`
 When the script passes it also checks that a simulated host bundle importing
 `lena-view` is heavier than one importing `lena-view/chart` only.
 
-## Typical numbers (after `build:lib`)
+## Measurements
+
+### Current canvas renderer (2026-12-26)
+
+| Slice | Gzip size | Result |
+|-------|-----------|--------|
+| `lena-view/chart` | 30.22 kB | Exceeds 17 kB budget |
+| Root barrel | 75.38 kB | Exceeds 40 kB budget |
+| `lena-view/data` | 1.46 kB | Smaller than the chart subpath |
+
+The root-to-chart ratio is 2.49×, which meets the minimum of 2×. The existing budget limits remain unchanged pending a decision to reduce the bundles or revise the budgets.
+
+### Previous measurements with Lightweight Charts
 
 Roughly **~16.5 kB gzip** for chart-only vs **~37.7 kB gzip** for the root barrel
-(`lena-view/data` stays ~1.3 kB gzip for demo bars). Exact values are printed by the measure script.
+(`lena-view/data` stayed ~1.3 kB gzip for demo bars). Those measurements excluded the external `lightweight-charts` library. The current measurements include the in-house canvas renderer.
